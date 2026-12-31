@@ -37,6 +37,90 @@ var longNumbersEdits = []contextEdit{
 	{Start: 30, End: 30, Text: "5"}, {Start: 30, End: 31, Text: ""},
 }
 
+// strictStepsGrammar grows a and b in the contexts of each other's growths, which only the recovery pass
+// makes: both recover, in an alternative that never matches, and the strict pass stops at an error
+// before them. Their steps hold the results of the pass-independent num, which that pass reads from the
+// strict memo. num makes more nodes than the comparison of growing results visits, so it finds two
+// steps equal only where they hold one value of num. b grows in its own steps too, so that it is a leader
+// beside a, and each step of a grows it again. Results of a growth in a Document are equal only when they
+// examined the same range, so each step of b first reads the rest of the text.
+const strictStepsGrammar = `rule main = (bad / a ";")* !.
+rule bad = "#" #recover(skip="?"+)
+rule a = b "+" (num / no) / num
+rule b = rest "?" / b "*" [0-9] / a "-" (num / no) / num
+rule rest = .+
+rule no = "!" #recover(skip="~")
+rule num = digit+
+rule digit = [0-9] "_"?`
+
+// strictSharedGrammar is strictStepsGrammar with two entries that hold one node: the steps of b take the
+// value of num from alias or, once the growth of a holds a seed, from a.
+const strictSharedGrammar = `rule main = (bad / a ";")* !.
+rule bad = "#" #recover(skip="?"+)
+rule a = b "+" (num / no) / num
+rule b = rest "?" / b "*" [0-9] / a "-" (num / no) / a / alias
+rule rest = .+
+rule no = "!" #recover(skip="~")
+rule alias = num
+rule num = digit+
+rule digit = [0-9] "_"?`
+
+// strictSeedsGrammar grows r again at each step of s, both of which only the recovery pass evaluates.
+// The steps of r hold the value of big, or that of alias, whose strict entry holds the same node.
+const strictSeedsGrammar = `rule main = head s $$
+rule head = ("a"* ":") #recover(skip=[^:]* ":")
+rule s = r "!" / s "q" u? / alias
+rule r = rest "?" / r ("q" / "r") / s "t" / s / big
+rule rest = .+
+rule u = "!" #recover(skip="?")
+rule alias = big
+rule big = item+
+rule item = [a-z] ","`
+
+// strictPlacesGrammar is strictSharedGrammar whose strict pass reads num before it fails: that moves the
+// value of the entry of num and leaves that of alias where an earlier parse stored it, so the recovery
+// pass finds one stored value at one distance through copies of different passes and parses.
+const strictPlacesGrammar = `rule main = "?"* num "#" / (bad / a ";")* !.
+rule bad = "#" #recover(skip="?"+)
+rule a = b "+" (num / no) / num
+rule b = rest "?" / b "*" [0-9] / a "-" (num / no) / a / alias
+rule rest = .+
+rule no = "!" #recover(skip="~")
+rule alias = num
+rule num = digit+
+rule digit = [0-9] "_"?`
+
+// plainSharedGrammar is strictSharedGrammar without recovery, whose Documents run one pass: an edit moves
+// the entries of num and alias, which hold one node, and one inside a later number drops the growths.
+const plainSharedGrammar = `rule main = "?"* (a ";")* !.
+rule a = b "+" num / num
+rule b = rest "?" / b "*" [0-9] / a "-" num / a / alias
+rule rest = .+
+rule alias = num
+rule num = digit+
+rule digit = [0-9] "_"?`
+
+// strictChainGrammar has an item that recovers, so that the recovery pass evaluates it and calls each of its
+// rules itself.
+var strictChainGrammar = "rule main = item* $$\n" + strings.NewReplacer("rule item = (", "rule item = ((", ") \";\"\n", ") \";\") #recover(skip=[^;]* \";\")\n").Replace(manyEntriesItem())
+
+var plainSharedEdits = []contextEdit{{Start: 0, End: 0, Text: "?"}, {Start: len(strictStepsText) - 1, End: len(strictStepsText), Text: "5"}}
+
+var strictSeedsText = "aa:" + strings.Repeat("b,", 100) + strings.Repeat("q", 8)
+
+var strictStepsText = strings.Repeat("1", 80) + strings.Repeat("*5", 8) + "+" + strings.Repeat("2", 80) + "-" + strings.Repeat("3", 80) + "+" + strings.Repeat("4", 80) + ";"
+
+// strictSharedText is strictStepsText with the operators exchanged: the growth of a starts with its own num,
+// so that the steps of b under it hold the value of num from a and from alias.
+var strictSharedText = strings.NewReplacer("+", "-", "-", "+").Replace(strictStepsText)
+
+// strictStepsEdits insert the error before the numbers, which moves them, and then edit it. The edit of the last
+// number in between drops the growths, but no entry of the first number.
+var strictStepsEdits = []contextEdit{
+	{Start: 0, End: 0, Text: "?"}, {Start: 0, End: 0, Text: "?"},
+	{Start: len(strictStepsText), End: len(strictStepsText) + 1, Text: "5"}, {Start: 1, End: 2, Text: ""},
+}
+
 // contextEdit replaces the text from Start to End of a Document with Text, as the edits of
 // codegentest.GrowthValuesEdits do.
 type contextEdit = struct {
@@ -77,18 +161,32 @@ const documentContextScript = `
 // TestTSDocumentContextUnitsAgreeWithEngine holds TypeScript Documents whose results grow in the
 // contexts of other growths to the engine's Documents over a series of edits: each parse counts the
 // same compute units and evaluates and reuses as many results. The units of a parse depend on which
-// step results the comparison finds equal; the cases with long numbers put runs of 16 digits or more,
+// step results the comparison finds equal: in the strict cases, a recovery pass must read one value for
+// each value of the strict pass that an edit moved, and the mutant that moves it at each read counts
+// other units. In the places cases the passes read it through entries that took different edits. In the
+// plain case the one pass of a Document that cannot recover moves the two entries of a value. In the
+// chain case the strict memo holds more entries at a position than the recovery pass compares: the mutant
+// that compares the whole chain finds them all. The cases with long numbers put runs of 16 digits or more,
 // which a parse records, into the steps. TestLibNodesEqualComparesValues holds the comparison itself.
 func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	for _, c := range []struct {
 		name, grammar, text string
 		edits               []contextEdit
+		mutant              func(string) string // a change of the parser whose units differ, or nil
 	}{
-		{"moved", documentContextGrammar, "1+2-3+4-5+6", documentContextEdits},
-		{"values", codegentest.GrowthValuesGrammar, codegentest.GrowthValuesText, codegentest.GrowthValuesEdits},
-		{"scan", longNumbersGrammar + "\nrule num = [0-9]+", longNumbersText, longNumbersEdits},
-		{"run", longNumbersGrammar + "\nrule num = digit+\nrule digit = [0-9]", longNumbersText, longNumbersEdits},
+		{"moved", documentContextGrammar, "1+2-3+4-5+6", documentContextEdits, nil},
+		{"values", codegentest.GrowthValuesGrammar, codegentest.GrowthValuesText, codegentest.GrowthValuesEdits, nil},
+		{"scan", longNumbersGrammar + "\nrule num = [0-9]+", longNumbersText, longNumbersEdits, nil},
+		{"run", longNumbersGrammar + "\nrule num = digit+\nrule digit = [0-9]", longNumbersText, longNumbersEdits, nil},
+		{"strict", strictStepsGrammar, strictStepsText, strictStepsEdits, movesEachRead},
+		{"strict shared", strictSharedGrammar, strictSharedText, strictStepsEdits, movesEachRead},
+		{"strict places, distances", strictPlacesGrammar, strictSharedText, strictStepsEdits, replaceOnce("this.distance = at.distance + this.shift;", "this.distance = this.shift;")},
+		{"strict places, passes", strictPlacesGrammar, strictSharedText, strictStepsEdits, replaceOnce("x.id === y.id && x.distance === y.distance", "false")},
+		{"plain shared", plainSharedGrammar, strictSharedText, plainSharedEdits, movesEachRead},
+		{"strict chain", strictChainGrammar, "x?39.;x!0.;x;", []contextEdit{{Start: 0, End: 1, Text: "x"}},
+			replaceOnce("for (let n = 0; e !== null && n < memoScan; e = e.next, n++) {", "for (; e !== null; e = e.next) {")},
+		{"strict seeds", strictSeedsGrammar, strictSeedsText, []contextEdit{{Start: 1, End: 1, Text: "1"}}, movesEachRead},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g, err := parseTest(c.grammar)
@@ -128,12 +226,17 @@ func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 				t.Fatal(err)
 			}
 			script := strings.NewReplacer("TEXT", string(text), "EDITS", string(quoted)).Replace(documentContextScript)
-			run := func() string {
+			run := func(mutate func(string) string) string {
 				code, err := codegentest.GenerateTSBundle(g, common.GenOptions{Start: "main", Document: true})
 				if err != nil {
 					t.Fatal(err)
 				}
 				src := string(code)
+				if mutate != nil {
+					if src = mutate(src); src == string(code) {
+						t.Fatal("the mutation changes nothing")
+					}
+				}
 				dir := t.TempDir()
 				for name, content := range map[string]string{"package.json": `{"type": "module"}`, "parser.ts": src + script, "main.ts": `import "./parser.ts";` + "\n"} {
 					if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
@@ -144,8 +247,11 @@ func TestTSDocumentContextUnitsAgreeWithEngine(t *testing.T) {
 				return strings.TrimSpace(string(out))
 			}
 			w := strings.Join(want, "\n")
-			if got := run(); got != w {
+			if got := run(nil); got != w {
 				t.Fatalf("Document parses:\n%s\nwant the engine's\n%s", codegentest.Clip(got, 0), w)
+			}
+			if c.mutant != nil && run(c.mutant) == w {
+				t.Error("the mutant gives the engine's units")
 			}
 		})
 	}
