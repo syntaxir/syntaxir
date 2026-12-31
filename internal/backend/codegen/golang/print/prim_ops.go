@@ -139,8 +139,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpAppendError:
 		return fmt.Sprintf("p.PushRecovered(%s)", args[0])
 	case prim.OpDeclareNames:
-		// The lowering places the declaration after the repetition whose frames use the names, a
-		// point that is reachable wherever one of those uses is, so it is printed wherever they are.
+		// The lowering places the declaration after the element of the repetition whose frames use the
+		// names, if that point is reachable. Elsewhere it leaves the declaration out and the names are
+		// not marked as declared, so their first use declares them (scopeNames).
 		n := c.Imm.(*prim.Names)
 		p.scopeNames(n)
 		p.declare(n)

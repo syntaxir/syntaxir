@@ -405,7 +405,7 @@ unit for the record, or notes that it walked at a site that is not hot, which is
 	op(&code.Op{Name: OpAppendError, Params: []code.Param{P("x", errT)}, Writes: []string{State},
 		Contract: "Appends the syntax error x to the recovered errors."})
 	withImm(op(&code.Op{Name: OpDeclareNames,
-		Contract: "Declares the slot names of a frame scope, which framed repetitions name before their element and declare after it, or, if it never completes, not at all: their first use then declares them. It does nothing to the state."}),
+		Contract: "Declares the slot names of a frame scope, which framed repetitions name before their element and declare after it. Where the point after the element is unreachable, there is no such operation, and the first use of the names declares them. It does nothing to the state."}),
 		"the names (*Names)", immOf[*prim.Names]())
 
 	// Registers that hold handles.
