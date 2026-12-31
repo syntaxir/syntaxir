@@ -118,10 +118,12 @@ func bundleTS(files []common.GeneratedFile) []byte {
 // parse. A fourth argument is the limit of missing tokens (ParseOptions.missingTokens) of every
 // parse and recognition, 0 when absent. Given a fifth argument "values", each line of a g<i>.ts with
 // a typed parse also has the typed value of the input (parseValue, with the same limit of missing
-// tokens), as TSTypedValueJSON writes it, and the message of its error, "<nil>" for none. A g<i>.ts with
-// createDocument also parses each input with a Document, edits it at its start and at its end and back, and
-// parses after each edit: doc is the first result that differs from the parse from scratch of the same text,
-// "" for none. It parses
+// tokens), as TSTypedValueJSON writes it, and the message of its error, "<nil>" for none. Given a
+// sixth argument "strict", every parse, recognition and Document is strict-only
+// (ParseOptions.withoutRecovery). A g<i>.ts with createDocument also parses each input with a
+// Document, with the same options, edits it at its start and at its end and back, and parses after
+// each edit: doc is the first result that differs from the parse from scratch of the same text, ""
+// for none. It parses
 // in a worker thread with a large stack, so that nesting reaches the limit of 100,000 rule calls
 // (Node's default stack holds far fewer).
 const TSHarness = `import { Worker, isMainThread, workerData } from "node:worker_threads";
@@ -129,7 +131,7 @@ import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
 
 if (isMainThread) {
   const w = new Worker(new URL(import.meta.url), {
-    workerData: { inputs: process.argv[2], out: process.argv[3], units: process.argv[4] === "units", missing: Number(process.argv[5] ?? 0), values: process.argv[6] === "values" },
+    workerData: { inputs: process.argv[2], out: process.argv[3], units: process.argv[4] === "units", missing: Number(process.argv[5] ?? 0), values: process.argv[6] === "values", strict: process.argv[7] === "strict" },
     resourceLimits: { stackSizeMb: 1024 },
   });
   w.on("error", (e) => {
@@ -159,10 +161,12 @@ if (isMainThread) {
     ? e.message.replace(/^compute-limit exceeded: /, "parse compute limit exceeded: ") : e.message;
   const inputs = JSON.parse(readFileSync(workerData.inputs, "utf8"));
   // The limit of missing tokens, an option only when there is one: a grammar without #missing takes none.
-  const missing = workerData.missing > 0 ? { missingTokens: workerData.missing } : {};
+  // With strict, every parse is strict-only: the options of every parse are extra.
+  const missing = { ...(workerData.missing > 0 ? { missingTokens: workerData.missing } : {}), ...(workerData.strict ? { withoutRecovery: true } : {}) };
+  const withOptions = workerData.missing > 0 || workerData.strict;
   const resultText = (m, r) => m.marshal(r.node) + " " + (r.error === null ? "ok" : errText(m, r.error));
   const documentDiff = (m, x, unit, first) => {
-    const made = m.createDocument(x, { unit });
+    const made = m.createDocument(x, { unit, ...missing });
     if (made.error !== null) {
       return "createDocument: " + made.error.message;
     }
@@ -178,7 +182,7 @@ if (isMainThread) {
         break;
       }
       const err = d.edit(start, end, text);
-      found = err !== null ? "edit: " + err.message : diff("after the edit " + JSON.stringify([start, end, text]), resultText(m, m.parse(d.bytes(), unit)));
+      found = err !== null ? "edit: " + err.message : diff("after the edit " + JSON.stringify([start, end, text]), resultText(m, withOptions ? m.parseWithOptions(d.bytes(), { unit, ...missing }) : m.parse(d.bytes(), unit)));
     }
     return found;
   };
@@ -205,16 +209,16 @@ if (isMainThread) {
           // "-" for a parser generated without types.
           const used = { units: 0 }, usedValue = { units: 0 };
           const r = workerData.units ? m.parseWithOptions(x, { unit, computeReport: used, ...missing })
-            : workerData.missing > 0 ? m.parseWithOptions(x, { unit, ...missing }) : m.parse(x, unit);
+            : withOptions ? m.parseWithOptions(x, { unit, ...missing }) : m.parse(x, unit);
           const typed = workerData.units && typeof m.parseValueWithOptions === "function";
           if (typed) {
             m.parseValueWithOptions(x, { unit, computeReport: usedValue, ...missing });
           }
-          const rec = workerData.missing > 0 ? m.recognizeWithOptions(x, { unit, ...missing }) : m.recognize(x, unit);
+          const rec = withOptions ? m.recognizeWithOptions(x, { unit, ...missing }) : m.recognize(x, unit);
           // With values, the typed value and its error; "" for a parser generated without types.
           let val = "", verr = "";
           if (workerData.values && typeof m.parseValue === "function") {
-            const v = workerData.missing > 0 ? m.parseValueWithOptions(x, { unit, ...missing }) : m.parseValue(x, unit);
+            const v = withOptions ? m.parseValueWithOptions(x, { unit, ...missing }) : m.parseValue(x, unit);
             val = typedJSON(m, v.value);
             verr = v.error === null ? "<nil>" : v.error.message;
           }
@@ -378,6 +382,21 @@ func TSParsersInsertionMismatches(t *testing.T, node string, cases []Case, opts 
 	return tsParsersMismatches(t, node, cases, opts, mutate, tsCompare{units: units, missing: missing})
 }
 
+// TSParsersRecoveryMismatches is TSParsersMismatches for the parses with recovery options: every
+// parse, recognition and Document of the generated parsers and of the engine has the limit of missing
+// tokens missing (0 for none) and, with strictOnly, is strict-only (ParseOptions.withoutRecovery,
+// WithoutRecovery). Without opts.Document and with limit controls it also compares the compute units,
+// as TSParsersUnitsMismatches does; with opts.Document it compares the parses of a Document with the
+// parses from scratch, as TSParsersMismatches does.
+func TSParsersRecoveryMismatches(t *testing.T, node string, cases []Case, opts common.GenOptions, missing int, strictOnly bool, mutate func(string) string) []string {
+	t.Helper()
+	units := !opts.NoLimitControls && !opts.Document
+	if units {
+		opts.Types = true
+	}
+	return tsParsersMismatches(t, node, cases, opts, mutate, tsCompare{units: units, missing: missing, strict: strictOnly})
+}
+
 // TSTypedValuesMismatches is TSParsersMismatches for parsers generated with types (opts.Types) that
 // also compares the typed value of each parse (parseValue), in each unit and form of the input, with
 // the engine's value, as the TypeScript table of typed values maps it (CanonicalTSMatches), and its
@@ -391,11 +410,11 @@ func TSTypedValuesMismatches(t *testing.T, node string, cases []Case, opts commo
 }
 
 // tsCompare selects what tsParsersShard compares besides the results, the strings and the
-// recognitions: the compute units (units), the typed values (values), and the limit of missing
-// tokens of every parse (missing, 0 for none).
+// recognitions: the compute units (units), the typed values (values), the limit of missing tokens of
+// every parse (missing, 0 for none), and whether every parse is strict-only (strict).
 type tsCompare struct {
-	units, values bool
-	missing       int
+	units, values, strict bool
+	missing               int
 }
 
 // tsParsersMismatches runs the cases in shards (Shards), each in a directory of its own, and then
@@ -517,6 +536,9 @@ func tsParsersShard(t *testing.T, root, node string, cases []Case, opts common.G
 		// The reference projects repetitions as the generated code does, since the projection decides
 		// which calls evaluate value-free twins and so the units, and records source information as asked.
 		prog := refProgram(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
+		if cmp.strict {
+			prog = refStrictProgram(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
+		}
 		// The typed values are those of the program with projections, as for the typed Go parsers
 		// (generatedTypesMismatches): a projection drops only what no value holds.
 		var valueProg ReferenceParse
@@ -575,8 +597,13 @@ func tsParsersShard(t *testing.T, root, node string, cases []Case, opts common.G
 		unitsArg = "units"
 	}
 	args = append(args, unitsArg, fmt.Sprint(missing))
+	valuesArg := "-"
 	if cmp.values {
-		args = append(args, "values")
+		valuesArg = "values"
+	}
+	args = append(args, valuesArg)
+	if cmp.strict {
+		args = append(args, "strict")
 	}
 	cmd := childexec.Command(node, args...)
 	cmd.Dir = dir
