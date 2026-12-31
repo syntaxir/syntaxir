@@ -25,7 +25,8 @@ func (c MarkCase) Source() string {
 // MarkCorpus returns the grammars of MarkCases with the text before the edits and after each as inputs.
 //
 // A node without the mark that it should have does not take the name of its rule, and captures are not attached to it
-// in place but to a tuple around it. So a comparison of the results with source information finds a missing mark.
+// in place but to a tuple around it. So a comparison of the results with source information finds a missing mark. JSON
+// has no rule name of an error value, so only a comparison of the views (NodeViews) finds one that misses its mark.
 func MarkCorpus() []Case {
 	var cases []Case
 	for _, c := range MarkCases() {
@@ -89,7 +90,8 @@ rule b = _p
 rule _p = word ";" word
 rule word = [a-z]+`, "1ab;cd.", []MarkEdit{{0, 1, "22"}, {0, 2, "1"}}},
 		{"ends", markEnds, "k=ab;v:cd;[ef];(gh);ij!;", []MarkEdit{{2, 3, "z"}, {0, 0, "q=q;"}, {9, 10, "x"}, {26, 27, "?"}}},
-		{"kinds", markKinds, "k;K;7;abc;<a<b;xy;(ef);k7ab!<c<d>(gh).;=1;", []MarkEdit{{4, 5, "8"}, {0, 0, "ab;"}, {9, 10, "c"}, {0, 3, "8;"}}},
+		{"kinds", markKinds, "k;K;7;abc;<a<b;xy;(ef);k7ab!<c<d>(gh).;=1;@#;+yz;", []MarkEdit{{4, 5, "8"}, {0, 0, "ab;"}, {9, 10, "c"}, {0, 3, "8;"}}},
+		{"chosen", markChosen, "[a,b];k=v;?;%;a-b;c;1+2;;", []MarkEdit{{1, 2, "z"}, {0, 0, "%;"}, {16, 19, "d"}, {0, 1, "e=f"}}},
 		{"lines", markLines, "1.2+-3.4*(5.6)!;x,y+7.8;", []MarkEdit{{2, 3, "9"}, {0, 0, "1.1;"}, {24, 25, "0"}, {8, 9, ""}}},
 	}
 }
@@ -108,9 +110,10 @@ rule mark = w:word => $w
 rule word Name = [a-z]+ #atomic`
 
 // markKinds has a rule for each kind of node that a matcher makes, whose value is that node, and one that holds a node
-// of each kind.
+// of each kind. A capture of an expression without a value has an empty tuple, and one of a hidden sequence a copy of
+// its tuple.
 const markKinds = `rule main = (stmt ";")* $$
-rule stmt = all / literal / folded / digit / run / list / tuple / text / skipped
+rule stmt = all / literal / folded / digit / run / list / tuple / text / empty / shared / skipped
 rule literal = "k"
 rule folded = "k"i
 rule digit = [0-9]
@@ -118,8 +121,21 @@ rule run = [a-c]+
 rule list = ("<" [a-z])+
 rule tuple = "x" "y"
 rule text = ("(" [a-z]+ ")") #atomic
+rule empty = "@" x:(-"#")
+rule shared = "+" x:_two
+rule _two = "y" "z"
 rule skipped = "?" #recover(skip=[^;]+)
 rule all = "k"i [0-9] [a-c]+ "!" ("<" [a-z])+ ">" (("(" [a-z]+ ")") #atomic) ("?" #recover(skip=[^;]+))?`
+
+// markChosen has rules and an iteration with captures whose value is the tuple of the sequence that matched, or a tuple
+// of one element around any other value: a word, the nil of an option and the error of a recovery.
+const markChosen = `rule main = (stmt ";")* $$
+rule stmt = items / kept / pair / sum
+rule items = "[" (l:word "," / word)* "]"
+rule kept = (l:word "=" r:word / "?") #recover(skip="%")
+rule pair = l:word "-" r:word / word
+rule sum = (l:[0-9] "+" r:[0-9])?
+rule word = [a-z]+`
 
 // markLines has operand lines that make a tuple, with captures and without, and operators whose actions return
 // an operand or a struct.

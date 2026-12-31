@@ -17,7 +17,8 @@ import (
 const closureNodes = "internal/backend/closure/builder.go"
 
 // nodeMarkMutants give the nodes of one kind that the closures make no mark, or a mark also where their rule does not
-// own them.
+// own them. The empty tuple of captureMatcher has only the second: captures alone make it, which own nothing, since a
+// recovered expression without a value builds none.
 var nodeMarkMutants = []struct {
 	name string
 	edit mutanttest.Edit
@@ -50,6 +51,18 @@ var nodeMarkMutants = []struct {
 		Old: "func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own && !wrap, ", New: "func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {\n\tflags := valueimpl.FlagIf(false, "}},
 	{"a recovered error always has a mark", mutanttest.Edit{File: closureNodes,
 		Old: "func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own && !wrap, ", New: "func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {\n\tflags := valueimpl.FlagIf(true, "}},
+	{"a recovered error in the tuple of its rule has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own && !wrap, ", New: "func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {\n\tflags := valueimpl.FlagIf(own, "}},
+	{"an empty tuple always has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "func captureMatcher(s ir.Shape, m state.Matcher, own bool) state.Matcher {\n\tmode, sh := check.SingleMode(s.Mode), shaper(s, own)\n\tif mode == check.SinglePass && !sh.Elems {\n\t\treturn m\n\t}\n\tflags := valueimpl.FlagIf(own, ", New: "func captureMatcher(s ir.Shape, m state.Matcher, own bool) state.Matcher {\n\tmode, sh := check.SingleMode(s.Mode), shaper(s, own)\n\tif mode == check.SinglePass && !sh.Elems {\n\t\treturn m\n\t}\n\tflags := valueimpl.FlagIf(true, "}},
+	{"a shaped tuple has no mark", mutanttest.Edit{File: closureNodes,
+		Old: "Shared: s.Shared, Own: own,", New: "Shared: s.Shared, Own: false,"}},
+	{"a shaped tuple always has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "Shared: s.Shared, Own: own,", New: "Shared: s.Shared, Own: true,"}},
+	{"a tuple around one value has no mark", mutanttest.Edit{File: closureNodes,
+		Old: "program.Shaper{K: 1, Own: own}", New: "program.Shaper{K: 1, Own: false}"}},
+	{"a tuple around one value always has a mark", mutanttest.Edit{File: closureNodes,
+		Old: "program.Shaper{K: 1, Own: own}", New: "program.Shaper{K: 1, Own: true}"}},
 }
 
 // TestNodeMarkMutantsFail is the negative control of TestNodeMarksAgree.

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
+	"syntaxir.dev/sxir/internal/runtime/program"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
@@ -11,13 +12,16 @@ import (
 // TestNodeMarksAgree checks the marks of the nodes that their rules own (valueimpl.Data.Fresh) on every backend: the
 // results have the same rule names and captures, which a node without its mark does not take, and no node of a result
 // keeps a mark. The marks of the bytecode are those that its validation follows on its own
-// (bytecode.TestModuleInstructionMarks), so the comparison with it checks the marks of the closures, which no other
-// step validates.
+// (bytecode.TestModuleInstructionMarks), so the test validates the modules, and the comparison with them checks the
+// marks of the closures, which no other step validates.
 func TestNodeMarksAgree(t *testing.T) {
 	t.Parallel()
 	for _, c := range codegentest.MarkCorpus() {
 		t.Run(c.Name, func(t *testing.T) {
 			prog := mustCompile(t, c.Src)
+			if err := program.ValidateModule(prog.Module()); err != nil {
+				t.Fatal(err)
+			}
 			for _, in := range c.Inputs {
 				checkBackends(t, prog, "main", in)
 				var views string
