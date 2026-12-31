@@ -448,16 +448,23 @@ They are tested together as one tier against the exact tier.
   At a scan site the loop looks at the records when its count reaches the hot span. A run that starts below the span
   ends one character before it, so the loop takes the character that reaches it. Nothing else happens between two
   characters of a run. Where all members are ASCII, a character that ends the run before these bounds ends the loop: it
-  is no member, and the check before its test would have nothing to do. Where every character past ASCII is a member, such a character needs its size but no test.
-  Which loops have a stretch from the first character is a matter of speed alone: those of a class with at least 26
-  ASCII members. The runs of a smaller class, such as digits, are mostly short, so its loop has one only from the hot
-  span on.
+  is no member, and the check before its test would have nothing to do. Where every character past ASCII is a member,
+  such a character needs its size but no test. Which loops have a stretch from the first character is a matter of
+  speed alone: those of a class with at least 26 ASCII members. The runs of a smaller class, such as digits, are
+  mostly short, so its loop has one only from the hot span on.
+- **Calls with one outcome.** Some rules never fail, such as an option or a repetition, and some never match, such as
+  one that begins with the negative lookahead of a rule that never fails. The ends of a rule's body that are reached
+  give its outcomes, and those of the rules it calls decide which are reached, so the outcomes are computed over all
+  rules until none changes. What a caller does for an outcome that a call never has is left out. No path reaches it, so
+  no event is lost, and the function keeps no local that only such code reads, which Go would refuse. The outcome of a
+  growth is not that of one evaluation, so leaders and step rules count as having both.
 - **Calls.** A rule called from one site is printed in place of the call: the events of the call, the body with locals
   of its own, and at each end of the body the end of the call. These are the statements that a function of the rule
   would have, in the same order, so every event happens at the same count, nesting and position, and the code does not
   grow. The conditions say where that can be printed: the call is the only one, the caller tests it for a failure that
-  leaves the statements, and nothing else uses the outcome. The start rule, which the entry calls, keeps its function,
-  and so do memoized rules, whose door returns from it, left-recursion leaders and their step rules. No rule is printed
+  leaves the statements or the call has one outcome, and nothing else uses the outcome. The start rule, which the entry
+  calls, keeps its function, and so do memoized rules, whose door returns from it, left-recursion leaders and their
+  step rules, and the scan rules above, whose loop stays out of the caller. No rule is printed
   in itself: a cycle of calls in which each call is the only one of its rule is not reached from the start rule. Every
   other rule is one function, with no wrapper and body pair.
   Each exit of its body ends the call there: it leaves the nesting count that the call entered, stores the result if the

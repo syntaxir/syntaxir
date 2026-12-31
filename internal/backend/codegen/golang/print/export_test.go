@@ -187,14 +187,17 @@ func TypeHelperNames(names []string) []string {
 	return out
 }
 
-// SetFastLowering sets whether the fast tier's printer makes the lowering name (fastLowerings), for
-// TestFastTierMutants, and returns a function that restores the default.
+// SetFastLowering sets whether the fast tier's printer makes the lowering name (fastLowerings) or asks the
+// condition name (inlineConditions), for TestFastTierMutants and TestFastInlinedCalls, and returns a function that
+// restores the default.
 func SetFastLowering(name string, on bool) func() {
-	if _, ok := fastLowerings[name]; !ok {
-		panic("no lowering " + name)
+	for _, m := range []map[string]bool{fastLowerings, inlineConditions} {
+		if _, ok := m[name]; ok {
+			m[name] = on
+			return func() { m[name] = true }
+		}
 	}
-	fastLowerings[name] = on
-	return func() { fastLowerings[name] = true }
+	panic("no lowering " + name)
 }
 
 // FastLowerings returns the names of the fast tier's lowerings (fastLowerings).

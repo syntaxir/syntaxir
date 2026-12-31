@@ -97,7 +97,7 @@ func TestFastTierPredicates(t *testing.T) {
 	}
 	var cases []fastTierCase
 	for _, c := range codegentest.FastTierCases() {
-		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs, fast: len(c.Exact) == 0, off: c.Exact})
+		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs, fast: len(c.Exact) == 0, off: c.Exact, depths: c.Depths})
 	}
 	if failed := runFastTierFixture(t, cases); len(failed) > 0 {
 		t.Fatalf("fast tier fixture: %v failed", failed)
@@ -506,6 +506,7 @@ var fastTierMutantCases = map[string]string{
 	"byteMembers":          "characters read as bytes",
 	"inlineUnit":           "rules called once",
 	"inlinePoll":           "rules called once",
+	"inlineMemo":           "a memoized rule that one reached call calls",
 	"stretchPoll":          "stretches of scan loops",
 	"stretchSpan":          "stretches of scan loops",
 	"stretchWide":          "stretches of scan loops",
@@ -633,26 +634,12 @@ func TestFastStretches(t *testing.T) {
 }
 
 // TestFastInlinedCalls checks which rules the fast tier prints in their caller: those that one call calls, but
-// not the start rule, a memoized rule, or one that several calls call.
+// not those of the conditions of inlineConditions or a memoized rule. A case of a condition has another number of
+// functions without it.
 func TestFastInlinedCalls(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct {
-		src   string
-		funcs int
-	}{
-		{`rule main = a* $$
-rule a = "(" b ")" / "x"
-rule b = c? "y"
-rule c = [0-9] "z"`, 1},
-		{`rule main = (a / "-" a)* $$
-rule a = "x" b "y"
-rule b = "z" / "w"`, 2},
-		{`rule main = "(" main ")" / "x"`, 1},
-		{`rule main = "x" n $$
-rule n = "(" n ")" / m
-rule m = "z"`, 2},
-	} {
-		g, err := parseTest("@start\n" + c.src)
+	// The conditions are switched for the whole package, so this test does not run in parallel with the others.
+	count := func(src string) int {
+		g, err := parseTest("@start\n" + src)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -660,8 +647,57 @@ rule m = "z"`, 2},
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := len(regexp.MustCompile(`(?m)^func fast\d+\(`).FindAllString(string(codegentest.MergeGenerated(files)), -1)); n != c.funcs {
+		return len(regexp.MustCompile(`(?m)^func fast\d+\(`).FindAllString(string(codegentest.MergeGenerated(files)), -1))
+	}
+	for _, c := range []struct {
+		src       string
+		funcs     int
+		condition string
+		without   int
+	}{
+		{`rule main = a* $$
+rule a = "(" b ")" / "x"
+rule b = c? "y"
+rule c = [0-9] "z"`, 1, "", 0},
+		{`rule main = (a / "-" a)* $$
+rule a = "x" b "y"
+rule b = "z" / "w"`, 2, "", 0},
+		{`rule main = "(" main ")" / "x"`, 1, "", 0},
+		{`rule main = "x" n $$
+rule n = "(" n ")" / m
+rule m = "z"`, 2, "", 0},
+		{`rule main = (sign? num ";")* $$
+rule sign = "-"?
+rule num = [0-9]+`, 1, "", 0},
+		{`rule main = a $$
+rule a = a "+" "x" / "x"`, 2, "", 0},
+		{`rule main = (a ";" / "-" a)* $$
+rule a = "x" / "z"`, 2, "only", 1},
+		{`rule main = (w / a "!")* "-" a ";" $$
+rule w = [ ]*
+rule a = "x" b "y"
+rule b = "z" / "w"`, 3, "inlineMemo", 2},
+		{`rule main = "(" a ")" / "[" a "]" / "x"
+rule a = "-" main`, 2, "start", 1},
+		{`rule main = a $$
+rule a = s / "x"
+rule s = a "+" "x"`, 3, "step", 2},
+		{`rule main = "x" w "y" $$
+rule w = [ ]*`, 2, "scan", 1},
+		{`rule main = ([^"\\]+ / escape)* $$
+rule escape = "\\" ["n]`, 2, "use", 1},
+	} {
+		if n := count(c.src); n != c.funcs {
 			t.Errorf("%s: %d functions of the fast tier, want %d", c.src, n, c.funcs)
+		}
+		if c.condition == "" {
+			continue
+		}
+		restore := print.SetFastLowering(c.condition, false)
+		n := count(c.src)
+		restore()
+		if n != c.without {
+			t.Errorf("%s: %d functions of the fast tier without the condition %s, want %d", c.src, n, c.condition, c.without)
 		}
 	}
 }

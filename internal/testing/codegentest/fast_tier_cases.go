@@ -14,6 +14,8 @@ import (
 type FastTierCase struct {
 	Case
 	Exact []string
+	// Depths are Depth limits under which both tiers also decide each input.
+	Depths []int
 	// BeyondOracle are the inputs of the case that the reference evaluator (examinedref) cannot
 	// evaluate within its bound.
 	BeyondOracle []BeyondOracle
@@ -83,6 +85,9 @@ const (
 //     stored inside, which does not answer it;
 //   - calls that never fail as an alternative, or as the operand of a negative lookahead, so that no
 //     input reaches the alternatives or the elements after them, which scan and test on their own;
+//   - rules that one call calls, among them rules that never fail or never match, in choices, options,
+//     sequences and lookaheads, rules on cycles of calls, rules that ignore case, a memoized rule and the
+//     start rule, so that what no path reaches leaves no local that nothing reads;
 //   - a #stream grammar, whose batch entry point keeps the fast tier;
 //   - the constructs outside the subset, which keep the entry point exact-only.
 //
@@ -158,6 +163,86 @@ rule s = "s" ("," o)?
 `, Inputs: []string{"", "a!", "ad!", "ad7!", "ad7bb!", "adxy:12;b!", "adxy:12!", "adxy;!", "ad:;!", "-x", "-xxy", "-xxz", "-xxzw", "-xxx", "[]", "[g]",
 			"[g,]", "[gab.5,g.7]", "[gab.,g]", "[g.é]", "<>", "<  >", "< #é>", "<#", "(q)", "((q))", "(((q", "(qr)", "(qss,q)", "(qs,(qrs))", "((q)", "((((((((q))))))))",
 			"[g" + strings.Repeat("a", 40) + ".5,g" + strings.Repeat("b", 15) + ",gb]", "ad" + strings.Repeat("8", 40) + "!ad9!", "<" + strings.Repeat(" ", 20) + "><" + strings.Repeat(" ", 3) + ">"}}},
+		{Case: Case{Name: "a rule called once that never fails, in a choice", Src: `@start
+rule main = ("(" b ")")* $$
+rule b = m / [ab]+ "c"
+rule m = "x"?
+`, Inputs: []string{"", "a", "x", "()", "(a)", "(ab)", "(abc)", "(x)", "(b)", "(d)", "( )", "( a)", "(é)", "(\xff)", "(aac)", "(q)"}}},
+		{Case: Case{Name: "a rule called once that never matches", Src: `@start
+rule main = ("(" b ")" / "a")* $$
+rule b = m [ab]+ "c" / "d"
+rule m = !w "a"
+rule w = [ ]*
+`, Inputs: []string{"", "a", "x", "()", "(a)", "(ab)", "(abc)", "(x)", "(b)", "(d)", "( )", "( a)", "(é)", "(\xff)", "(aac)", "(q)"}}},
+		{Case: Case{Name: "rules called once that never fail, in an option and in lookaheads", Src: `@start
+rule main = ("(" b ")" / "a")* $$
+rule b = !m [ab]+ "c" / k? "d" / &j [a-z]*
+rule m = "x"*
+rule k = "q"?
+rule j = "z"? "y"?
+`, Inputs: []string{"", "a", "x", "()", "(a)", "(ab)", "(abc)", "(x)", "(b)", "(d)", "( )", "( a)", "(é)", "(\xff)", "(aac)", "(q)", "(qd)"}}},
+		{Case: Case{Name: "a rule called once whose captures have the names of the printer", Src: `@start
+rule main = ("(" b ")" / "a")* $$
+rule b = run:k n:k left:k {text($run) != text($n) && text($left) != "c"} fail:m matched:m {text($fail) != text($matched)}
+rule k = (([abc]) #atomic)
+rule m = (([a-zé]) #atomic)
+`, Inputs: []string{"", "a", "x", "()", "(a)", "(ab)", "(abc)", "(x)", "(b)", "(d)", "( )", "( a)", "(é)", "(\xff)", "(aac)", "(q)", "(abaxy)", "(abcxy)", "(aaaxy)", "(abaxx)", "(abaéx)", "(abaéé)"}}},
+		{Case: Case{Name: "rules called once on cycles of calls", Src: `@start
+rule main = ("<" p ">" / o "!" / o "?")* $$
+rule p = q
+rule q = "(" r? ")" / [0-9]+
+rule r = s ("," [a-zé]*)?
+rule s = o
+rule o = "[" t "]" / "x"
+rule t = q / o
+`, Inputs: []string{"", "<()>", "<(x)>", "<([x]," + strings.Repeat("a", 40) + ")>", "[[[x]]]?", "[[()]]!", "[[" + strings.Repeat("[", 9) + "x" + strings.Repeat("]", 9) + "]]?", "<(x,aéa)>", "<(x"}}, Depths: []int{1, 2, 3, 4, 6, 9}},
+		{Case: Case{Name: "rules called once that ignore case", Src: `@start
+rule main = (k [a-z]* ";" / j)* $$
+rule k = ("select" / "k"i) #ignorecase
+rule j = "from"i [A-Za-z]* "."
+`, Inputs: []string{"", "SeLectab;", "K;", "\u212a;", "kſ;", "FROMabc.", "fromé.", "From" + strings.Repeat("Z", 40) + "."}}},
+		{Case: Case{Name: "an optional rule of arguments called once", Src: `@start
+rule main = "f(" args? ")" $$
+rule args = (e ("," e)*)?
+rule e = [a-z]+
+`, Inputs: []string{"f()", "f(a,b)", "f(a", ""}}},
+		{Case: Case{Name: "an optional rule of a sign called once", Src: `@start
+rule main = (sign? num ";")* $$
+rule sign = "-"?
+rule num = [0-9]+
+`, Inputs: []string{"", "1;", "-1;", "--1;"}}},
+		{Case: Case{Name: "an alternative after a rule called once that never fails", Src: `@start
+rule main = "{" (items / other) "}" $$
+rule items = (e ";")*
+rule e = [a-z]+
+rule other = e "=" e
+`, Inputs: []string{"{}", "{a;b;}", "{a=b}"}}},
+		{Case: Case{Name: "a rule called once that never fails, in a sequence", Src: `@start
+rule main = (sign num ";" / num "!")* $$
+rule sign = "-"?
+rule num = [0-9]+
+`, Inputs: []string{"", "1;", "-1;", "--1;", "1!"}}},
+		{Case: Case{Name: "a memoized rule that one reached call calls", Src: `@start
+rule main = (w / a "!")* "-" a ";" $$
+rule w = [ ]*
+rule a = "x" b "y"
+rule b = "z" / "w"
+`, Inputs: []string{"", "-xzy;", "  -xwy;", "xzy!-xzy;", "-xy;", "-xzy", "-xzy;é"}}},
+		{Case: Case{Name: "rules called once with one outcome, in lookaheads and choices", Src: `@start
+rule main = (!n "a" / "b" !f "c" / "d" &n "e" / f / "g" (n / "h") / [a-gxy!])* $$
+rule n = "x"? "y"?
+rule f = !o "z"
+rule o = "x"? "y"? "z"?
+`, Inputs: []string{"", "a", "bc", "b", "de", "dxye", "dxy", "z", "xz", "gh", "gxy", "g", "abc!"}}},
+		{Case: Case{Name: "a leader whose step no path reaches", Src: `@start
+rule main = ("<" a ">")* $$
+rule a = e / a "+" "x"
+rule e = "x"? "y"?
+`, Inputs: []string{"", "<>", "<x>", "<xy+x>", "<+x>", "<z>", "<x"}}},
+		{Case: Case{Name: "a start rule that one call calls, of a rule with two calls", Src: `@start
+rule main = "(" a ")" / "[" a "]" / "x"
+rule a = "-" main
+`, Inputs: []string{"", "x", "(-x)", "[-(-x)]", "[-(-x]", "(-[-", "(x)"}}},
 		{Case: Case{Name: "a start rule that calls itself once", Src: `@start
 rule main = "(" main ")" / m
 rule m = "x" [0-9]*

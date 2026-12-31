@@ -98,13 +98,34 @@ import (
 //     first step only: a later step takes the outcome and the units of the first in their place.
 //   - growEnd off gives a growth the end of the step that stopped it, where that step matched.
 //   - growStore off leaves the result of a growth out of the memo.
+//
+// Those of the characters that are read as bytes (fast_tier_bytes.go):
+//   - byteMembers off takes a negated class for one whose members are all ASCII, if it names only ASCII
+//     characters.
+//
+// Those of the rules that are printed in their caller (fast_tier_calls.go):
+//   - inlineUnit off counts no unit at the call of such a rule.
+//   - inlinePoll off does not check the counter at the call of such a rule on a cycle of calls.
+//   - inlineMemo off prints a memoized rule in its caller too, without the memo.
+//
+// Those of the stretches of scan loops (fast_tier_stretch.go):
+//   - stretchPoll off takes a run past the count at which a check has something to do.
+//   - stretchSpan off takes a run past the hot span of a scan site.
+//   - stretchWide off takes the bytes of characters past ASCII into a run.
+//   - stretchLate off takes a run at the end of an iteration whose unit made a check due.
+//   - stretchAll off takes a character past ASCII without a test where not all of them are members.
+//   - stretchSite off does so in the loop of a scan site too, without the look at the site's records.
+//   - stretchEnd off ends a loop where a run ends, although a character past ASCII may be a member.
 var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
 	"doorPoll": true, "doorIndex": true, "doorSync": true, "skipFirst": true, "skipMemo": true,
 	"failBegin": true, "failDepth": true, "emptyUnit": true, "emptyPoll": true, "emptyWide": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
-	"byteMembers": true, "inlineUnit": true, "inlinePoll": true, "stretchPoll": true, "stretchSpan": true, "stretchWide": true, "stretchLate": true, "stretchAll": true, "stretchSite": true, "stretchEnd": true, "dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
+	"dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
+	"byteMembers": true, "inlineUnit": true, "inlinePoll": true, "inlineMemo": true,
+	"stretchPoll": true, "stretchSpan": true, "stretchWide": true, "stretchLate": true, "stretchAll": true,
+	"stretchSite": true, "stretchEnd": true,
 	"restoreMark": true, "scanEnd": true, "scanThreshold": true, "hitCount": true,
 	"growUnit": true, "growPoll": true, "leftUnit": true, "leftPoll": true, "growBase": true,
 	"growEnd": true, "growStore": true,
@@ -238,12 +259,8 @@ func (g *Generator) fastTier() {
 			scans[id] = class
 		}
 	}
+	known := g.singleOutcomes(funcs)
 	for _, fn := range funcs {
-		scanCalls(fn.l.Func, func(c *code.Call) bool {
-			_, _, ok := g.scanOf(c, scans)
-			return ok
-		})
-		dropUnreachable(fn.l.Func)
 		fn.stretches = g.stretches(fn.l.Func)
 		fn.bytes = g.byteReads(fn.l.Func)
 	}
@@ -254,7 +271,7 @@ func (g *Generator) fastTier() {
 		return funcs[r.ID], ""
 	})
 	sort.Ints(order)
-	inside := g.inlineCalls(start.ID, order, funcs, scans)
+	inside := g.inlineCalls(start.ID, order, funcs, scans, known)
 	if !fastLowerings["growBase"] {
 		g.Methods.WriteString(fastFirstCall)
 	}
