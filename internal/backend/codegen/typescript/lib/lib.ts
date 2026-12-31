@@ -3104,10 +3104,8 @@ interface SkipRecord {
   from: number;
   examined: number;
   list: boolean;
-  // key holds the values of the variables of the key that the walk from the position started with,
-  // and bind those that the rest of the walk left in the variables that the element binds (in the
-  // order of RunKey.bind); null for a site not keyed by the variables.
-  key: Value[] | null;
+  // bind holds the values that the rest of the walk left in the variables that the element binds (in
+  // the order of RunKey.bind); null for a site not keyed by the variables.
   bind: Value[] | null;
   kids: ValBuf | null;
   ki: number;
@@ -3186,27 +3184,59 @@ const noKey: WalkKey = { vals: null, h: 0 };
 // function: the bundle may define mapEntryBytes after this module's constants.)
 function skipRecordBytes(): number { return objectBytes(10) + mapEntryBytes; }
 
+// KeyRecords holds the records of a site whose walks started with the values vals of the variables of
+// the key (null for a site not keyed by them), by position. next is the table of the next key that
+// shares the hash.
+interface KeyRecords {
+  vals: Value[] | null;
+  at: Map<number, SkipRecord>;
+  next: KeyRecords | null;
+}
+
 // SkipSlots holds the slots of a site: a bit for each position from base on in the 32-bit words
-// marks, set when the slot is not fresh, and the records of the recorded slots by the hash of the
-// values of the key their walks started with (0 for a site not keyed by the variables) and
-// position. Records whose keys share a hash are told apart by their values (more).
+// marks, set when the slot is not fresh, and the records of the recorded slots, a table for each key
+// that has any, found by the hash of the key (0 for a site not keyed by the variables). Its storage
+// counts by keys and records and not by hashes, so that no count depends on the hashes.
 class SkipSlots {
   base = 0;
   marks: number[] = [];
-  recs = new Map<number, Map<number, SkipRecord>>();
-  // more holds, by hash and position, the records whose key shares the hash of the one in recs but
-  // not its values.
-  more: Map<number, Map<number, SkipRecord[]>> | null = null;
+  recs = new Map<number, KeyRecords>();
 
-  // drop drops the words of marks wholly before pos, which no later walk reads, and returns their number.
+  // drop drops the words of marks wholly before pos and the records before it, which no later walk
+  // reads, and returns the bytes of the storage dropped: those of put.
   drop(pos: number): number {
+    let freed = 0;
     const k = Math.min(Math.floor((pos - this.base) / 32), this.marks.length);
-    if (k <= 0) {
-      return 0;
+    if (k > 0) {
+      this.marks.splice(0, k);
+      this.base += 32 * k;
+      freed += 8 * k;
     }
-    this.marks.splice(0, k);
-    this.base += 32 * k;
-    return k;
+    for (const [h, first] of this.recs) {
+      let head: KeyRecords | null = null, last: KeyRecords | null = null;
+      for (let t: KeyRecords | null = first; t !== null; t = t.next) {
+        for (const at of t.at.keys()) {
+          if (at < pos) {
+            t.at.delete(at);
+            freed += skipRecordBytes();
+          }
+        }
+        if (t.at.size === 0) {
+          freed += mapBytes;
+          continue;
+        }
+        if (last === null) head = t;
+        else last.next = t;
+        last = t;
+      }
+      if (head === null || last === null) {
+        this.recs.delete(h);
+      } else {
+        last.next = null;
+        this.recs.set(h, head);
+      }
+    }
+    return freed;
   }
 
   // marked reports whether the slot of pos is not fresh.
@@ -3215,23 +3245,21 @@ class SkipSlots {
     return i >= 0 && i >>> 5 < this.marks.length && (this.marks[i >>> 5]! & (1 << (i & 31))) !== 0;
   }
 
+  // table returns the records of the walks that start with the key k, if there are any.
+  table(k: WalkKey): KeyRecords | null {
+    let t = this.recs.get(k.h) ?? null;
+    while (t !== null && !sameValues(t.vals, k.vals)) t = t.next;
+    return t;
+  }
+
   // get returns the record of pos for walks that start with the key k, if any.
   get(pos: number, k: WalkKey): SkipRecord | undefined {
-    const r = this.recs.get(k.h)?.get(pos);
-    if (r === undefined || k.vals === null || sameValues(r.key, k.vals)) {
-      return r;
-    }
-    for (const x of this.more?.get(k.h)?.get(pos) ?? []) {
-      if (sameValues(x.key, k.vals)) {
-        return x;
-      }
-    }
-    return undefined;
+    return this.table(k)?.at.get(pos);
   }
 
   // put marks the slot of pos and stores its record r, if any, for walks that start with the key k,
-  // and returns the bytes of the storage it added besides the marks: the map of the records of a new
-  // hash, and a record with its map entry unless r takes the place of a record or one with values
+  // and returns the bytes of the storage it added besides the marks: the table of a key without
+  // records, and a record with its map entry unless r takes the place of a record or one with values
   // stays in place of it. Room made for bits before base is as large as the bits, so walks that
   // start farther and farther back copy them a logarithmic number of times.
   put(pos: number, k: WalkKey, r: SkipRecord | null): number {
@@ -3252,56 +3280,22 @@ class SkipSlots {
     if (r === null) {
       return 0;
     }
-    r.key = k.vals;
-    let m = this.recs.get(k.h);
-    const made = m === undefined ? mapBytes : 0;
-    if (m === undefined) {
-      m = new Map();
-      this.recs.set(k.h, m);
+    let made = 0;
+    let t = this.table(k);
+    if (t === null) {
+      t = { vals: k.vals, at: new Map(), next: this.recs.get(k.h) ?? null };
+      this.recs.set(k.h, t);
+      made = mapBytes;
     }
-    const old = m.get(pos);
-    if (old !== undefined && k.vals !== null && !sameValues(old.key, k.vals)) {
-      // Another key with the same hash holds the slot: the record goes with the others.
-      return made + this.putMore(pos, k.h, r);
-    }
+    const old = t.at.get(pos);
     if (old !== undefined && old.list && !r.list) {
       // A record with values serves the walks without values too, and holds what this one holds
       // besides them, so it stays: a key holds a record without values only until a walk with
       // values records it, and never after.
       return made;
     }
-    m.set(pos, r);
+    t.at.set(pos, r);
     return made + (old === undefined ? skipRecordBytes() : 0);
-  }
-
-  // putMore stores r in the records of the hash h at pos whose key shares the hash of the one in
-  // recs, keeping a record with values over one without, as put does, and returns the bytes of the
-  // storage it added: the map of more and that of the hash when it makes them, and the record it
-  // added, none if r takes the place of a record or one with values stays.
-  putMore(pos: number, h: number, r: SkipRecord): number {
-    let made = 0;
-    if (this.more === null) {
-      this.more = new Map();
-      made += mapBytes;
-    }
-    let m = this.more.get(h);
-    if (m === undefined) {
-      m = new Map();
-      this.more.set(h, m);
-      made += mapBytes;
-    }
-    const rs = m.get(pos) ?? [];
-    for (let i = 0; i < rs.length; i++) {
-      if (sameValues(rs[i]!.key, r.key)) {
-        if (!rs[i]!.list || r.list) {
-          rs[i] = r;
-        }
-        return made;
-      }
-    }
-    rs.push(r);
-    m.set(pos, rs);
-    return made + skipRecordBytes();
   }
 }
 
@@ -5297,13 +5291,13 @@ export class Parser {
     if (next === null && n > 0) {
       // The last iteration failed or matched nothing: the walk ended at its start.
       const v = vs[--n]!;
-      next = { end: v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null };
+      next = { end: v.pos, far: v.far, exp: v.exp, from: v.from, examined: v.examined, list: w.build, bind: endBind, kids: null, ki: 0, errs: null };
       this.skipLink(w, next, v, null);
       this.skipPut(v.pos, v.key, next);
     }
     for (let i = n - 1; i >= 0; i--) {
       const v = vs[i]!;
-      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, key: null, bind: endBind, kids: null, ki: 0, errs: null };
+      const r: SkipRecord = { end: next!.end, far: next!.far, exp: next!.exp, from: Math.min(v.from, next!.from), examined: Math.max(v.examined, next!.examined), list: w.build, bind: endBind, kids: null, ki: 0, errs: null };
       if (v.far > r.far) {
         r.far = v.far;
         r.exp = v.exp;
@@ -8447,14 +8441,9 @@ export class StreamParser extends Parser {
     }
     for (const s of this.skipTables) {
       if (s === undefined) continue;
-      for (const recs of s.recs.values()) {
-        for (const r of recs.values()) add(r.errs);
-      }
-      if (s.more !== null) {
-        for (const more of s.more.values()) {
-          for (const rs of more.values()) {
-            for (const r of rs) add(r.errs);
-          }
+      for (const first of s.recs.values()) {
+        for (let t: KeyRecords | null = first; t !== null; t = t.next) {
+          for (const r of t.at.values()) add(r.errs);
         }
       }
     }
@@ -8609,33 +8598,7 @@ export class StreamParser extends Parser {
     }
     for (const s of this.skipTables) {
       if (s === undefined) continue;
-      freed += 8 * s.drop(pos);
-      for (const [h, recs] of s.recs) {
-        for (const at of recs.keys()) {
-          if (at < pos) {
-            recs.delete(at);
-            freed += skipRecordBytes();
-          }
-        }
-        if (recs.size === 0) {
-          s.recs.delete(h);
-          freed += mapBytes;
-        }
-      }
-      if (s.more !== null) {
-        for (const [h, more] of s.more) {
-          for (const [at, rs] of more) {
-            if (at < pos) {
-              more.delete(at);
-              freed += rs.length * skipRecordBytes();
-            }
-          }
-          if (more.size === 0) {
-            s.more.delete(h);
-            freed += mapBytes;
-          }
-        }
-      }
+      freed += s.drop(pos);
     }
     const c = this.memControl;
     if (c !== null) c.mem -= freed;

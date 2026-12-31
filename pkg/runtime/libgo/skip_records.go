@@ -67,6 +67,10 @@ type skipKey struct {
 	h   uint64
 }
 
+// skipRecordBytes is what the memory limit counts for a record with the key it is stored under, besides
+// its countedBytes: the same in recs and in more, since the count must not depend on the hashes.
+const skipRecordBytes = uint64(unsafe.Sizeof(0) + unsafe.Sizeof(skipRecord{}))
+
 // walkKey is the key of a visit: the values of the variables of the key, and their hash.
 type walkKey struct {
 	vals []any
@@ -86,7 +90,7 @@ type skipSlots struct {
 	more  map[skipKey][]skipRecord
 	floor int
 	// expBytes counts the expectations of the records stored, the values of their keys and bindings,
-	// and the records in more, for the memory limit.
+	// and the records in more (skipRecordBytes), for the memory limit.
 	expBytes uint64
 }
 
@@ -196,11 +200,8 @@ func (p *Parser) putMore(s *skipSlots, sk skipKey, r skipRecord) {
 			return
 		}
 	}
-	if len(rs) == 0 {
-		s.expBytes += uint64(unsafe.Sizeof(sk) + unsafe.Sizeof(rs))
-	}
 	s.more[sk] = append(rs, r)
-	s.expBytes += r.countedBytes() + uint64(unsafe.Sizeof(skipRecord{}))
+	s.expBytes += r.countedBytes() + skipRecordBytes
 }
 
 // drop drops the slots of the positions before pos: the words of bits wholly before it and every
@@ -223,9 +224,8 @@ func (s *skipSlots) drop(pos int) {
 	}
 	for k, rs := range s.more {
 		if k.pos < pos {
-			s.expBytes -= uint64(unsafe.Sizeof(k) + unsafe.Sizeof(rs))
 			for i := range rs {
-				s.expBytes -= rs[i].countedBytes() + uint64(unsafe.Sizeof(skipRecord{}))
+				s.expBytes -= rs[i].countedBytes() + skipRecordBytes
 			}
 			delete(s.more, k)
 		}
