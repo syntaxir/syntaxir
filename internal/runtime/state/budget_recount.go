@@ -34,11 +34,12 @@ type holdings struct {
 	// (settle), so that a store that replaces a holder with another of the same list, or of a list that
 	// holds it, as each step of a growth does, does not walk the list again.
 	loose []looseObject
-	// record holds the entries of the record of recovered errors that count as holders.
-	record []recEntry
+	// record is the number of the entries of the record of recovered errors that count as holders: the
+	// first ones, as no parse backtracks before a commit.
+	record int
 	stack  []recEntry
-	// loosePeak, recordPeak and stackPeak are the most that loose, record and stack have held at once.
-	loosePeak, recordPeak, stackPeak int
+	// loosePeak and stackPeak are the most that loose and stack have held at once.
+	loosePeak, stackPeak int
 }
 
 const (
@@ -52,8 +53,7 @@ func (h *holdings) heldBytes() uint64 {
 	if h == nil {
 		return 0
 	}
-	n := uint64(len(h.refs))*holderBytes + notePeak(&h.loosePeak, h.loose)*looseBytes
-	return n + (notePeak(&h.recordPeak, h.record)+notePeak(&h.stackPeak, h.stack))*recEntryBytes
+	return uint64(len(h.refs))*holderBytes + notePeak(&h.loosePeak, h.loose)*looseBytes + notePeak(&h.stackPeak, h.stack)*recEntryBytes
 }
 
 // looseObject is an object without a holder: errors, or a key of a memo entry.
@@ -161,19 +161,22 @@ func (h *holdings) settle() (steps int) {
 	return steps
 }
 
-// holdRecord makes the entries of the record of recovered errors holders in place of those of the last
-// prune, and returns its steps. No parse backtracks before a commit, so the record keeps the entries that it had
-// at the last prune, unless the commit emptied it.
+// holdRecord makes the entries that the record of recovered errors has new since the last prune holders, and
+// returns its steps. No parse backtracks before a commit, so the entries before them are those of the last prune.
 func (h *holdings) holdRecord(record []recEntry) (steps int) {
-	for n := len(h.record); n > len(record); n-- {
-		h.drop(h.record[n-1])
-		h.record = cutStack(&h.recordPeak, h.record, n-1)
-		steps++
-	}
-	for _, e := range record[len(h.record):] {
+	for _, e := range record[h.record:] {
 		steps += h.hold(e)
-		h.record = append(h.record, e)
 	}
+	h.record = len(record)
+	return steps
+}
+
+// dropRecord removes the entries of the record, which the commit empties, and returns its steps.
+func (h *holdings) dropRecord(record []recEntry) (steps int) {
+	for _, e := range record[:h.record] {
+		h.drop(e)
+	}
+	steps, h.record = h.record, 0
 	return steps
 }
 
@@ -267,7 +270,7 @@ func (p *Parser) recountMemoHeld() (steps int) {
 	p.Control.memoHeld = h.bytes
 	if h.withErrors {
 		// The commit settles the errors, which empties the record (streamSettleErrors).
-		steps += h.holdRecord(nil)
+		steps += h.dropRecord(p.Recovered)
 	}
 	return steps
 }

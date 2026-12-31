@@ -266,8 +266,8 @@ for (const c of cases) {
   }
   const before = p.heldBytes();
   p.memoPrune(1000);
-  // 1000 lists and as many keys, the 2000 errors of the record and what the walk of a list held.
-  const own = p.heldBytes() - before, least = 2000 * mapEntryBytes + 8 * 2000;
+  // 1000 lists and as many keys, and the working lists.
+  const own = p.heldBytes() - before, least = 2000 * mapEntryBytes;
   if (own < least || own > least + 8 * 4000) fail("own", "the holdings add " + own + " bytes, want " + least + " and some for the working lists");
 }
 

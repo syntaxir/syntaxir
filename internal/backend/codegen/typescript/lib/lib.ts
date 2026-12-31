@@ -3525,8 +3525,8 @@ export const noErrs: Errs = null;
 // records and the record of recovered errors hold, and the bytes of the objects that have one: the keys of the
 // memo entries, the lists of recovered errors and, with withErrors, the errors themselves. The first prune that
 // finds something charged walks the holders (StreamParser.recountMemoHeld), and from then on each store and each
-// drop of a holder tells it, so a later prune walks none of the holders that stay. Its own storage is working space
-// of the count and is not counted.
+// drop of a holder tells it, so a later prune walks none of the holders that stay. Its own storage lasts as long as
+// the parse and counts too (heldBytes).
 export class Holdings {
   bytes = 0;
   private readonly withErrors: boolean;
@@ -3536,12 +3536,12 @@ export class Holdings {
   // (settle), so that a store that replaces a holder with another of the same list, or of a list that holds
   // it, as each step of a growth does, does not walk the list again.
   private loose: object[] = [];
-  // record holds the entries of the record of recovered errors that count as holders.
-  private readonly record: RecEntry[] = [];
+  // record is the number of the entries of the record of recovered errors that count as holders: the first ones,
+  // as no parse backtracks before a commit.
+  private record = 0;
   private readonly stack: RecEntry[] = [];
-  // The most entries that loose, record and stack have held at once.
+  // The most entries that loose and stack have held at once.
   private loosePeak = 0;
-  private recordPeak = 0;
   private stackPeak = 0;
 
   constructor(withErrors: boolean) {
@@ -3552,8 +3552,7 @@ export class Holdings {
   // each has held at once, as the working stacks of the parse count (Parser.heldBytes).
   heldBytes(): number {
     this.loosePeak = Math.max(this.loosePeak, this.loose.length);
-    this.recordPeak = Math.max(this.recordPeak, this.record.length);
-    return this.refs.size * mapEntryBytes + 8 * (this.loosePeak + this.recordPeak + this.stackPeak);
+    return this.refs.size * mapEntryBytes + 8 * (this.loosePeak + this.stackPeak);
   }
 
   private size(o: object): number {
@@ -3613,20 +3612,19 @@ export class Holdings {
     this.drop(e.errs);
   }
 
-  // holdRecord makes the entries of the record of recovered errors holders in place of those of the last prune,
-  // and returns its steps. No parse backtracks before a commit, so the record keeps the entries that it had at
-  // the last prune, unless the commit emptied it.
+  // holdRecord makes the entries that the record of recovered errors has new since the last prune holders, and
+  // returns its steps. No parse backtracks before a commit, so the entries before them are those of the last prune.
   holdRecord(record: readonly RecEntry[]): number {
     let steps = 0;
-    this.recordPeak = Math.max(this.recordPeak, this.record.length);
-    while (this.record.length > record.length) {
-      this.drop(this.record.pop()!);
-      steps++;
-    }
-    for (let i = this.record.length; i < record.length; i++) {
-      steps += this.hold(record[i]!);
-      this.record.push(record[i]!);
-    }
+    for (; this.record < record.length; this.record++) steps += this.hold(record[this.record]!);
+    return steps;
+  }
+
+  // dropRecord removes the entries of the record, which the commit empties, and returns its steps.
+  dropRecord(record: readonly RecEntry[]): number {
+    const steps = this.record;
+    for (let i = 0; i < steps; i++) this.drop(record[i]!);
+    this.record = 0;
     return steps;
   }
 
@@ -8822,7 +8820,7 @@ export class StreamParser extends Parser {
     c.mem += holds.bytes - this.memoHeld;
     this.memoHeld = holds.bytes;
     // The commit settles the errors, which empties the record (streamSettleErrors).
-    if (this.tail !== null) steps += holds.holdRecord([]);
+    if (this.tail !== null) steps += holds.dropRecord(this.recovered);
     return steps;
   }
 
