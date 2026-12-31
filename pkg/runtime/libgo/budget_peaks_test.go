@@ -299,7 +299,8 @@ func TestEveryPeakReachesTheByteCount(t *testing.T) {
 		{"obsGuard", func(k *stackPeaks) *int { return &k.obsGuard }, 4, 0},
 		{"ctxs", func(k *stackPeaks) *int { return &k.ctxs }, ptrBytes, 0},
 		{"keptSeedResults", func(k *stackPeaks) *int { return &k.keptSeedResults }, 0, 0},
-		{"path", func(k *stackPeaks) *int { return &k.path }, missingTokenBytes, 0},
+		// Each insertion on the path also has an entry in the map of the installed sites, a site and a bool.
+		{"path", func(k *stackPeaks) *int { return &k.path }, missingTokenBytes + uint64(unsafe.Sizeof(missingSite{})) + 1, 0},
 	}
 	// And the walks, whose mark is in bytes.
 	if n := reflect.TypeFor[stackPeaks]().NumField(); len(elements)+1 != n {
