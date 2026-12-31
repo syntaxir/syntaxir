@@ -139,7 +139,7 @@ func TestStreamMemoryChunkMutants(t *testing.T) {
 		// The slots of the memo cover the input fed.
 		{"memo slots", "return Math.max(this.windowEnd(), pos) + 1 + this.gapLen;", "return Math.max(this.n, pos) + 1 + this.gapLen;"},
 		// The count holds every line start that the buffer holds.
-		{"line starts", "! <= this.lineFloor) lines--;", "! < 0) lines--;"},
+		{"line starts", "! <= this.lineFloor) this.floorLines++;", "! < 0) this.floorLines++;"},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
