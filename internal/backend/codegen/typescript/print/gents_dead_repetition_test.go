@@ -19,6 +19,9 @@ func TestGeneratedTSDeadRepetitionMatchesEngine(t *testing.T) {
 	cases := codegentest.DeadRepetitionCases()
 	codegentest.TSParsersCorpus(t, node, cases, common.GenOptions{})
 	codegentest.TSParsersCorpus(t, node, cases, common.GenOptions{Types: true})
+	for _, m := range codegentest.TSParsersInsertionMismatches(t, node, codegentest.DeadRepetitionMissingCases(), common.GenOptions{}, 3, nil) {
+		t.Error(m)
+	}
 	checkRecognizeOnly(t, cases)
 	checkTypedOnly(t, cases, 0)
 }
