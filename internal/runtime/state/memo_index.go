@@ -11,16 +11,18 @@ import (
 )
 
 // memoScan is how many entries of a position's chain a lookup walks before it
-// consults the position's hash index. Most positions hold fewer entries (at most
-// one per memoized rule, and up to a few dozen in large grammars), so the common
-// lookup is a short walk with no hashing; a position that holds more (a rule that
-// reads a variable with many distinct values) is indexed, and a lookup costs the
-// size of its key times the search factor in expectation, instead of the length of the
-// chain (Searches by Hash in spec/runtime/parsing.md). Measured on the Python and
-// DuckDB grammars, a threshold of 8 slowed parsing by 4-10% (building maps for
-// positions that a short walk serves), 32 and above by less than the noise. Replacing an
-// entry of a long chain still walks the chain to the entry to relink it, which costs its
-// position in the chain, one step each; only a store of an existing key does that.
+// consults the position's hash index. In a parse from scratch most positions hold
+// fewer entries (at most one per memoized rule and level, and up to 30 on the test
+// texts of large grammars), so the common lookup is a short walk with no hashing. A
+// position holds more under a rule that reads a variable with many distinct values,
+// and in a Document of a large grammar, which memoizes more rules (up to 256 on those
+// texts). It is indexed, and a lookup costs the size of its key times the search
+// factor in expectation, instead of the length of the chain (Searches by Hash in
+// spec/runtime/parsing.md). Measured on the Python and DuckDB grammars, a threshold
+// of 8 slowed parsing by 4-10% (building maps for positions that a short walk serves),
+// 32 and above by less than the noise. Replacing an entry of a long chain still walks
+// the chain to the entry to relink it, which costs its position in the chain, one step
+// each; only a store of an existing key does that.
 const memoScan = 32
 
 // memoIndex finds the entry of a long chain by the hash of its key. It is open

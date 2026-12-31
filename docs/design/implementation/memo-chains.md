@@ -52,6 +52,31 @@ repeated evaluation of rules that read variables. Record 066 reports the allocat
 falling from 128,458 to 3,006 with the shared key of undefined variables. These results concern distinct workloads and
 revisions, not one combined ratio today.
 
+How many entries a position reaches was counted on the engine, over the texts of the corpus grammars and the inputs of
+the benchmarks. A parse from scratch reached at most 30 and hashed no key. A Document memoizes more rules and
+keeps entries over its edits. The edits counted here insert a space, an `x` or a `(` at up to 40 places of a text and
+remove it again, with a parse after each.
+
+| Grammar | Parse from scratch | First Document parse | Document edits |
+|---|---:|---:|---:|
+| DuckDB | 25 | 185 | 256 |
+| Python | 27 | 139 | 192 |
+| Go | 30 | 91 | 100 |
+| TypeScript | 26 | 57 | 110 |
+| YAML | 18 | 61 | 65 |
+| CUE | 15 | 51 | 65 |
+
+The Documents of the other corpus grammars (CEL, CSV, JSON and XML) and of the benchmarks stayed at 27 entries or below.
+An edit of a digit in the CSV and Minilang documents of the benchmarks hashed no key.
+
+The first Document parse of a DuckDB query of 356 bytes hashes 3,605 keys, and that of a Python module of 602 bytes
+2,043. Hashing with a secret, instead of the fixed hash used before, alone changed the instructions of these parses by:
+
+| Text | Engine | Generated Go | Generated TypeScript |
+|---|---:|---:|---:|
+| DuckDB query | +2.5% | +4.3% | +2.5% |
+| Python module | +1.4 to +1.7% | +2.2% | +4.3% |
+
 Evidence records: [005](../../optimizations/logs/005-memo-table-with-per-position-chains-cf77e4f.md),
 [012](../../optimizations/logs/012-memoizing-rules-that-read-variables.md),
 [066](../../optimizations/logs/066-no-memo-key-allocated-for-variables-where-none-is-defined.md).
