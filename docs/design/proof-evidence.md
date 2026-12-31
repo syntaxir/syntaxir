@@ -95,6 +95,8 @@ from scratch.
 | The theorem on parses with insertion, at limits that some inputs reach and one that none reaches: the same results, errors and insertions, on the engine and in generated parsers; a recording that ignores the insertion sites reached, or those reached in a lookahead or a `skip`, is detected | `TestDocumentInsertionMatchesFromScratch`, `TestGeneratedDocumentsInsertMissingTokens`, `TestTSDocumentsInsertMissingTokens`; `TestTSDocumentsInsertMissingTokensDetectsMutation` |
 | (R′) and (T): the example of a run that grew an inserting leader inside a lookahead | `TestDocumentRunLookaheadUnderInsertion` |
 | A parse with insertion that ends with the limit of missing tokens | `TestDocumentInsertionLimitKeepsSnapshot` |
+| The join rule of (E), *Joined entries* in Lemma 2 and *One entry of each key* in Lemma 5: a deletion that joins two positions leaves one entry of each key, by the rule, in the engine and in the Go and TypeScript libraries | `runtime/state.TestSpliceKeepsOneEntryOfEachKey`, `runtime/state.TestDeletionsKeepOneHashedEntryOfEachKey`; `runtime/libgo.TestSpliceKeepsOneEntryOfEachKey`, `runtime/libgo.TestDeletionsKeepOneHashedEntryOfEachKey`; `TestDocumentMemoJoins`; `TestDocumentEditKeepsMemo` |
+| Lemma 5: every backend evaluates and reuses the same calls after such deletions | `TestDocumentSessionsAcrossTargets` |
 
 ## Memo Store Policy
 

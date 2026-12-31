@@ -329,29 +329,27 @@ up to the one that drops it again at each lookup that finds it, and an entry
 that stays valid applies them once.
 
 The lookup also passes the entries that earlier edits dropped and left in their
-slots. A slot can hold several entries under one key, live or dropped: an edit
-relinks the entries that it keeps without comparing their keys. Only the
+slots. A slot holds at most one entry under a key, live or dropped. Only the
 entries at the two ends of the edit can stay, since an entry at $p$ examined a
 range $[l, h)$ with $l \le p \le h$: an entry kept unchanged has $h \le a$, so
 $p = a$ among the positions $a$ to $b$ that the edit decides, and an entry that
 moves has $l \ge b$, so $p = b$. They come to one slot when $b + \delta = a$, a
-deletion that inserts nothing. So one edit joins at most two slots. A store
+deletion that inserts nothing. So one edit joins at most two slots, and of two entries
+under one key it keeps one ([Reuse Model](../runtime/documents.md#reuse-model)). A store
 under a key that the slot holds adds no entry, for a transient rule as for one
 that a parse from scratch memoizes, since a lookup and a store find the entry of
 their key however many entries the slot holds
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
-By induction on the edits a slot holds at most one entry
-under a key plus one for each edit that joined slots into it, at most
-$E + 1$. In Documents as it stands, the key of a transient rule holds the assignment
+So by induction on the stores and the edits a slot holds at most one entry
+under a key. In Documents as it stands, the key of a transient rule holds the assignment
 that bound each of
 its string variables, and an entry of an earlier parse under an assignment is out of reach: no
 lookup finds it, and a walk that meets it removes it, as it removes an entry that
-lags. Only one entry under a key matters in a parse: a lookup returns the first
+lags. A lookup returns the
 entry of the chain under its key, through the chain or the index alike, and a
 store puts in that entry's place the join of it and the new result that
 [Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules) describes,
-or the new result where the parse cannot use the entry, or puts the new entry in front of it, so
-the others are not seen until a later edit relinks them. A lookup compares at most 32 entries
+or the new result where the parse cannot use the entry. A lookup compares at most 32 entries
 of a chain before it consults an index, and Lemma 12 counts the walks and
 indexes of longer chains, which charge no unit, as Document units of work. Calls outside a Document have none of these
 units, and the memoization, the evaluations and the other costs are those of
@@ -22635,9 +22633,11 @@ most $W$ units in all. Past the 32 entries, a lookup or a store hashes its key, 
 constant times $L + 1$, and its probe compares at most the $Q$ entries of the
 chain. A store of a key that the chain holds beyond them also passes at most $Q$
 entries to reach it, and a store that replaces one of the first 32 entries of a
-chain with an index hashes the key it replaces, which equals its own. Together
+chain with an index hashes the key it replaces, which equals its own, unless the entry keeps
+the hash. Together
 these come to at most a constant times $A (L + 1) (Q + 1)$. A parse builds the
-index of a position at most once, hashing each key of the chain: at most $W$ for
+index of a position at most once, passing each entry of the chain and hashing its key unless the
+entry keeps the hash from an earlier index or edit: at most $W$ for
 the entries that the parse retained, and a constant times $L + 1$ for each of the
 at most $A$ entries that it stored.
 
@@ -22775,10 +22775,10 @@ graph includes the values that the Document reused.
 
 An entry counts in $W$ whichever text it was stored for, and whether or not a call of the parse
 reaches it. No lemma bounds $W$ or $Q$ by $n$, $K$ and $L$: see step 6 of [Open
-Steps](#open-steps). A chain has at most $E + 1$ entries under one key of a rule that a parse
-from scratch memoizes too ([Setting](#setting)), so $Q$ is at most $E + 1$ times the number of
-such keys at its position, plus the entries of the transient rules: those of earlier parses
-whose key holds no assignment, again at most $E + 1$ under one key, and those that the parse
+Steps](#open-steps). A chain has at most one entry under a key ([Setting](#setting)), so $Q$ is
+at most the number of keys of the rules that a parse
+from scratch memoizes too at its position, plus the entries of the transient rules: those of earlier parses
+whose key holds no assignment, one for each key, and those that the parse
 itself stored, one for each key by assignment. The entries of earlier parses under an
 assignment are out of reach, and the full walk that a parse makes before it builds the index of
 a position removes them. The keys of the chain include keys of earlier texts, which the $K$ of
@@ -22814,8 +22814,10 @@ already in the form above.
   for good, so the entries removed in all of the parses number at most the
   stores of $P_1, \dots, P_{m-1}$, at most $A_1 + \dots + A_{m-1}$.
 - *Indexes.* A parse builds an index in a lookup or a store, at most one for
-  each, so at most $A_j$ times, and each build hashes the at most $Q_j$ keys of
-  its chain, each at most $\Lambda_j$ units, in place of the $W$ of Lemma 12.
+  each, so at most $A_j$ times, and each build passes the at most $Q_j$ entries of
+  its chain and hashes at most their keys, each at most $\Lambda_j$ units, in place of the $W$ of
+  Lemma 12. An entry keeps the hash of its key, so the parses hash the key of an entry at most
+  once in all. The sum above does not use that: each build still passes every entry of the chain.
 - *Records.* A record that a parse searches or scans is a record of the previous
   parse, resumed across one edit; a record resumed whole needs no search, and
   each iteration that it reuses is an activation. The records of $P_{j-1}$ hold
