@@ -2236,19 +2236,20 @@ have to show.
   states, and changes no other result.
 
   `go-fast-tier`, an experiment, adds a second printing of the functions of
-  the recognizer and of the rules that build nodes to a Go parser, the fast
-  tier, which leaves out and joins statements, so (P1) does not hold of it. It
-  runs first in a batch `Recognize` or `Parse` of a string, and never under a
-  finite memory limit. Its contract is the following. It completes only a
-  parse that succeeds, with the outcome and the units of the first printing;
-  the outcome of `Parse` includes the value with its ranges and captures. An
-  error of the compute limit, the nesting limit or the context may end the
-  parse in it. The decision of the compute limit and of the nesting limit is
-  that of the first printing; the units that an error of the compute limit
-  reports as used may differ within the overshoot of the checks. In any other
-  case, an action that fails included, it ends without a result, and the first
-  printing parses the input from its start. An action may therefore be
-  evaluated in both printings.
+  the recognizer, of the rules that build nodes and of the typed rules to a
+  Go parser, the fast tier, which leaves out and joins statements, so (P1)
+  does not hold of it. It runs first in a batch `Recognize`, `Parse` or
+  `ParseValue` of a string, and never under a finite memory limit. Its
+  contract is the following. It completes only a parse that succeeds, with
+  the outcome and the units of the first printing; the outcome of `Parse`
+  includes the value with its ranges and captures, and that of `ParseValue`
+  the typed value. An error of the compute limit, the nesting limit or the
+  context may end the parse in it. The decision of the compute limit and of
+  the nesting limit is that of the first printing; the units that an error of
+  the compute limit reports as used may differ within the overshoot of the
+  checks. In any other case, an action or a conversion that fails included,
+  it ends without a result, and the first printing parses the input from its
+  start. An action may therefore be evaluated in both printings.
 - **(P5) Limits.** A parser generated with limit controls checks the compute
   limit, the memory limit and the context as
   [Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)
@@ -2323,8 +2324,8 @@ generated parsers with the engine. They are evidence, not proof.
   grammar makes the generator stop, nor that the memory count stays the same.
 - **The fast tier of a Go parser.** With the experiment `go-fast-tier` on, that
   the second printing meets its contract in (P4) is not proved. The tests
-  compare its outcomes, units and limit decisions with those of the first
-  printing.
+  compare its outcomes, values, units and limit decisions with those of the
+  first printing.
 - **Printing, bytecode and closures.** The steps `print-go`, `print-ts`,
   `print-libgo`, `print-ts-lib`, `vmlower` and `closure-core` are contracts
   with evidence, here and in Backend Conformance.

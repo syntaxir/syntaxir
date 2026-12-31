@@ -257,6 +257,16 @@ type primPrinter struct {
 	// returned is the operation that makes the function's result of the offsets of a match in the last statement of
 	// its body, if the function returns the result right after it, and nil otherwise (TypedGen.strReturn).
 	returned *code.Call
+	// at is the variable that holds the position of the function printed, or empty for the parser's (pos).
+	at string
+}
+
+// pos returns the Go expression of the position of the function printed, which the values that it makes end at.
+func (p *primPrinter) pos() string {
+	if p.at != "" {
+		return p.at
+	}
+	return "p.Pos"
 }
 
 // newPrimPrinter returns a printer of the lowered function l, a matcher of a frame if frame, with the
