@@ -95,9 +95,11 @@ func TestGeneratedSourceParserMatchesEngine(t *testing.T) {
 
 // ruleNameFromExpr changes the action of the generated parser that makes a RuleDef so that it reads
 // the Name of the rule's body from its Expr member, and reports how many reads it changed. The action
-// makes the RuleDef with ActionStruct of a struct kind that names the type RuleDef.
+// makes the RuleDef with ActionStruct of a struct kind that names the type RuleDef. It is a function of
+// the rule, or a part of the function that ends the rule (rule-ends), which reads the captures from
+// variables that count from 1.
 func ruleNameFromExpr(code string) (string, int) {
-	const from, to = `c.Cap(1), "Name", "Name")`, `c.Cap(1), "Expr", "Expr")`
+	from := regexp.MustCompile(`(c\.Cap\(1\)|rt\.UnboxNode\(x2\)), "Name", "Name"\)`)
 	kind := regexp.MustCompile(`(?m)^var (structKind\d+) = rt\.StructKind\("RuleDef"[,)]`).FindStringSubmatch(code)
 	if kind == nil {
 		return code, 0
@@ -106,11 +108,12 @@ func ruleNameFromExpr(code string) (string, int) {
 	if made < 0 {
 		return code, 0
 	}
-	action := strings.LastIndex(code[:made], ".Action = func(")
-	if action < 0 {
+	starts := regexp.MustCompile(`(?m)^func |\.Action = func\(`).FindAllStringIndex(code[:made], -1)
+	if starts == nil {
 		return code, 0
 	}
+	action := starts[len(starts)-1][0]
 	body := code[action:made]
-	n := strings.Count(body, from)
-	return code[:action] + strings.ReplaceAll(body, from, to) + code[made:], n
+	n := len(from.FindAllStringIndex(body, -1))
+	return code[:action] + from.ReplaceAllString(body, `${1}, "Expr", "Expr")`) + code[made:], n
 }
