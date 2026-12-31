@@ -290,8 +290,6 @@ type Entry struct {
 	// present is the present set that memo.setPresent recorded, joined with that of the entry the
 	// store replaced.
 	present uint64
-	// seed is the tokens that the call of the entry inserted (MissingSeedOp).
-	seed []missingToken
 	// far and expected are what memo.setExpected recorded, expected nil before it.
 	far      int64
 	expected *ExpKept
@@ -373,8 +371,12 @@ func (m *Model) Allows(o *code.Op, args []any) bool {
 		return args[5].(int64) >= args[1].(int64) && args[1].(int64) >= 0
 	case "memo.prune":
 		return args[0].(int64) >= m.floor
-	case "memo.ok", "memo.end", "memo.silent", "memo.value", "memo.errs", "memo.examined", "memo.before":
+	case "memo.end":
+		return !args[0].(*Entry).pruned && args[0].(*Entry).ok
+	case "memo.ok", "memo.silent", "memo.value", "memo.errs", "memo.before":
 		return !args[0].(*Entry).pruned
+	case "memo.examined":
+		return !args[0].(*Entry).pruned && args[0].(*Entry).recorded
 	case "memo.examine":
 		e := args[0].(*Entry)
 		return !e.pruned && args[2].(int64) >= e.key.pos

@@ -6,100 +6,104 @@ import (
 	"unsafe"
 
 	sxirvalue "syntaxir.dev/sxir/pkg/runtime/value"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// cloned returns a copy of e with copies of its records, which a copy of the entry would share.
-func (e MemoEntry) cloned() MemoEntry {
-	if e.x != nil {
-		x := *e.x
-		if x.rare != nil {
-			r := *x.rare
-			x.rare = &r
-		}
-		e.x = &x
+// docEntry returns a new entry of a table of its own at pos with the result x, which accounts for vgen
+// edits and whose value still has to move by shift.
+func docEntry(pos int, x CtxResult, vgen uint32, shift int32) memoHit[*valueimpl.Node] {
+	e := NewDocumentMemo().newStored(pos, &x, 0, vgen)
+	if shift != 0 && x.Node != nil {
+		e.extend().shift = shift
 	}
 	return e
 }
 
-// docEntry returns e with a record of edits from the heap that holds vgen and shift.
-func docEntry(e MemoEntry, vgen uint32, shift int32) MemoEntry {
-	x := e.ext(nil)
-	x.vgen, x.shift = vgen, shift
-	return e
-}
-
-// ptr returns a pointer to a copy of e.
-func ptr(e MemoEntry) *MemoEntry { return &e }
-
-// TestMemoEntryKeepsWhatItIsGiven checks that an entry gives back what its setters were given, the
-// parts kept in its records included, from an entry that has no record yet: the edits it accounts
-// for, the errors, a set of more than one expectation and a present set of a leader of 16 or more;
-// and that clearing the entry, as Retire and a new store do, reads every part as zero again while it
-// keeps its records for the next result, which then takes no new chunk.
+// TestMemoEntryKeepsWhatItIsGiven checks that an entry gives back what its setters were given, whether
+// its cell holds it or an extension does: the edits it accounts for, the end, the examined input and the
+// farthest failure at and past what the cell holds, the errors, a set of no, one or several
+// expectations, a present set of a leader of 16 or more, and a key that the cell cannot pack; and that a
+// retired entry leaves nothing of its own to the next one, which reuses its cell and its records.
 func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
-	tab := &MemoTable{}
-	err := &sxirvalue.SyntaxError{}
-	list := &errList{n: 2}
-	exps := []ExpID{3, 1, 4}
-	check := func(e *MemoEntry, gen uint32, rs recEntry, x []ExpID, present uint32) {
-		t.Helper()
-		if e.Vgen() != gen || e.Seen() != gen {
-			t.Fatalf("edits %d and %d, want %d", e.Vgen(), e.Seen(), gen)
-		}
-		if e.Recs() != rs {
-			t.Fatalf("errors %+v, want %+v", e.Recs(), rs)
-		}
-		if got := e.Exps(); !slices.Equal(got, x) {
-			t.Fatalf("expectations %v, want %v", got, x)
-		}
-		if e.Present() != present {
-			t.Fatalf("present set %#x, want %#x", e.Present(), present)
-		}
-	}
-	for _, rs := range []recEntry{{}, {err: err}, {list: list}} {
-		for _, x := range [][]ExpID{nil, exps[:1], exps} {
-			for _, present := range []uint32{0, 1 << 3, 1 << 20} {
-				for _, gen := range []uint32{0, 5} {
-					e := &MemoEntry{}
-					e.setVgen(tab, gen)
-					e.setSeen(tab, gen)
-					e.SetRecs(tab, rs)
-					e.SetExps(tab, x)
-					e.setPresent(tab, present)
-					check(e, gen, rs, x, present)
-					if len(x) > 1 && &e.Exps()[0] != &x[0] {
-						t.Fatal("the expectations are not the set the entry was given")
-					}
-					// Clearing reads as an entry never set, and the records stay for the next result.
-					had, bytes := e.x, tab.ChargedBytes()
-					e.clear()
-					check(e, 0, recEntry{}, nil, 0)
-					if e.x != had {
-						t.Fatal("clearing dropped the records of the entry")
-					}
-					e.setVgen(tab, 7)
-					e.setSeen(tab, 7)
-					e.SetRecs(tab, rs)
-					e.SetExps(tab, x)
-					e.setPresent(tab, present)
-					check(e, 7, rs, x, present)
-					if had != nil && tab.ChargedBytes() != bytes {
-						t.Fatalf("a cleared entry took new records: %d bytes, %d before", tab.ChargedBytes(), bytes)
+	const pos = 100
+	errs := []recEntry{{}, {err: &sxirvalue.SyntaxError{}}, {list: &errList{n: 2}}}
+	exps := [][]ExpID{nil, {ExpFar}, {3}, {1<<15 - 3}, {1<<15 - 2}, {3 | MsgBit}, {1<<15 - 2 | MsgBit}, {3, 1, 4}}
+	keys := []memoKey{{rule: 1}, {rule: 1<<memoRuleBits - 2, min: 255, missing: true}, {rule: 1<<memoRuleBits - 1}, {rule: 2, min: 256, missing: true},
+		{rule: -1, min: -1}, {rule: 3, env: []any{1, "a"}}, {rule: 1 << 20, env: []any{nil}}}
+	node := &valueimpl.Node{}
+	tab := NewMemoTable()
+	var bytes uint64
+	for round := range 2 {
+		for _, dist := range []int{0, 1, memoFieldMax - 1, memoFieldMax, memoFieldMax + 1, 1<<31 - 1 - pos} {
+			for _, rs := range errs {
+				for _, xs := range exps {
+					for _, present := range []uint32{0, 1 << 3, memoPresentMax, memoPresentMax + 1, 1 << 20, ^uint32(0)} {
+						for ki, k := range keys {
+							v, gen := node, uint32(0)
+							if ki%2 == 1 {
+								v, gen = nil, memoGenMask>>memoGenShift
+							}
+							e := tab.newEntry(pos, v, true, pos+dist, ki%3 == 0, gen)
+							if !e.pinned() || e.examined() < 1<<31 {
+								t.Fatal("an entry without a record of its examined input can stay at an edit")
+							}
+							e.setRecs(rs)
+							e.setExpected(pos+dist, xs)
+							e.examine(ki%2 == 0, pos+dist)
+							e.setPresent(present)
+							e.setReadSeed(ki%4 < 2)
+							e.setKey(&k, k.packed())
+							if e.value() != v || e.vgen() != gen || !e.ok() || e.silent() != (ki%3 == 0) || e.before() != (ki%2 == 0) || e.readSeed() != (ki%4 < 2) || e.pinned() {
+								t.Fatalf("the attributes of the entry at distance %d with the key %+v changed", dist, k)
+							}
+							if e.end() != pos+dist || e.examined() != pos+dist || e.far() != pos+dist {
+								t.Fatalf("end %d, examined %d and far %d, want %d", e.end(), e.examined(), e.far(), pos+dist)
+							}
+							if e.recs() != rs || !slices.Equal(e.exps(), xs) || e.present() != present || e.shift() != 0 {
+								t.Fatalf("errors %+v, expectations %v and present set %#x, want %+v, %v and %#x", e.recs(), e.exps(), e.present(), rs, xs, present)
+							}
+							if len(xs) > 1 && &e.exps()[0] != &xs[0] {
+								t.Fatal("the expectations are not the set the entry was given")
+							}
+							if got := e.key(); got.rule != k.rule || got.min != k.min || got.missing != k.missing || !slices.Equal(got.env, k.env) {
+								t.Fatalf("key %+v, want %+v", got, k)
+							}
+							if !tab.matches(e.c, &k, k.packed()) {
+								t.Fatalf("the entry does not match its key %+v", k)
+							}
+							for _, other := range keys {
+								if (other.rule != k.rule || other.min != k.min) && tab.matches(e.c, &other, other.packed()) {
+									t.Fatalf("the entry of the key %+v matches %+v", k, other)
+								}
+							}
+							tab.retire(e.c, e.r)
+						}
 					}
 				}
 			}
 		}
+		if round == 0 {
+			bytes = tab.tableBytes()
+		} else if tab.tableBytes() != bytes {
+			t.Fatalf("entries that reuse retired ones took new records: %d bytes, %d before", tab.tableBytes(), bytes)
+		}
+	}
+	if n := tab.cells.n + tab.exts.n + tab.rares.n; n > 4 {
+		t.Fatalf("one entry at a time took %d records", n)
 	}
 }
 
 // TestMemoEntrySizes pins the sizes of an entry and of its records on 64-bit platforms: the memory
-// limit counts each at its size (memoBytes, memoExtChunkBytes, memoRareChunkBytes), so a field that
-// moves between them moves the counts that the budget tests pin.
+// limit counts each at its size (memoSlab.bytes), so a field that moves between them moves the counts
+// that the budget tests pin.
 func TestMemoEntrySizes(t *testing.T) {
 	if unsafe.Sizeof(uintptr(0)) != 8 {
 		t.Skip("sizes of 64-bit platforms")
 	}
-	if e, x, r := unsafe.Sizeof(MemoEntry{}), unsafe.Sizeof(memoExt{}), unsafe.Sizeof(memoRare{}); e != 72 || x != 24 || r != 24 {
-		t.Fatalf("an entry and its records have %d, %d and %d bytes; the layout gives 72, 24 and 24", e, x, r)
+	if c, x, r := unsafe.Sizeof(memoCell{}), unsafe.Sizeof(memoExt{}), unsafe.Sizeof(memoRare{}); c != 24 || x != 48 || r != 32 {
+		t.Fatalf("an entry and its records have %d, %d and %d bytes; the layout gives 24, 48 and 32", c, x, r)
 	}
 }
+
+// nodeStart returns the position of an entry whose value is n.
+func nodeStart(n *valueimpl.Node) int { return n.Start() }

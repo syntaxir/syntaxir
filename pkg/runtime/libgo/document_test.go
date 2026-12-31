@@ -89,13 +89,13 @@ func TestPrivateDocumentExaminedSuffixAndEOF(t *testing.T) {
 	if _, err := d.parse(o); err == nil { // suffix remains after the rule
 		t.Fatal("expected whole-input failure")
 	}
-	if e := d.memo.get(item.Id, 0, 0, nil); e == nil || e.examined <= 1 {
+	if e := d.memo.get(0, memoKey{rule: int32(item.Id)}, d.gen()); !e.found() || e.examined() <= 1 {
 		t.Fatalf("lookahead dependency was not recorded: %+v", e)
 	}
 	if err := d.edit(1, 2, ""); err != nil {
 		t.Fatal(err)
 	}
-	if e := liveEntry(d, item.Id, 0); e != nil {
+	if e := liveEntry(d, item.Id, 0); e.found() {
 		t.Fatal("lookahead-dependent memo survived edit")
 	}
 	if _, err := d.parse(o); err == nil {
@@ -105,11 +105,24 @@ func TestPrivateDocumentExaminedSuffixAndEOF(t *testing.T) {
 
 // liveEntry returns the node entry of rule at pos that a lookup of the next parse would find: an
 // edit leaves an entry in its slot, and the lookup applies the edits it does not account for yet.
-func liveEntry(d *documentState, rule, pos int) *memoEntry {
-	e := d.memo.get(rule, pos, 0, nil)
-	if e == nil || !advanceEntry(e, d.edits) {
-		return nil
+func liveEntry(d *documentState, rule, pos int) memoHit[*valueimpl.Node] {
+	e := d.memo.get(pos, memoKey{rule: int32(rule)}, d.gen())
+	if !e.found() || !advanceEntry(e, pos, d.edits) {
+		return memoHit[*valueimpl.Node]{}
 	}
+	return e
+}
+
+// gen returns the number of edits that the entries of the Document's memo account for at most.
+func (d *documentState) gen() uint32 { return uint32(len(d.edits)) }
+
+// movedEntry returns an entry of a table of its own at position 0 that holds v, which edits moved by
+// shift since it was placed.
+func movedEntry(v *valueimpl.Node, shift int32) memoHit[*valueimpl.Node] {
+	e := new(memoTable[*valueimpl.Node]).newEntry(0, v, true, 1, false, 0)
+	e.examine(false, 1)
+	e.setExpected(0, nil)
+	e.advance(0, shift)
 	return e
 }
 
@@ -397,29 +410,47 @@ func TestDocumentMoveShiftsCancelOut(t *testing.T) {
 	second := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 5, 6, 0).WithElems([]*valueimpl.Node{shared})))
 	// Two insertions before the values: the first adds two positions, the second removes them.
 	log := []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}, {start: 0, end: 2, delta: -2, shift: -2}}
-	a := &memoEntry{node: first, memoSide: docSide(2)}
+	a := movedEntry(first, 2)
 	p := &Parser{Document: &documentState{}, edits: log[:1], gen: 1}
 	p.documentMove(a)
-	if !a.node.IsShift() || valueimpl.Target(a.node) != first || a.node.Start() != 7 || resolvedElems(a.node)[0].Start() != 7 || D(shared).Start != 5 {
-		t.Fatalf("after the first edit: the value is a shift %v at %d, the shared node stored at %d", a.node.IsShift(), a.node.Start(), D(shared).Start)
+	if !a.value().IsShift() || valueimpl.Target(a.value()) != first || a.value().Start() != 7 || resolvedElems(a.value())[0].Start() != 7 || D(shared).Start != 5 {
+		t.Fatalf("after the first edit: the value is a shift %v at %d, the shared node stored at %d", a.value().IsShift(), a.value().Start(), D(shared).Start)
 	}
-	shifted := a.node
-	a.ext(nil).shift = -2
+	shifted := a.value()
+	a.advance(1, -2)
 	p = &Parser{Document: &documentState{}, edits: log, gen: 2}
 	p.documentMove(a)
-	if a.node != first || a.shift() != 0 {
-		t.Fatalf("after the second edit: the value is %v, want the bare stored node", a.node)
+	if a.value() != first || a.shift() != 0 {
+		t.Fatalf("after the second edit: the value is %v, want the bare stored node", a.value())
 	}
-	a.node = shifted
-	a.ext(nil).shift = 3
+	a = movedEntry(shifted, 3)
 	p.documentMove(a)
-	if !a.node.IsShift() || valueimpl.Target(a.node) != first || a.node.Start() != 10 {
-		t.Fatalf("a shift of a shifted value: target kept %v, at %d, want the stored node at 10", valueimpl.Target(a.node) == first, a.node.Start())
+	if !a.value().IsShift() || valueimpl.Target(a.value()) != first || a.value().Start() != 10 {
+		t.Fatalf("a shift of a shifted value: target kept %v, at %d, want the stored node at 10", valueimpl.Target(a.value()) == first, a.value().Start())
 	}
-	b := &memoEntry{node: second}
+	b := movedEntry(second, 0)
 	p.documentMove(b)
-	if b.node != second || D(second).Start != 5 || D(shared).Start != 5 || D(shared).End != 6 {
-		t.Fatalf("after both edits: value %v at %d, shared node at [%d,%d)", b.node == second, D(second).Start, D(shared).Start, D(shared).End)
+	if b.value() != second || D(second).Start != 5 || D(shared).Start != 5 || D(shared).End != 6 {
+		t.Fatalf("after both edits: value %v at %d, shared node at [%d,%d)", b.value() == second, D(second).Start, D(shared).Start, D(shared).End)
+	}
+}
+
+// TestDocumentMovePlacesAShiftOnce checks that a hit takes the shift of an entry whose extension stays for
+// another field, a present set too wide for the cell: a later hit returns the same value.
+func TestDocumentMovePlacesAShiftOnce(t *testing.T) {
+	if !documentShifts {
+		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
+	}
+	e := movedEntry(nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 5, 6, 0))), 2)
+	e.setPresent(memoPresentMax + 1)
+	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}}, gen: 1}
+	p.documentMove(e)
+	placed := e.value()
+	if e.ext() == nil || e.shift() != 0 || placed.Start() != 7 {
+		t.Fatalf("the first hit left the shift %d and a value at %d, want 0 and 7 in an extension (%v)", e.shift(), placed.Start(), e.ext() != nil)
+	}
+	if p.documentMove(e); e.value() != placed {
+		t.Fatalf("the second hit placed the value again, at %d", e.value().Start())
 	}
 }
 
@@ -445,7 +476,7 @@ func TestDocumentShiftIsOneStep(t *testing.T) {
 		return p, ctx, ctx.polls
 	}
 	p, _, _ := parser(true, budgetCheckInterval-1)
-	e := &memoEntry{node: root, memoSide: docSide(10)}
+	e := movedEntry(root, 10)
 	var err error
 	func() {
 		defer func() {
@@ -455,15 +486,15 @@ func TestDocumentShiftIsOneStep(t *testing.T) {
 		}()
 		p.documentMove(e)
 	}()
-	if !errors.Is(err, context.Canceled) || e.node != root || e.shift() != 10 {
-		t.Fatalf("a stop at the shift's step: %v, the entry changed %v", err, e.node != root || e.shift() != 10)
+	if !errors.Is(err, context.Canceled) || e.value() != root || e.shift() != 10 {
+		t.Fatalf("a stop at the shift's step: %v, the entry changed %v", err, e.value() != root || e.shift() != 10)
 	}
 	p, ctx, observed := parser(false, 0)
 	p.documentMove(e)
-	if p.units.polls != 1 || ctx.polls != observed || p.Units != 0 || e.node.Start() != 11 || e.shift() != 0 {
-		t.Fatalf("the shift took %d steps and %d units, reads at %d", p.units.polls, p.Units, e.node.Start())
+	if p.units.polls != 1 || ctx.polls != observed || p.Units != 0 || e.value().Start() != 11 || e.shift() != 0 {
+		t.Fatalf("the shift took %d steps and %d units, reads at %d", p.units.polls, p.Units, e.value().Start())
 	}
-	empty := &memoEntry{memoSide: docSide(3)}
+	empty := movedEntry(nil, 3)
 	p.documentMove(empty)
 	r := &RunState{old: []runElem{{start: 4, end: 5}, {start: 5, end: 6, v: root}}}
 	if v := p.runTake(r, 0, 2, 2, 0); v != nil || p.units.polls != 1 {
@@ -529,15 +560,15 @@ func TestDocumentMoveMovesEveryValue(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 1, shift: 1}}, gen: 1}
 			root, a := build(c.box)
-			e := &memoEntry{node: root, memoSide: docSide(1)}
+			e := movedEntry(root, 1)
 			if !p.documentMove(e) {
 				t.Fatal("the move refused the value")
 			}
-			if e.shift() != 0 || valueimpl.Target(e.node) != root {
-				t.Fatalf("entry shift %d, holds the root %v", e.shift(), valueimpl.Target(e.node) == root)
+			if e.shift() != 0 || valueimpl.Target(e.value()) != root {
+				t.Fatalf("entry shift %d, holds the root %v", e.shift(), valueimpl.Target(e.value()) == root)
 			}
-			elems := resolvedElems(e.node)
-			for i, n := range append([]*valueimpl.Node{e.node}, elems...) {
+			elems := resolvedElems(e.value())
+			for i, n := range append([]*valueimpl.Node{e.value()}, elems...) {
 				if n.Start() != 2 || n.End() != 3 {
 					t.Fatalf("node %d at [%d,%d), want [2,3)", i, n.Start(), n.End())
 				}
@@ -775,17 +806,17 @@ func TestDocumentMoveCopiesEmptyNodesPerMove(t *testing.T) {
 	a := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 3, 3, 0).WithElems([]*valueimpl.Node{empty})))
 	b := nodeOfData(dataOf(valueimpl.NewData(valueimpl.ListKind, 3, 3, 0).WithElems([]*valueimpl.Node{empty})))
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}}, gen: 1}
-	ea := &memoEntry{node: a, memoSide: docSide(1)}
-	eb := &memoEntry{node: b, memoSide: docSide(2)}
+	ea := movedEntry(a, 1)
+	eb := movedEntry(b, 2)
 	p.documentMove(ea)
 	p.documentMove(eb)
 	for _, c := range []struct {
-		e     *memoEntry
+		e     memoHit[*valueimpl.Node]
 		shift int
 	}{{ea, 1}, {eb, 2}} {
-		k := resolvedElems(c.e.node)[0]
-		if c.e.node.Start() != 3+c.shift || valueimpl.Target(k) != empty || k.Start() != 3+c.shift || k.End() != 3+c.shift {
-			t.Fatalf("shift %d: value at %d, its empty child at [%d,%d)", c.shift, c.e.node.Start(), k.Start(), k.End())
+		k := resolvedElems(c.e.value())[0]
+		if c.e.value().Start() != 3+c.shift || valueimpl.Target(k) != empty || k.Start() != 3+c.shift || k.End() != 3+c.shift {
+			t.Fatalf("shift %d: value at %d, its empty child at [%d,%d)", c.shift, c.e.value().Start(), k.Start(), k.End())
 		}
 	}
 	if D(empty).Start != 3 || D(a).Start != 3 || D(b).Start != 3 {
@@ -801,24 +832,20 @@ func TestDocumentMoveReplaysShiftsPerMove(t *testing.T) {
 	after := nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 100, 101, 0)))
 	log := []documentEdit{{start: 0, end: 0, delta: 0, shift: 0}, {start: 50, end: 50, delta: 5, shift: 5}}
 	p := &Parser{Document: &documentState{}, edits: log, gen: 2}
-	ea := &memoEntry{node: before}
-	eb := &memoEntry{node: after, memoSide: docSide(5)}
+	ea := movedEntry(before, 0)
+	eb := movedEntry(after, 5)
 	p.documentMove(ea)
 	p.documentMove(eb)
-	if ea.node != before || eb.node.Start() != 105 || eb.node.End() != 106 || D(after).Start != 100 {
-		t.Fatalf("the values before and after the edit are %v and at [%d,%d), want the bare node and [105,106)", ea.node == before, eb.node.Start(), eb.node.End())
+	if ea.value() != before || eb.value().Start() != 105 || eb.value().End() != 106 || D(after).Start != 100 {
+		t.Fatalf("the values before and after the edit are %v and at [%d,%d), want the bare node and [105,106)", ea.value() == before, eb.value().Start(), eb.value().End())
 	}
 }
 
-// TestDocumentCountsTheTrueSizes checks that the memory count of a Document holds the true sizes of
-// the memo entries and of the kept child stack: the entry chunks in use at the size of an entry,
-// 72 bytes (80 for the typed library) where pointers have 8, and the stack only in the parse that holds it,
-// at the most it holds at once: the Document reports its storage (kidsBytes) and counts none of it
-// between parses.
+// TestDocumentCountsTheTrueSizes checks that the memory count of a Document holds the true sizes of the
+// records of the memo and of the kept child stack: the chunks in use of each kind of record at its size,
+// and the stack only in the parse that holds it, at the most it holds at once: the Document reports its
+// storage (kidsBytes) and counts none of it between parses.
 func TestDocumentCountsTheTrueSizes(t *testing.T) {
-	if unsafe.Sizeof(uintptr(0)) == 8 && (unsafe.Sizeof(memoEntry{}) != 72 || unsafe.Sizeof(tmemoEntry{}) != 80) {
-		t.Fatalf("memo entries have %d and %d bytes; the records of the memo give 72 and 80", unsafe.Sizeof(memoEntry{}), unsafe.Sizeof(tmemoEntry{}))
-	}
 	var during []string
 	parses := 0
 	item := &Rule{Id: 1, Name: "item", Memo: true, DocMemo: true, Seen: -1}
@@ -855,12 +882,9 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 		}
 		parses++
 		m := d.memo
-		var entries uint64
-		for _, c := range m.chunks[:m.used] {
-			entries += uint64(cap(c)) * uint64(unsafe.Sizeof(memoEntry{}))
-		}
-		if counted := uint64(m.used) * 256 * memoEntryBytes; m.used == 0 || counted != entries {
-			t.Fatalf("parse %d: %d entry chunks count %d bytes, their size is %d", i, m.used, counted, entries)
+		held := m.doc.bytes() + slabBytes(&m.cells) + slabBytes(&m.vals) + slabBytes(&m.exts) + slabBytes(&m.rares)
+		if m.cells.n == 0 || m.tableBytes() != held {
+			t.Fatalf("parse %d: the memo counts %d bytes, its records take %d", i, m.tableBytes(), held)
 		}
 		if want := uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil))); d.kidsBytes() != want || want == 0 {
 			t.Fatalf("parse %d: the kept stack reports %d bytes, its size is %d", i, d.kidsBytes(), want)
@@ -872,6 +896,14 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 	if during != nil {
 		t.Fatal(strings.Join(during, "\n"))
 	}
+}
+
+// slabBytes returns the bytes of the chunks of s in use, from the chunks themselves.
+func slabBytes[T any](s *memoSlab[T]) (n uint64) {
+	for _, c := range s.chunks[:s.used()] {
+		n += uint64(cap(c)) * uint64(unsafe.Sizeof(c[0]))
+	}
+	return n
 }
 
 // TestDocumentEarlierTreesKeepTheirPositions checks that a later parse changes no node of an earlier

@@ -14,7 +14,7 @@ import (
 // TestDocumentSeedDependentResultsNotInMemo checks the invariant that lets a Document keep its
 // memo table between parses: no entry of the table depends on a growing seed. A result of a rule
 // of a cycle that reads a seed is kept only for the growth in progress (context_memo.go); one that
-// reads none is stored with the leaders that grew (MemoEntry.Present()).
+// reads none is stored with the leaders that grew (MemoStored.Present).
 func TestDocumentSeedDependentResultsNotInMemo(t *testing.T) {
 	t.Parallel()
 	leader := func(id, idx int) *state.Rule {
@@ -45,7 +45,7 @@ func TestDocumentSeedDependentResultsNotInMemo(t *testing.T) {
 			t.Fatal("the member did not read the seed")
 		}
 		p.CallEnd(m, &mCall, nil, false)
-		if e, found := p.Memo.Get(state.MemoKey{Rule: m.ID}); found {
+		if e, found := p.Memo.Load(state.MemoKey{Rule: m.ID}); found {
 			t.Fatalf("a result that read the growing seed was stored in the memo table: %+v", e)
 		}
 		p.GrowStepVM(&growth, nil, false)
@@ -54,7 +54,7 @@ func TestDocumentSeedDependentResultsNotInMemo(t *testing.T) {
 		}
 		v, ok := p.GrowEndVM(head, &growth)
 		p.CallEnd(head, &headCall, v, ok)
-		if e, found := p.Memo.Get(state.MemoKey{Rule: head.ID}); !found || e.Present() != 0 {
+		if e, found := p.Memo.Load(state.MemoKey{Rule: head.ID}); !found || e.Present != 0 {
 			t.Fatal("the result of the growth was not stored without a present set")
 		}
 	})
@@ -68,7 +68,7 @@ func TestDocumentSeedDependentResultsNotInMemo(t *testing.T) {
 		var mCall state.CallState
 		p.CallBegin(m, 0, &mCall)
 		p.CallEnd(m, &mCall, nil, false)
-		if e, found := p.Memo.Get(state.MemoKey{Rule: m.ID}); !found || e.Present() != 1 {
+		if e, found := p.Memo.Load(state.MemoKey{Rule: m.ID}); !found || e.Present != 1 {
 			t.Fatal("a result that read no seed was not stored with the leader that grew")
 		}
 		if _, _, hit := p.CallBegin(m, 0, &state.CallState{}); !hit {
@@ -102,14 +102,14 @@ func TestDocumentSeedDependentResultsNotInMemo(t *testing.T) {
 		p.GrowNextVM(&innerGrow)
 		v, ok := p.GrowEndVM(inner, &innerGrow)
 		p.CallEnd(inner, &innerCall, v, ok)
-		if _, found := p.Memo.Get(state.MemoKey{Rule: inner.ID}); found {
+		if _, found := p.Memo.Load(state.MemoKey{Rule: inner.ID}); found {
 			t.Fatal("the inner result, which read the outer seed, was stored in the memo table")
 		}
 		p.GrowStepVM(&outerGrow, nil, false)
 		p.GrowNextVM(&outerGrow)
 		v, ok = p.GrowEndVM(outer, &outerGrow)
 		p.CallEnd(outer, &outerCall, v, ok)
-		if e, found := p.Memo.Get(state.MemoKey{Rule: outer.ID}); !found || e.Present() != 0 {
+		if e, found := p.Memo.Load(state.MemoKey{Rule: outer.ID}); !found || e.Present != 0 {
 			t.Fatal("the outer result was not stored")
 		}
 	})

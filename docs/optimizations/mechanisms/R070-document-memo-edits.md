@@ -21,9 +21,11 @@ at 512 or more. An edit costs its positions and their entries, the slots of a
 constant number of chunks, and one step for each chunk behind it. That last part
 still grows with the text, by one step for 512 positions or more. Between parses
 a chunk in which at most a quarter of the positions have entries is packed: it
-holds only their slots, with a mark for each position. Entries record the edit
-generation they account for; the Exec IR composition `memoAdvance` replays later edits in order when
-looked up, invalidating examined-overlap results or shifting eligible positions.
+holds only their slots, with a mark for each position. Every entry records the number of
+edits it accounts for; the Exec IR composition `memoAdvance` applies the later ones when a
+lookup finds the entry, from the last back to the first, since the lookup knows the entry's
+position after all of them. An edit whose text the entry examined invalidates it. An entry
+holds distances from its position, so an edit that moves it changes only the count.
 Positional results, recovered errors and unfinished seed dependencies retain
 conservative invalidation. Unused entries need no immediate result-tree walk.
 

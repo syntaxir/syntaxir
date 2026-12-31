@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
@@ -17,53 +18,41 @@ func memoStorageParser(t *MemoTable, limits runtime.Limits) *Parser {
 	return &Parser{Input: Input{Control: NewBudgetControl(nil, limits)}, Memo: t}
 }
 
-func slotPointers(slots []*MemoEntry) []*MemoEntry {
-	return append([]*MemoEntry(nil), slots...)
-}
-
-func assertSlotPointers(t *testing.T, got, want []*MemoEntry) {
-	t.Helper()
-	if len(got) != len(want) {
-		t.Fatalf("slot length = %d, want %d", len(got), len(want))
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("slot %d pointer changed: got %p, want %p", i, got[i], want[i])
-		}
-	}
-}
-
 // Growing the slot array of the memo is storage, not cost: a store that grows it counts what a
 // store into an existing empty slot counts, keeps the entries stored before and publishes the new one.
 func TestBudgetMemoPutSlotGrowthChargesNothing(t *testing.T) {
-	table := &MemoTable{Slots: make([]*MemoEntry, 511)}
-	for i := range table.Slots {
-		table.Slots[i] = &MemoEntry{Rule: int32(i)}
+	table := NewMemoTable()
+	for i := range 511 {
+		if i != 100 { // an empty slot, so the store below walks no chain, as one at 511 does
+			table.Store(MemoStored{Key: MemoKey{Rule: i, Pos: i}})
+		}
 	}
-	table.Slots[100] = nil // an empty slot, so the store below walks no chain, as one at 511 does
-	oldPointers := slotPointers(table.Slots)
 	p := memoStorageParser(table, runtime.Limits{Compute: 1 << 40})
-	p.MemoPut(MemoKey{Rule: 7, Pos: 100}, &MemoEntry{})
+	p.MemoPut(MemoKey{Rule: 7, Pos: 100}, MemoStored{})
 	store := p.Control.Used
-	oldPointers[100] = table.Slots[100]
+	links := slices.Clone(table.slots)
 
-	newEntry := &MemoEntry{Node: nodes.Ptr(valueimpl.NewString(nil, 0, 0, "stored", 0))}
+	node := nodes.Ptr(valueimpl.NewString(nil, 0, 0, "stored", 0))
 	// A store charges nothing (memo.store), so the limit is the smallest one, which admits no unit.
 	limit := max(store, 1)
 	p.Control = NewBudgetControl(nil, runtime.Limits{Compute: limit})
-	if err := catchFatal(t, func() { p.MemoPut(MemoKey{Rule: 7, Pos: 511}, newEntry) }); err != nil {
+	if err := catchFatal(t, func() {
+		p.MemoPut(MemoKey{Rule: 7, Pos: 511}, MemoStored{CtxResult: CtxResult{Node: node}})
+	}); err != nil {
 		t.Fatalf("a store that grows the slots under a limit of %d units: %v", limit, err)
 	}
 	if used := p.Control.Used; used != store {
 		t.Fatalf("a store that grows the slots charged %d units, a store into an empty slot %d", used, store)
 	}
-	if len(table.Slots) != 512 {
-		t.Fatalf("slot length = %d, want 512", len(table.Slots))
+	if len(table.slots) != 512 {
+		t.Fatalf("slot length = %d, want 512", len(table.slots))
 	}
-	if table.Slots[511] != newEntry {
-		t.Fatalf("slot 511 = %p, want the stored entry", table.Slots[511])
+	if x, ok := table.Load(MemoKey{Rule: 7, Pos: 511}); !ok || x.Node != node {
+		t.Fatalf("position 511 holds %+v, %v, want the stored entry", x, ok)
 	}
-	assertSlotPointers(t, table.Slots[:511], oldPointers)
+	if !slices.Equal(table.slots[:511], links) {
+		t.Fatal("the growth changed the entries stored before")
+	}
 }
 
 func seedSeenTable(words, capacity int) *MemoTable {

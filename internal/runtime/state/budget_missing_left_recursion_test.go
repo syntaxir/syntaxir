@@ -61,14 +61,14 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 	}
 	type usage struct{ compute, memory uint64 }
 	want := map[run]usage{
-		{engine.Closure, false, 10, false}:           {43, 21516},
-		{engine.Closure, true, 10, false}:            {43, 5092},
-		{engine.Closure, false, 0, true}:             {43, 22940},
-		{engine.Bytecode, false, 0, true}:            {43, 23548},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 25804},
-		{engine.Bytecode, false, 10, false}:          {43, 22124},
-		{engine.BytecodeIterative, false, 10, false}: {43, 23748},
-		{engine.Bytecode, true, 10, false}:           {43, 5420},
+		{engine.Closure, false, 10, false}:           {43, 22124},
+		{engine.Closure, true, 10, false}:            {43, 5636},
+		{engine.Closure, false, 0, true}:             {43, 23548},
+		{engine.Bytecode, false, 0, true}:            {43, 24156},
+		{engine.BytecodeIterative, false, 0, true}:   {43, 26412},
+		{engine.Bytecode, false, 10, false}:          {43, 22732},
+		{engine.BytecodeIterative, false, 10, false}: {43, 24356},
+		{engine.Bytecode, true, 10, false}:           {43, 5964},
 	}
 	const source = "abb+a-a+a"
 	for r, w := range want {
@@ -112,7 +112,7 @@ func TestBudgetCallEndChargesErrorsAfterExpectations(t *testing.T) {
 		p.Recovered = append(p.Recovered, state.ErrEntry(&value.SyntaxError{}), state.ErrEntry(&value.SyntaxError{}), state.ErrEntry(&value.SyntaxError{}))
 		p.Control = state.NewBudgetControl(nil, runtime.Limits{Compute: limit})
 		err = statetest.CatchFatal(t, func() { p.CallEnd(r, st, nil, true) })
-		_, stored = p.Memo.Get(state.MemoKey{Rule: r.ID})
+		_, stored = p.Memo.Load(state.MemoKey{Rule: r.ID})
 		return err, len(p.LastKept) == 1, stored
 	}
 	keptOnly := 0

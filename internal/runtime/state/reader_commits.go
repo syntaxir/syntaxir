@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"syntaxir.dev/sxir/pkg/runtime/input"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // The commit points of a reader parse (spec/runtime/parsing.md#reader-input). A parse that reads a
@@ -36,10 +37,10 @@ type Anchor struct {
 	// points), copied as the watermark passes them, up to Pos+Keep.
 	bs []byte
 	rs []rune
-	// memo holds the memo entries at Pos, linked through Next: those that the anchor took when the
-	// memo was pruned past it, and those stored at Pos since. Only the first anchor at a position
-	// holds them (anchorAt).
-	memo *MemoEntry
+	// memo is the link to the first of the memo entries at Pos: those that the anchor took when the
+	// memo was pruned past it, and those stored at Pos since (MemoTable.detach). Only the first anchor
+	// at a position holds them (anchorAt).
+	memo uint64
 }
 
 // farRecord is a farthest failure position with its line and column (ok), recorded before the
@@ -244,7 +245,7 @@ func (p *Parser) dropBelow(w int) {
 	if fp := p.Farthest; fp >= p.Floor && fp < f {
 		p.far = p.farAt(fp)
 	}
-	if w-p.Memo.Base >= 1024 {
+	if w-p.Memo.base >= 1024 {
 		p.pruneBelow(w)
 	}
 	if p.tune.PoisonDropped {
@@ -275,20 +276,13 @@ func (p *Parser) pruneBelow(w int) {
 	t := p.Memo
 	for i := range p.Anchors {
 		a := &p.Anchors[i]
-		if a.Pos < t.Base || a.Pos >= w || p.anchorAt(a.Pos) != a || p.tune.CommitMut == CommitDropAnchorMemo {
+		if a.Pos < t.base || a.Pos >= w || p.anchorAt(a.Pos) != a || p.tune.CommitMut == CommitDropAnchorMemo {
 			continue
 		}
-		head := t.at(a.Pos - t.Base)
-		if head == nil || *head == nil {
-			continue
+		i := a.Pos - t.base
+		if head := t.slot(i); head != nil && *head != 0 {
+			a.memo = t.detach(i, head, a.memo)
 		}
-		last := *head
-		for last.Next != nil {
-			last = last.Next
-		}
-		last.Next, a.memo = a.memo, *head
-		*head = nil
-		t.dropIndex(a.Pos)
 	}
 	t.Prune(w)
 	p.pruneSkipRecords(w)
@@ -405,51 +399,53 @@ func (in *Input) lineColBelow(pos int) (int, int) {
 	return 0, 0
 }
 
-// memoBelow is MemoGet for a key below the commit point of a reader parse, whose position must be an
+// memoBelow is memoGet for a key below the commit point of a reader parse, whose position must be an
 // anchor's: while the memo still holds the position, it reports that the memo answers (table);
 // after, the first anchor at the position does.
-func (p *Parser) memoBelow(k MemoKey) (e *MemoEntry, found, table bool) {
+func (p *Parser) memoBelow(k MemoKey) (e memoHit[*valueimpl.Node], table bool) {
 	a := p.anchorAt(k.Pos)
 	if a == nil {
 		p.floorFail("a memo lookup at %d", k.Pos)
 	}
-	if k.Pos >= p.Memo.Base {
-		return nil, false, true
+	if k.Pos >= p.Memo.base {
+		return e, true
 	}
-	for e := a.memo; e != nil; e = e.Next {
-		if e.Rule == int32(k.Rule) && e.Min == int32(k.Min) && e.missingSilent == k.MissingSilent && keysEqual(e.EnvKey(), k.Env) {
-			return e, true, false
-		}
+	t, key := &p.Memo.memoTable, k.key()
+	link, c := p.Memo.findIn(&a.memo, &key)
+	if c == nil {
+		return e, false
 	}
-	return nil, false, false
+	return memoHit[*valueimpl.Node]{t, c, memoRef(*link & memoRefMask), k.Pos}, false
 }
 
-// memoPutBelow is MemoPut for a key below the commit point of a reader parse, as memoBelow: it
+// memoPutBelow is memoPut for a key below the commit point of a reader parse, as memoBelow: it
 // reports that the memo takes the store (table), or stores e in the anchor, unless the join with the
 // entry stored there keeps that entry (joinStored), and returns the entry it keeps.
-func (p *Parser) memoPutBelow(k MemoKey, e *MemoEntry) (kept *MemoEntry, table bool) {
+func (p *Parser) memoPutBelow(k MemoKey, e memoHit[*valueimpl.Node]) (kept memoHit[*valueimpl.Node], table bool) {
 	a := p.anchorAt(k.Pos)
 	if a == nil {
 		p.floorFail("a memo store at %d", k.Pos)
 	}
-	if k.Pos >= p.Memo.Base {
-		return nil, true
+	if k.Pos >= p.Memo.base {
+		return kept, true
 	}
-	for link := &a.memo; *link != nil; link = &(*link).Next {
-		x := *link
-		if x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && keysEqual(x.EnvKey(), k.Env) {
-			if p.joinStored(x, e) == x {
-				return x, false
-			}
-			setKey(e, k)
-			e.Next = x.Next
-			*link = e
-			return e, false
+	t, key := &p.Memo.memoTable, k.key()
+	link, c := p.Memo.findIn(&a.memo, &key)
+	if c != nil {
+		r := memoRef(*link & memoRefMask)
+		if x := (memoHit[*valueimpl.Node]{t, c, r, k.Pos}); p.joinStored(x, e) {
+			t.retire(e.c, e.r)
+			return x, false
 		}
+		e.setKey(&key, key.packed())
+		setLink(&e.c.key, memoRef(c.key&memoRefMask))
+		setLink(link, e.r)
+		t.retire(c, r)
+		return e, false
 	}
-	setKey(e, k)
-	e.Next = a.memo
-	a.memo = e
+	e.setKey(&key, key.packed())
+	setLink(&e.c.key, memoRef(a.memo))
+	a.memo = uint64(e.r)
 	return e, false
 }
 

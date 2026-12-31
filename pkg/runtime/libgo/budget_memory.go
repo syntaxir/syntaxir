@@ -4,6 +4,7 @@ import (
 	"unsafe"
 
 	sxirruntime "syntaxir.dev/sxir/pkg/runtime"
+	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
 // Memory is counted in bytes of logical capacity: the element count of a buffer times the size of
@@ -33,12 +34,11 @@ import (
 // Sizes of the elements that the counters charge, of the types that this package defines for
 // itself; the others are in budget_sizes.go.
 const (
-	nodeBytes      = uint64(unsafe.Sizeof(Data{}))
-	frameBytes     = uint64(unsafe.Sizeof(CaptureFrame{}))
-	memoEntryBytes = uint64(unsafe.Sizeof(memoEntry{}))
-	sdepBytes      = uint64(unsafe.Sizeof(sdep{}))
-	growKeyBytes   = uint64(unsafe.Sizeof(growKey{}))
-	runStepBytes   = uint64(unsafe.Sizeof(runStep{}))
+	nodeBytes    = uint64(unsafe.Sizeof(Data{}))
+	frameBytes   = uint64(unsafe.Sizeof(CaptureFrame{}))
+	sdepBytes    = uint64(unsafe.Sizeof(sdep{}))
+	growKeyBytes = uint64(unsafe.Sizeof(growKey{}))
+	runStepBytes = uint64(unsafe.Sizeof(runStep{}))
 	// The storage of a context table: the table and its map of heads, a head (its key, the
 	// pointer in the map and the slice it points at), a set, a result slot with its key in the
 	// set's map, a canonical seed with its key, and a jump.
@@ -124,12 +124,9 @@ func (p *Parser) takenBytes() uint64 {
 	return p.memUsed + uint64(p.nodeChunks)*(nodeChunk>>p.ownShift)*nodeBytes
 }
 
-// chargedBytes returns the memory count of the memo table: the entry chunks in use, whether kept
-// from an earlier parse or new, counted from used, which alloc already keeps, the slots it has taken
-// (memBytes, doc), the record of first calls, and the hash indexes of long chains (indexBytes).
-func (t *memoTable) chargedBytes() uint64 {
-	return t.memBytes + t.doc.bytes() + t.firstCalls.chargedBytes() + t.indexBytes + uint64(t.used)*256*memoEntryBytes + t.sides.bytes
-}
+// chargedBytes returns the memory count of the memo: its table (tableBytes) and the record of first
+// calls.
+func (t *nodeMemo) chargedBytes() uint64 { return t.tableBytes() + t.firstCalls.chargedBytes() }
 
 // bytes returns the bytes of the capture-frame stack, a working stack: the most frames and slots that
 // the parse has taken from it at once, whatever chunks hold them or were kept for the next frames.
@@ -181,9 +178,9 @@ func (p *Parser) heldBytes() uint64 {
 	return n
 }
 
-// heldBytes returns the bytes of the typed parser's arenas in use and of its stacks.
+// heldBytes returns the bytes of the typed parser's memo table and arenas in use, and of its stacks.
 func (p *TParser) heldBytes() uint64 {
-	n := p.nodes.bytes() + p.vals.bytes() + p.cframes.bytes() + p.fields.bytes() + p.memoSlab.bytes() + p.memoSides.bytes + p.memoIndexBytes
+	n := p.nodes.bytes() + p.vals.bytes() + p.cframes.bytes() + p.fields.bytes() + p.tmemo.tableBytes()
 	n += p.matches.bytes() + p.matchesV.bytes()
 	t := &p.tpeaks
 	if p.holder != nil {
@@ -239,9 +236,5 @@ func (p *Parser) diagnosticLimited() bool { return p.Stream != nil && p.Stream.t
 
 // eachMemoHolder calls f with the recovered errors and the key values of each memo entry.
 func (p *Parser) eachMemoHolder(f func(errs recEntry, env []any)) {
-	eachSlot(p.memo.slots, p.memo.doc, func(_ int, e *memoEntry) {
-		for ; e != nil; e = e.next {
-			f(e.recs(), e.key())
-		}
-	})
+	p.memo.each(func(e memoHit[*valueimpl.Node]) { f(e.recs(), e.key().env) })
 }

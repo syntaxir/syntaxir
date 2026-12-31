@@ -123,11 +123,7 @@ func parseSpend(prog *Program, start, input string, o ParseOptions) (parseBudget
 		n = nil
 	}
 	w := parseBudgetStats{ParseStats: p.Stats}
-	for _, e := range p.Memo.Slots {
-		for ; e != nil; e = e.Next {
-			w.entries++
-		}
-	}
+	p.Memo.Each(func(state.MemoStored) { w.entries++ })
 	pairs, _, eager := p.Memo.FirstCallRecord()
 	w.firstCalls += pairs
 	w.eager = fmt.Sprint(eager)

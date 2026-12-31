@@ -542,7 +542,7 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		// The record of the entry the store replaced goes with it: the model no longer allows it to be
 		// read.
 		for e := range m.examined {
-			if !m.Model.Allows(&code.Op{Name: "memo.examined"}, []any{e}) {
+			if !m.Model.Allows(&code.Op{Name: "memo.before"}, []any{e}) {
 				delete(m.examined, e)
 			}
 		}

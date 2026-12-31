@@ -78,9 +78,9 @@ func TestDocMoveChunkedList(t *testing.T) {
 					p := docParser()
 					p.Edits = append(p.Edits, DocEdit{Delta: 1})
 					p.Gen = 1
-					e := ptr(docEntry(MemoEntry{Node: m.root}, 0, 1))
+					e := docEntry(nodeStart(m.root), CtxResult{Node: m.root, Ok: true}, 0, 1)
 					charges[ci] = spent(p, func() { p.shiftResult(e) })
-					got := e.Node
+					got := e.value()
 					if !got.IsShift() || valueimpl.Target(got) != m.root || e.shift() != 0 {
 						t.Fatalf("the entry holds a shift %v of the root %v, shift %d left", got.IsShift(), valueimpl.Target(got) == m.root, e.shift())
 					}
@@ -135,9 +135,9 @@ func TestDocMoveLeafWithFields(t *testing.T) {
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
-	e := ptr(docEntry(MemoEntry{Node: root}, 0, 1))
+	e := docEntry(nodeStart(root), CtxResult{Node: root, Ok: true}, 0, 1)
 	p.shiftResult(e)
-	sg := resolvedElems(e.Node)[0]
+	sg := resolvedElems(e.value())[0]
 	v, _ := nodes.FieldOf(sg, "f")
 	sf, _ := v.(*valueimpl.Node)
 	if sg.Start() != 2 || sf == nil || sf.Start() != 2 || sf.End() != 3 || nodes.D(g).Start != 1 || nodes.D(f).Start != 1 {
@@ -158,9 +158,9 @@ func TestDocMoveNodeWithElements(t *testing.T) {
 	p := docParser()
 	p.Edits = append(p.Edits, DocEdit{Delta: 1})
 	p.Gen = 1
-	e := ptr(docEntry(MemoEntry{Node: root}, 0, 1))
+	e := docEntry(nodeStart(root), CtxResult{Node: root, Ok: true}, 0, 1)
 	p.shiftResult(e)
-	sg := resolvedElems(e.Node)[0]
+	sg := resolvedElems(e.value())[0]
 	sl := resolvedElems(sg)[0]
 	if sg.Start() != 2 || sl.Start() != 2 || sl.End() != 3 || valueimpl.Target(sl) != leaf || nodes.D(leaf).Start != 1 || nodes.D(g).Start != 1 {
 		t.Fatalf("the node reads at %d and its element at [%d,%d); stored at %d and %d", sg.Start(), sl.Start(), sl.End(), nodes.D(g).Start, nodes.D(leaf).Start)
