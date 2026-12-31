@@ -679,9 +679,9 @@ S(n) in all ([Searches by Hash](parsing.md#searches-by-hash)).
 work. The shift carries the distance by which the edits since the value was
 placed moved the entry, so no edit is replayed for a node of the value, and the
 entry keeps it: the entry then accounts for every pending edit, and a later
-lookup in the same parse returns the same value. A run that reuses a recorded
-iteration after the edit places the value of the iteration under one shift in
-the same way, at one unit. A parse visits no node of a reused value to bring its
+lookup in the same parse returns the same value. A run that reuses recorded
+iterations after the edit places the values of the whole span under one shift
+in the same way (*Runs*). A parse visits no node of a reused value to bring its
 positions up to date and changes no stored node: a node of a result is a stored
 node read at a distance ([Identity](nodes.md#identity)). This is the work of the
 engine as built for release and of a generated Go parser, whose `ParseValue`
@@ -712,9 +712,14 @@ most once, so a merge does at most one plus the number of distinct expected
 items of the grammar for each item it merges. The operations take:
 
 - starting the run, and starting the evaluation of an iteration: nothing;
-- each attempt to reuse the next recorded iteration: one step, and when it
-  reuses one, the merge of its expected items, and, for an iteration after the
-  edit, the shift of its value;
+- each attempt to reuse the next recorded iterations: it takes them as one
+  **span**, all that the edit and the upper bound of the repetition allow. The
+  engine and a generated Go parser find the end of the span and its farthest
+  failure, expected items and examined range in work logarithmic in the length
+  of the record, and merge the expected items of the span once. A generated
+  TypeScript parser takes one step for each iteration of the span, and the merge
+  of its expected items, and shifts its value when the iteration lies after the
+  edit;
 - ending an evaluated iteration: the merge of its expected items, and, when it
   matched, at most two steps for each expected item that it records (it
   compares them with the last set of expected items that the parse kept and
@@ -722,21 +727,26 @@ items of the grammar for each item it merges. The operations take:
   iterations that it then holds is a power of two, the number that it held
   before;
 - looking for a recorded iteration after the edit, before an iteration after the
-  edit is evaluated: one step for each recorded iteration that it passes.
-  Scanning recorded iterations charges nothing; each recorded iteration is
+  edit is evaluated: in the engine and a generated Go parser, work logarithmic
+  in the length of the record for each look, and in a generated TypeScript
+  parser one step for each recorded iteration that it passes, where each is
   scanned at most once per parse, by the search for the iteration that starts
   where the next one would, and at most once more by the check that it and the
   iterations after it examined only input after the edit, since the search
   resumes where it last stopped and an iteration that fails the check bars every
   later look up to it; when it passes them all the run reuses them;
-- keeping the values of the iterations that it reuses: one step for each, and
-  growing the stack of values as any parse does;
-- recording the run when it ends: one step for each iteration, and nothing for a
-  run too short to record.
+- keeping the values of the iterations that it reuses: in the engine and a
+  generated Go parser, the list of the run shares the values of each span, in
+  work logarithmic in the length of the list; in a generated TypeScript parser
+  one step for each, and growing the stack of values as any parse does;
+- recording the run when it ends: in the engine and a generated Go parser, one
+  step for each iteration that the run evaluated and work logarithmic in the
+  length of the record for each span; in a generated TypeScript parser one step
+  for each iteration; and nothing for a run too short to record.
 
-A reuse, and each recorded iteration that the look for an iteration after the
-edit passes, counts toward the interval at which the parse observes its context
-and its memory limit ([Checks and
+The reuse of a span, each look for an iteration after the edit and each check of
+the iterations after it counts toward the interval at which the parse observes
+its context and its memory limit ([Checks and
 Interruptions](parsing.md#checks-and-interruptions)), as a unit does,
 without charging it.
 
@@ -829,9 +839,9 @@ Then, for a constant c:
 
 Item 3 bounds the work by U, R, D and J; a reparse after a local edit is
 fast only if these stay small, and the Reuse Model and the model of values
-decide that, not this section. Today they need not: a resumed repetition takes each
-reused iteration and builds the list of its values again with every element
-(R); the dropped entries after an edit are evaluated again (U); and the long
+decide that, not this section. Today they need not: a generated TypeScript parser
+takes each reused iteration of a resumed repetition and builds the list of its
+values again with every element (R); the dropped entries after an edit are evaluated again (U); and the long
 texts that a parse after an edit takes are copied, so that a parse after
 each edit that takes the text of the whole result copies the whole text (J). Beyond item 3, `map`, `filter`, the folds and `concat` on a shifted
 list or on the children of a shifted node, and the backends that copy reused
@@ -894,8 +904,9 @@ grow with what the Document retains:
 - the removal of the entries that lag or are out of reach, the indexes of chains
   and their probes, and the walk of a store to the entry it replaces, which grow with the entries
   that earlier texts left at a position;
-- the search in a recorded run of the previous parse, which passes the
-  recorded iterations of that parse.
+- the search in a recorded run of the previous parse, which in a generated
+  TypeScript parser passes the recorded iterations of that parse, and in the
+  others grows with the logarithm of their number.
 
 This exceeds item 3 on every backend, whatever the Document retains. Whether it stays within item 2 is
 not proved:

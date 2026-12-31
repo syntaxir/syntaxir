@@ -252,7 +252,7 @@ func (c *markCheck) findMattering() {
 // makes reports whether the instruction can make a node.
 func (in *FlowInstr) makes() bool {
 	switch in.Op {
-	case FlowNewSeq, FlowNewTerminal, FlowNewList, FlowNewErrorNode, FlowMatchClassNode, FlowMatchLitNode,
+	case FlowNewSeq, FlowNewTerminal, FlowNewList, FlowNewErrorNode, FlowResumeList, FlowMatchClassNode, FlowMatchLitNode,
 		FlowNewMissingNode, FlowShapeSingle, FlowShapeCapture, FlowScopeValue:
 		return true
 	}
@@ -526,7 +526,7 @@ func (c *markCheck) visit(in *FlowInstr) (int, error) {
 		return c.group[in.Args[0]], nil
 	case FlowNewSeq:
 		return made(in.Imm.(bool), markTuple)
-	case FlowNewTerminal, FlowNewList, FlowNewErrorNode:
+	case FlowNewTerminal, FlowNewList, FlowNewErrorNode, FlowResumeList:
 		return made(in.Imm.(bool), markMade)
 	case FlowMatchClassNode:
 		return made(in.Imm.(FlowClassNodeOf).Own, markMade)

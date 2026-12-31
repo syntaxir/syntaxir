@@ -29,7 +29,8 @@ type documentRunsCase struct {
 // documentRunsCases exercise the resumption of runs: a long list edited before, inside and after its
 // elements; a run that resyncs only where an old element starts; a bounded repetition whose new
 // elements after the resumed old ones are recorded in the order of the text; and a long run whose
-// reused prefix observes a cancellation.
+// parses observe the signal at every check, the step of a reused span among them, and the last of
+// which is canceled.
 var documentRunsCases = []documentRunsCase{
 	{name: "list", grammar: `@start
 rule main = item ("," item)* $$
@@ -48,7 +49,7 @@ rule item = "a;" / "b;"`, Text: strings.Repeat("a;", 60),
 	{name: "cancel", grammar: `@start
 rule main = item* $$
 rule item = "a;" / "b;"`, Text: strings.Repeat("a;", 20*256),
-		Edits: [][3]any{{20 * 512, 20 * 512, "b;"}, {20 * 512, 20*512 + 2, ""}}, Signal: 4, resumes: 1},
+		Edits: [][3]any{{20 * 512, 20 * 512, "b;"}, {20 * 512, 20*512 + 2, ""}}, Signal: 2, resumes: 1},
 }
 
 // documentRunsScript runs the session CASE on the Document of the generated parser and prints, for each
@@ -86,16 +87,18 @@ const documentRunsScript = `
 `
 
 // documentRunsMutants change the resumption of runs in the TypeScript library in one way each: in the
-// methods printed from the run compositions (runReuse, runPrefix, runResync, runTail) or in the run
+// methods printed from the run compositions (runReplay, runPrefix, runResync, runTail) or in the run
 // records of DocumentParser. Each is the text replaced and its replacement.
 var documentRunsMutants = []struct{ name, old, new string }{
-	{"a reused element observes no signal", "    this.control?.step();\n    const v = this.runTake(", "    const v = this.runTake("},
-	{"a resumed element counts only as a memo hit", "    this.resumed++;\n", ""},
-	{"the reused prefix ignores the edit", "if (r.old[r.k]!.examined > r.editStart) {", "if (false) {"},
-	{"the reused tail does not move", "this.runReuse(r, i, r.editDelta,", "this.runReuse(r, i, 0,"},
+	{"a reused span observes no signal", "    this.control?.step();\n    this.runTakeSpan(", "    this.runTakeSpan("},
+	{"a resumed span counts only as memo hits", "this.resumed += n;", ""},
+	{"a reused span advances the count by one", "r.count = r.count + n", "r.count = r.count + 1"},
+	{"the reused prefix ignores the edit", "n = this.runOldPast(r, r.k, r.editStart) - r.k", "n = r.old.length - r.k"},
+	{"the reused tail does not move", "this.runReplay(r, i, n, r.editDelta,", "this.runReplay(r, i, n, 0,"},
 	{"a run resyncs at an old element that starts elsewhere", "r.seek === n || r.old[r.seek]!.start !== at", "r.seek === n"},
-	{"a moved element keeps the positions of its value", "      el.v = this.moveRunValue(el.v, valueShift);\n", ""},
-	{"a moved element moves in place", "      el.v = this.moveRunValue(el.v, valueShift);\n", "      moveNodeInPlace(el.v, valueShift);\n"},
+	{"a moved element keeps the positions of its value", "        el.v = this.moveRunValue(el.v, valueShift);\n", ""},
+	{"a moved element moves in place", "        el.v = this.moveRunValue(el.v, valueShift);\n", "        moveNodeInPlace(el.v, valueShift);\n"},
+	{"a taken span leaves its values out of the list", "      if (r.build) this.kidStack.push(el.v);\n", ""},
 	{"the elements after the edit are recorded before the old ones", "(after ? r.post : r.mid)", "(r.mid)"},
 	{"no run of the parse before is taken", "    r.old = rec.elems;\n    t!.delete(at);\n", ""},
 	{"no run is recorded", "    t.set(r.start, { gen: this.gen, elems });\n", ""},
@@ -145,6 +148,16 @@ func TestTSDocumentRuns(t *testing.T) {
 		code, err := codegentest.GenerateTSBundle(g, opts)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if c.Signal != 0 {
+			// A step that counts no unit, such as a reused span, observes the signal once every
+			// unitsCheckInterval steps; at an interval of one, the observations of each parse show
+			// every step.
+			const every, once = "const unitsCheckInterval = 256;", "const unitsCheckInterval = 1;"
+			if strings.Count(string(code), every) != 1 {
+				t.Fatalf("the bundle has %d copies of %q, want 1", strings.Count(string(code), every), every)
+			}
+			code = []byte(strings.Replace(string(code), every, once, 1))
 		}
 		data, err := json.Marshal(c)
 		if err != nil {

@@ -15,7 +15,7 @@ func TestCacheControlsRetiredAndRunAccounting(t *testing.T) {
 	valued.Node = &valueimpl.Node{}
 	d.memo.Store(valued)
 	d.memo.Store(live) // retires the entry of the first store: an entry without a value has another cell
-	d.runs = map[state.RunKey]*state.RunRecord{{Site: 1}: {Elems: make([]state.RunElem, 7, 11)}}
+	d.runs = map[state.RunKey]*state.RunRecord{{Site: 1}: {Elems: make([]state.RunElem, 7)}}
 	got := d.CacheStats()
 	if got.LiveMemoEntries != 1 || got.RetiredMemoEntries != 1 || got.RepetitionElements != 7 || got.EstimatedBytes == 0 {
 		t.Fatalf("stats: %+v", got)

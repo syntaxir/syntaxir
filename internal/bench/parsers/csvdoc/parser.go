@@ -145,7 +145,7 @@ func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x3, x14 rt.Mark
 	var ok, x9, x13 bool
 	var x10 *rt.RunState
-	var v12, v16, v17, v18, v19 *rt.StoredNode
+	var v16, v17, v18, v19 *rt.StoredNode
 	x1 = p.Pos
 	x2 = p.Nodes(1)[:0]
 	x3 = p.Mark()
@@ -165,16 +165,15 @@ L5:
 	x7, x8 = p.Pos, len(p.KidStack)
 	x9 = p.ResumeOn()
 	if x9 {
-		x10 = p.ResumeStart(1, 0, -1, true, false)
+		x10 = p.ResumeStart(1, 0, -1, true, false, true)
 	}
 	for {
 		if x9 {
 			if !p.ResumeMore(x10) {
 				break
 			}
-			v12, x13 = p.ResumeNext(x10)
+			_, x13 = p.ResumeTake(x10)
 			if x13 {
-				p.KidStack = append(p.KidStack, v12)
 				continue
 			}
 		}
@@ -207,7 +206,11 @@ L5:
 	if x9 {
 		p.ResumeFinish(x10)
 	}
-	v18 = p.NewBranch(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8), 0)
+	if x9 {
+		v18 = p.ResumeList(x10, p.At(x7), p.At(p.Pos), 0)
+	} else {
+		v18 = p.NewBranch(rt.ListKind, p.At(x7), p.At(p.Pos), p.Kids(x8), 0)
+	}
 	p.SetCapture(0, v18)
 	x2 = append(x2, v18)
 	if !p.AtEnd() {
@@ -224,7 +227,7 @@ func e5(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var x1, x14 rt.Mark
 	var x5, x6 int
 	var ok, x9, x13 bool
-	var v4, v12, v17, v18 *rt.StoredNode
+	var v4, v17, v18 *rt.StoredNode
 	var x7, x8 *rt.CaptureFrame
 	var x10 *rt.RunState
 	x1 = p.Mark()
@@ -250,16 +253,15 @@ L2:
 	x7 = p.NewFrame(len(scope3))
 	x9 = p.ResumeOn()
 	if x9 {
-		x10 = p.ResumeStart(2, 0, -1, true, false)
+		x10 = p.ResumeStart(2, 0, -1, true, false, true)
 	}
 	for {
 		if x9 {
 			if !p.ResumeMore(x10) {
 				break
 			}
-			v12, x13 = p.ResumeNext(x10)
+			_, x13 = p.ResumeTake(x10)
 			if x13 {
-				p.KidStack = append(p.KidStack, v12)
 				continue
 			}
 		}
@@ -306,7 +308,11 @@ L2:
 	if x9 {
 		p.ResumeFinish(x10)
 	}
-	v18 = p.NewBranch(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6), 0)
+	if x9 {
+		v18 = p.ResumeList(x10, p.At(x5), p.At(p.Pos), 0)
+	} else {
+		v18 = p.NewBranch(rt.ListKind, p.At(x5), p.At(p.Pos), p.Kids(x6), 0)
+	}
 	p.SetCapture(1, v18)
 	if _, ok = p.Call(rules[4], 0); !ok {
 		goto fail
@@ -363,7 +369,7 @@ func e9(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	}
 	x7 = p.ResumeOn()
 	if x7 {
-		x8 = p.ResumeStart(3, 0, -1, true, false)
+		x8 = p.ResumeStart(3, 0, -1, true, false, false)
 	}
 	x10 = p.Pos
 	x9 = !x7 && p.RunHot(2)
@@ -375,7 +381,7 @@ func e9(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 			if !p.ResumeMore(x8) {
 				break
 			}
-			_, x13 = p.ResumeNext(x8)
+			_, x13 = p.ResumeTake(x8)
 			if x13 {
 				continue
 			}
@@ -491,7 +497,7 @@ L3:
 	}
 	x21 = p.ResumeOn()
 	if x21 {
-		x22 = p.ResumeStart(4, 0, -1, true, false)
+		x22 = p.ResumeStart(4, 0, -1, true, false, false)
 	}
 	x24 = p.Pos
 	x23 = !x21 && p.RunHot(3)
@@ -503,7 +509,7 @@ L3:
 			if !p.ResumeMore(x22) {
 				break
 			}
-			_, x27 = p.ResumeNext(x22)
+			_, x27 = p.ResumeTake(x22)
 			if x27 {
 				continue
 			}
@@ -738,4 +744,4 @@ func e20(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start i
 	return v
 }
 
-const _ = rt.Protocol127
+const _ = rt.Protocol135

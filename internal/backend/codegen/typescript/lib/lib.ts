@@ -2504,6 +2504,11 @@ export class RunState {
   seedReads0 = 0;
   // reached0 is the insertion sites reached at the start (MissingState.reached).
   reached0 = 0;
+  // build tells whether the repetition builds a list (resumeList), and base is the height of the
+  // stack of values where the run started: the values of the elements it takes and evaluates go on the
+  // stack above it, in order.
+  build = false;
+  base = 0;
 }
 
 // basicValue reports whether v holds no positions: null, a boolean, a number or a string.
@@ -5095,8 +5100,8 @@ export class Parser {
     return false;
   }
 
-  resumeStart(site: number, min: number, max: number, shiftable: boolean, seeded: boolean): RunState {
-    void [site, min, max, shiftable, seeded];
+  resumeStart(site: number, min: number, max: number, shiftable: boolean, seeded: boolean, build: boolean): RunState {
+    void [site, min, max, shiftable, seeded, build];
     throw new Error(noRunsMessage);
   }
 
@@ -5105,8 +5110,13 @@ export class Parser {
     throw new Error(noRunsMessage);
   }
 
-  resumeNext(r: RunState): R {
+  resumeTake(r: RunState): number {
     void r;
+    throw new Error(noRunsMessage);
+  }
+
+  resumeList(r: RunState, start: number): Node {
+    void [r, start];
     throw new Error(noRunsMessage);
   }
 
@@ -9865,11 +9875,14 @@ export class DocumentParser extends TrackedParser {
 
   // resumeStart starts the run of the repetition site at the position, with at least min and at most
   // max elements (max -1 for no bound). shiftable tells whether the values of its elements hold no
-  // position values, and seeded whether an element may read the current result of a growth of left
-  // recursion that is open where the element starts.
-  override resumeStart(site: number, min: number, max: number, shiftable: boolean, seeded: boolean): RunState {
+  // position values, seeded whether an element may read the current result of a growth of left
+  // recursion that is open where the element starts, and build whether the repetition builds a list
+  // (resumeList).
+  override resumeStart(site: number, min: number, max: number, shiftable: boolean, seeded: boolean, build: boolean): RunState {
     const r = this.freeRuns.pop() ?? new RunState();
     this.runStart(r, site, min, max, shiftable, seeded);
+    r.build = build;
+    r.base = this.kidStack.length;
     return r;
   }
 
@@ -9877,8 +9890,19 @@ export class DocumentParser extends TrackedParser {
     return this.runMore(r);
   }
 
-  override resumeNext(r: RunState): R {
-    return this.runNext(r);
+  // resumeTake takes the next span of old elements of the run r, when resumeMore(r) holds, and returns
+  // how many: 0 when the repetition evaluates its next element instead (flow.resumeTake).
+  override resumeTake(r: RunState): number {
+    return this.runTake(r);
+  }
+
+  // resumeList returns the list of the run r of a repetition that matched, begun at start and ending
+  // at the position: the values that the run took and evaluated, which it gathered on the stack
+  // (flow.resumeList). It ends the run, which resumeFinish kept for it.
+  override resumeList(r: RunState, start: number): Node {
+    const n = this.counted(new Node("list", "", start, this.pos, "", this.kids(r.base), noFields, true, false), nodeBytes);
+    this.freeRun(r);
+    return n;
   }
 
   override resumeBegin(r: RunState): void {
@@ -9890,9 +9914,14 @@ export class DocumentParser extends TrackedParser {
   }
 
   // resumeFinish records the run r of a repetition that matched, and keeps r for the next run that
-  // starts.
+  // starts, unless the repetition builds its list from r (resumeList).
   override resumeFinish(r: RunState): void {
     this.runFinish(r);
+    if (!r.build) this.freeRun(r);
+  }
+
+  // freeRun keeps the run r for the next run that starts.
+  freeRun(r: RunState): void {
     r.old = noRunElems;
     truncate(r.mid, 0);
     truncate(r.post, 0);
@@ -9952,24 +9981,70 @@ export class DocumentParser extends TrackedParser {
     return true;
   }
 
-  // runTake is run.take: it moves the old element i of r by shift, and its value by valueShift, which
-  // is shift since offsets are positions here. The value moves in a copy, as a memo entry's does
-  // (documentMove), since it may be part of a result already returned; the copy needs no generation
-  // gen of the value's positions.
-  runTake(r: RunState, i: number, shift: number, valueShift: number, gen: number): Node | null {
-    void gen;
-    const el = r.old[i]!;
-    if (valueShift !== 0) {
-      el.v = this.moveRunValue(el.v, valueShift);
+  // runOldSeek is run.oldSeek, a scan from from.
+  runOldSeek(r: RunState, from: number, at: number): number {
+    while (from < r.old.length && r.old[from]!.start < at) from++;
+    return from;
+  }
+
+  // runOldBar is run.oldBar, a scan from from.
+  runOldBar(r: RunState, from: number, limit: number): number {
+    for (let i = from; i < r.old.length; i++) {
+      if (r.old[i]!.from < limit) return i;
     }
-    if (shift !== 0) {
-      el.start += shift;
-      el.end += shift;
-      el.from += shift;
-      el.examined += shift;
-      el.far += shift;
+    return -1;
+  }
+
+  // runOldPast is run.oldPast, a scan from from.
+  runOldPast(r: RunState, from: number, limit: number): number {
+    while (from < r.old.length && r.old[from]!.examined <= limit) from++;
+    return from;
+  }
+
+  // runSpan returns the summary of the n old elements of r from i, read element by element: the least
+  // start and the greatest end of the input they examined, and the expectations at the farthest
+  // position, merged in the order of the elements (run.spanFrom and the others).
+  runSpan(r: RunState, i: number, n: number): { from: number; examined: number; far: number; exp: number[] } {
+    const first = r.old[i]!;
+    let from = first.from;
+    let examined = first.examined;
+    let far = 0;
+    let exp: number[] = [];
+    for (let x = i; x < i + n; x++) {
+      const el = r.old[x]!;
+      from = Math.min(from, el.from);
+      examined = Math.max(examined, el.examined);
+      if (el.exp.length === 0) continue;
+      if (exp.length === 0 || el.far > far) {
+        far = el.far;
+        exp = el.exp;
+      } else if (el.far === far) {
+        for (const id of el.exp) {
+          if (!exp.includes(id)) exp = exp.concat([id]);
+        }
+      }
     }
-    return el.v;
+    return { from, examined, far, exp };
+  }
+
+  // runTakeSpan is run.takeSpan: it moves the values of the n old elements of r from i by valueShift,
+  // which is shift since offsets are positions here, and, for a repetition that builds a list, gathers
+  // them on the stack for resumeList. A value moves in a copy, as a memo entry's does (documentMove),
+  // since it may be part of a result already returned; the copy needs no generation gen of the value's
+  // positions. The list holds the values, not the span: the lists of this runtime are arrays, which
+  // share no part with the record. The positions of the elements stay as the old run recorded them,
+  // since the printed take reads them after the take and adds shift: the run moves the elements it took
+  // after the edit when it records them (runRecord). Only those move, by the edit's change in length:
+  // the reused prefix takes its elements where they are.
+  runTakeSpan(r: RunState, i: number, n: number, shift: number, valueShift: number, gen: number): void {
+    void [shift, gen];
+    for (let x = i; x < i + n; x++) {
+      const el = r.old[x]!;
+      if (valueShift !== 0) {
+        el.v = this.moveRunValue(el.v, valueShift);
+      }
+      if (r.build) this.kidStack.push(el.v);
+    }
   }
 
   // moveRunValue returns a copy of the value v of a recorded element moved by shift. Moving it is work
@@ -10008,6 +10083,17 @@ export class DocumentParser extends TrackedParser {
 
   // runRecord is run.record.
   runRecord(r: RunState): void {
+    if (r.j >= 0 && r.editDelta !== 0) {
+      // The elements after the edit that the run took move by the edit's change in length (runTakeSpan).
+      for (let x = r.j; x < r.j + r.t; x++) {
+        const el = r.old[x]!;
+        el.start += r.editDelta;
+        el.end += r.editDelta;
+        el.from += r.editDelta;
+        el.examined += r.editDelta;
+        el.far += r.editDelta;
+      }
+    }
     const elems = r.j < 0 ? r.old.slice(0, r.k).concat(r.mid) : r.old.slice(0, r.k).concat(r.mid, r.old.slice(r.j, r.j + r.t), r.post);
     this.alloc(objectBytes(2) + arrayBytes(elems.length));
     let t = this.runs.get(r.site);
@@ -10019,8 +10105,8 @@ export class DocumentParser extends TrackedParser {
   }
 
   // The methods of the runs printed from Exec IR (internal/ir/code/exec/compose): runStart finds the
-  // record that a run takes over, runMore tells whether it may take another element, runNext reuses
-  // the next old element (runPrefix, runResync, runTail and runReuse), runElemBegin and runElemEnd
+  // record that a run takes over, runMore tells whether it may take another element, runTake takes the
+  // next span of old elements (runPrefix, runResync, runTail and runReplay), runElemBegin and runElemEnd
   // (runBegin and runEnd) bracket an element that the parse evaluates, and runFinish records the run.
   runStart(r: RunState, site: number, min: number, max: number, shiftable: boolean, seeded: boolean): void {
     throw new Error("the printed method replaces this one");
@@ -10030,11 +10116,11 @@ export class DocumentParser extends TrackedParser {
     throw new Error("the printed method replaces this one");
   }
 
-  runReuse(r: RunState, i: number, shift: number, gen: number): Node | null {
+  runReplay(r: RunState, i: number, n: number, shift: number, valueShift: number, gen: number): void {
     throw new Error("the printed method replaces this one");
   }
 
-  runPrefix(r: RunState): R {
+  runPrefix(r: RunState): number {
     throw new Error("the printed method replaces this one");
   }
 
@@ -10042,11 +10128,11 @@ export class DocumentParser extends TrackedParser {
     throw new Error("the printed method replaces this one");
   }
 
-  runTail(r: RunState): R {
+  runTail(r: RunState): number {
     throw new Error("the printed method replaces this one");
   }
 
-  runNext(r: RunState): R {
+  runTake(r: RunState): number {
     throw new Error("the printed method replaces this one");
   }
 

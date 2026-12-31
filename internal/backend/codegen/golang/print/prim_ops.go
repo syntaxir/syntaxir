@@ -188,11 +188,13 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return "p.UntrackedInPlace"
 	case prim.OpResumeStart:
 		x := c.Imm.(prim.Resume)
-		return fmt.Sprintf("p.ResumeStart(%d, %d, %d, %t, %t)", x.Site, x.Min, x.Max, x.Shiftable, x.Seeded)
+		return fmt.Sprintf("p.ResumeStart(%d, %d, %d, %t, %t, %t)", x.Site, x.Min, x.Max, x.Shiftable, x.Seeded, x.Build)
 	case prim.OpResumeMore:
 		return fmt.Sprintf("p.ResumeMore(%s)", args[0])
-	case prim.OpResumeNext:
-		return fmt.Sprintf("p.ResumeNext(%s)", args[0])
+	case prim.OpResumeTake:
+		return fmt.Sprintf("p.ResumeTake(%s)", args[0])
+	case prim.OpResumeList:
+		return fmt.Sprintf("p.ResumeList(%s, p.At(%s), p.At(p.Pos), %s)", args[0], args[1], branchFlags(bool(c.Imm.(prim.Own))))
 	case prim.OpHasLit:
 		return p.hasLit(c.Imm.(prim.Lit))
 	case prim.OpMatchLit:
@@ -251,14 +253,11 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.Finish(%s[%d], %s, p.%s(p.At(%s), p.At(p.Pos), p.Text(%s, p.Pos), %s), %s)", g.tableVar(), int(c.Imm.(prim.RuleOf)), g.frameVar(), g.helper("NewTerminal"), args[0], args[0], terminalFlags(true), args[0])
 	case prim.OpNewBranchNode:
 		imm := c.Imm.(prim.Branch)
-		kind, flags := "SeqKind", "0"
+		kind := "SeqKind"
 		if imm.List {
 			kind = "ListKind"
 		}
-		if imm.Own {
-			flags = "FlagOwn"
-		}
-		return fmt.Sprintf("p.%s(%s, p.At(%s), p.At(p.Pos), %s, %s)", g.helper("NewBranch"), kind, args[0], args[1], flags)
+		return fmt.Sprintf("p.%s(%s, p.At(%s), p.At(p.Pos), %s, %s)", g.helper("NewBranch"), kind, args[0], args[1], branchFlags(imm.Own))
 	case prim.OpNewNode:
 		imm := c.Imm.(prim.Branch)
 		typ := "tuple"
@@ -579,4 +578,13 @@ func terminalFlags(own bool) string {
 		return "FlagTerminal|FlagOwn"
 	}
 	return "FlagTerminal"
+}
+
+// branchFlags returns the flags with which a generated parser makes a tuple or list node (NewBranch,
+// ResumeList); own is core.Attrs.Own of the node that builds it.
+func branchFlags(own bool) string {
+	if own {
+		return "FlagOwn"
+	}
+	return "0"
 }

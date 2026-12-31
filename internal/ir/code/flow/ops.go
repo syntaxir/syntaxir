@@ -161,7 +161,8 @@ const (
 	OpResumeOn          = "flow.resumeOn"
 	OpResumeStart       = "flow.resumeStart"
 	OpResumeMore        = "flow.resumeMore"
-	OpResumeNext        = "flow.resumeNext"
+	OpResumeTake        = "flow.resumeTake"
+	OpResumeList        = "flow.resumeList"
 	OpResumeBegin       = "flow.resumeBegin"
 	OpResumeEnd         = "flow.resumeEnd"
 	OpResumeFinish      = "flow.resumeFinish"
@@ -482,7 +483,8 @@ anchors keep: their positions and the memo entries at them, and the kept input o
 
 	// The runs of the repetitions that a Document parse resumes (spec/runtime/documents.md#reuse-model),
 	// each the composition of the same name with the prefix run (spec/exec-ir/compositions.md#repetition-runs).
-	// They count no event and declare no cost: a reused element charges no unit, and flow.resumeNext polls.
+	// They count no event and declare no cost: a reused element charges no unit, and flow.resumeTake
+	// polls.
 	op(&code.Op{Name: OpResumeOn, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: `Reports that the repetitions resume their runs: the parse is a Document's, outside lookaheads and
 the evaluation of a skip expression (the silent depth is 0).`})
@@ -492,13 +494,24 @@ takes over, as the composition runStart does.`,
 		Requires: "flow.resumeOn holds."}), "the repetition (Resume)", immOf[prim.Resume]())
 	op(&code.Op{Name: OpResumeMore, Params: []code.Param{P("r", run)}, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: "Reports whether the run r may take another element: no reused element ended it, and it has fewer than its maximum (runMore)."})
-	op(&code.Op{Name: OpResumeNext, Params: []code.Param{P("r", run)}, Results: []code.Type{value, b}, Reads: pos, Writes: []string{State, prim.Pos}, NoReturn: true,
-		Contract: `Reuses the next element of the run r that the record it took over holds, as the composition runNext
-does: it replays what evaluating the element did (the position, the examined input, the expectations and the
-statistics) and returns its value and true, for the caller to keep. It returns false when the repetition
-evaluates its next element instead. A reused element counts no unit (spec/runtime/parsing.md#compute-units): the
-call checks the limits, which may end the parse, in place of the step of the iteration that keeps the element.`,
+	op(&code.Op{Name: OpResumeTake, Params: []code.Param{P("r", run)}, Results: []code.Type{i, b}, Reads: pos, Writes: []string{State, prim.Pos}, NoReturn: true,
+		Contract: `Takes the next span of elements of the run r that the record it took over holds, as the composition
+runTake does: it replays what evaluating them did (the position, the examined input, the expectations and the
+statistics) and returns how many it took and true; their values stay in the record, from which flow.resumeList
+takes them whole. It returns 0 and false when the repetition evaluates its next element instead. The elements it
+takes count no unit (spec/runtime/parsing.md#compute-units): the call checks the limits once for the span, which
+may end the parse, in place of the steps of the iterations that the span stands for. A walk that calls it counts
+the elements it took and pushes no value for them.`,
 		Requires: "flow.resumeMore of r holds."})
+	withImm(op(&code.Op{Name: OpResumeList, Params: []code.Param{P("r", run), P("start", i)}, Results: []code.Type{value}, Reads: pos, Writes: []string{State},
+		Contract: `Returns the list of the values of the run r, which matched from start to the position, as
+flow.newBranchNode builds a list of the values gathered from the height of the stack at the start of the run: the
+values of the record's elements that flow.resumeTake took, the values it shares with the record under the shift of
+the edit, and the values that the walk pushed for the elements it evaluated, in the order of the elements; it takes
+the pushed values off the stack. A run that its record keeps, or that took elements, may share the list with the
+record; the memory count is that of the flat list.`,
+		Requires: "flow.resumeStart started r with Build; no call uses r after it."}),
+		"whether the node is the value of its rule or operand line (Own)", immOf[prim.Own]())
 	op(&code.Op{Name: OpResumeBegin, Params: []code.Param{P("r", run)}, Reads: pos, Writes: []string{State},
 		Contract: `Starts evaluating an element of the run r, after the step of its iteration: its examined input and its
 expectations are recorded apart from those of the enclosing call (runBegin).`})

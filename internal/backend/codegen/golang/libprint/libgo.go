@@ -86,15 +86,16 @@ var goSpecs = []goSpec{
 	{fn: "memoAdvance", on: []string{exec.Document, exec.Units}, name: "advanceEntry"},
 	{fn: "memoAdvance", on: []string{exec.Document}, name: "advanceEntry", plain: true},
 	// The repetition runs of a Document parse in the node library, which generated rule bodies run
-	// through ResumeStart, ResumeMore, ResumeNext, ResumeBegin, ResumeEnd and ResumeFinish, the forms of
-	// the Flow operations of the same names (flow.resumeStart and the others).
+	// through ResumeStart, ResumeMore, ResumeTake, ResumeBegin, ResumeEnd and ResumeFinish, the forms of
+	// the Flow operations of the same names (flow.resumeStart and the others), and ResumeList, which
+	// builds the list of the run.
 	{fn: "runStart", on: goRunOn, name: "runStart"},
 	{fn: "runMore", on: goRunOn, name: "ResumeMore"},
-	{fn: "runReuse", on: goRunOn, name: "runReuse"},
+	{fn: "runReplay", on: goRunOn, name: "runReplay"},
 	{fn: "runPrefix", on: goRunOn, name: "runPrefix"},
 	{fn: "runResync", on: goRunOn, name: "runResync"},
 	{fn: "runTail", on: goRunOn, name: "runTail"},
-	{fn: "runNext", on: goRunOn, name: "ResumeNext"},
+	{fn: "runTake", on: goRunOn, name: "runTake"},
 	{fn: "runBegin", on: goRunOn, name: "ResumeBegin"},
 	{fn: "runEnd", on: goRunOn, name: "ResumeEnd"},
 	{fn: "runFinish", on: goRunOn, name: "runFinish"},
@@ -868,11 +869,25 @@ func goRunOp(callee string, a []string) (string, bool) {
 			return a[0] + "." + field + " = " + a[1], true
 		}
 	}
-	elem := map[string]string{"oldStart": "start", "oldEnd": "end", "oldFrom": "from", "oldExamined": "examined", "oldFar": "far", "oldKept": "exp"}
+	elem := map[string]string{"oldStart": "start", "oldEnd": "end"}
 	if f, ok := elem[name]; ok {
-		return a[0] + ".old[" + a[1] + "]." + f, true
+		return a[0] + ".oldAt(" + a[1] + ")." + f, true
 	}
 	switch name {
+	case "oldSeek":
+		return a[0] + ".oldSeek(" + a[1] + ", " + a[2] + ")", true
+	case "oldBar":
+		return a[0] + ".oldBar(" + a[1] + ", " + a[2] + ")", true
+	case "oldPast":
+		return a[0] + ".oldPast(" + a[1] + ", " + a[2] + ")", true
+	case "spanExamined":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").Examined", true
+	case "spanFrom":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").From", true
+	case "spanFar":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").Far", true
+	case "spanKept":
+		return a[0] + ".spanSummary(" + a[1] + ", " + a[2] + ").Exp", true
 	case "init":
 		return "p.runInit(" + strings.Join(a, ", ") + ")", true
 	case "takeHere":
@@ -882,11 +897,11 @@ func goRunOp(callee string, a []string) (string, bool) {
 	case "takeLast":
 		return "p.runTakeLast(" + strings.Join(a, ", ") + ")", true
 	case "oldCount":
-		return "len(" + a[0] + ".old)", true
-	case "take":
-		return "p.runTake(" + strings.Join(a, ", ") + ")", true
+		return a[0] + ".oldLen()", true
+	case "takeSpan":
+		return "p.runTakeSpan(" + strings.Join(a, ", ") + ")", true
 	case "resumed":
-		return "p.Document.stats.Reused++\np.Document.stats.Resumed++", true
+		return "p.Document.stats.Reused += " + a[0] + "\np.Document.stats.Resumed += " + a[0], true
 	case "add":
 		return "p.runAdd(" + strings.Join(a, ", ") + ")", true
 	case "clean":

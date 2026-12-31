@@ -30,7 +30,14 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol127 is declared because the library implements protocol version 127. Version 127 adds the
+// Protocol135 is declared because the library implements protocol version 135. Version 135 takes the elements that a
+// resumed repetition of a Document parse reuses by spans: generated code calls ResumeTake, which returns how many
+// elements the run took, in place of ResumeNext, which handed out their values one at a time, and builds the list of
+// a resumed repetition with ResumeList, whose list shares the spans with the record of the run (record 081).
+// ResumeStart takes whether the repetition builds a list. The node representation gains the element sequences of the
+// records (Parts) and ChunkedBuilder. Generated code of version 135 uses them, so it does not build against the
+// library of an earlier version.
+// Version 127 adds the
 // operations of the fast tier of Parse, which hold the position with the number of continuation bytes before it:
 // FinishFastNode, which runs the tier's start function; the memo doors with a value, FastLookupNode and
 // FastStoreNode; FastPeekValid, FastLiteralAt, FastLiteralText and FastMoved; FastAttach, which attaches captures
@@ -243,7 +250,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol127 = 127
+const Protocol135 = 135
 
-// The node representation of protocol version 122, which value/impl must serve.
-const _ = valueimpl.Protocol122
+// The node representation of protocol version 135, which value/impl must serve.
+const _ = valueimpl.Protocol135

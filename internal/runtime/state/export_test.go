@@ -111,3 +111,42 @@ func LoadAction(x *bytecode.Action, strs []string, vars int, types ActionTypes) 
 	}
 	return t, nil
 }
+
+// SetOld makes the elements elems, with the values vals if not nil, the old run of r, as the take of a
+// record does.
+func (r *RunState) SetOld(elems []RunElem, vals []*valueimpl.Node) {
+	r.old = &runOld{Parts: NewRunParts(elems), List: testRunList(vals)}
+}
+
+// OldElems returns the elements of the old run of r, nil if it has none.
+func (r *RunState) OldElems() []RunElem {
+	if r.old == nil {
+		return nil
+	}
+	return RunElems(r.old.Parts)
+}
+
+// RunElems returns the elements of p in order.
+func RunElems(p RunParts) []RunElem {
+	var out []RunElem
+	for _, e := range p.All() {
+		out = append(out, e)
+	}
+	return out
+}
+
+// RecordElems returns the elements of the record r in order.
+func RecordElems(r *RunRecord) []RunElem {
+	if r.Spans != nil {
+		return RunElems(r.Spans.Parts)
+	}
+	return r.Elems
+}
+
+// RunValues returns the values of the record r in order, placed at their positions.
+func RunValues(p *Parser, r *RunRecord) []*valueimpl.Node {
+	if r.Spans != nil {
+		return runValues(p, r.Spans.List)
+	}
+	return r.Vals
+}

@@ -699,8 +699,12 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"shift not charged", []printedEdit{{"\tp.Spend()\n\treturn p.placeAt(x, d)", "\treturn p.placeAt(x, d)"}}, "^TestDocMoveChargesOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"shift outside the Document's work", []printedEdit{{"\tdefer p.FreeEnd(p.FreeBegin(true))\n\tp.Spend()", "\tp.Spend()"}}, "^TestBudgetDocumentShiftIsOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"shifted result not kept", []printedEdit{{"\te.place(p.shiftStep(e.value(), e.shift()))\n", "\tp.shiftStep(e.value(), e.shift())\n"}}, "^TestShiftResultCharge$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"run value not shifted", []printedEdit{{"\treturn p.shiftStep(v, int32(shift))", "\treturn v"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"empty run value charged", []printedEdit{{"\tif v == nil {\n\t\treturn nil\n\t}\n\treturn p.shiftStep", "\treturn p.shiftStep"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+	})
+	// The list of a resumed run, which shares the spans of the old run's list (runListOf).
+	runPrintedMutants(t, "internal/runtime/state/run_list.go", []printedMutant{
+		{"span after the edit dropped", []printedEdit{{"\t\tl = valueimpl.Join(l, p.shiftedList(tail, r.EditShift), p.placeAt)\n", "\t\t_ = tail\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"distance of the span dropped", []printedEdit{{"\t\treturn l.Shifted(int32(d))\n", "\t\treturn l\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"prefix span dropped", []printedEdit{{"old.Before(r.K, kids", "old.Before(0, kids"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 	// The model of a lazy memo and the declared cost of memo.lookup and memo.store, which TestMemoChargesMatchTheModel
 	// holds to what the engine charges.
@@ -714,14 +718,15 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 	// The printed compositions of the runs: each row breaks one rule of the reuse policy or of the
 	// charges of the runs, which count no event.
 	runPrintedMutants(t, "internal/runtime/state/document_exec.go", []printedMutant{
-		{"reuse charges", []printedEdit{{"\tv := p.runTake(r, i, shift, valueShift, gen)\n", "\tp.Spend()\n\tv := p.runTake(r, i, shift, valueShift, gen)\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"prefix ignores the edit", []printedEdit{{"\tif r.Old[r.K].examined > r.EditStart {", "\tif false {"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"reuse charges", []printedEdit{{"\tp.runTakeSpan(r, i, n, shift, valueShift, gen)\n", "\tp.Spend()\n\tp.runTakeSpan(r, i, n, shift, valueShift, gen)\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"prefix ignores the edit", []printedEdit{{"\tn = r.oldPast(r.K, r.EditStart) - r.K\n", "\tn = r.OldLen() - r.K\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"count not advanced by the span", []printedEdit{{"\tr.Count = r.Count + n\n", "\tr.Count = r.Count + 1\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"tail merge skipped", []printedEdit{{"\t\tp.MergeExpected(far, k)\n", ""}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"end merge skipped", []printedEdit{{"\tp.MergeExpected(far, inner)\n\tfrom := p.lw", "\tfrom := p.lw"}}, "^TestDocumentBatchFreshParity$", []string{"."}},
-		{"resync scans nothing", []printedEdit{{"\t\tif r.Old[q].From < r.EditEnd {", "\t\tif false {"}}, "^TestBudgetDocumentResyncSearchAndTailCountNothing$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"resync rescans", []printedEdit{{"\tif r.Seek < r.Barred {\n\t\treturn false\n\t}\n", ""}}, "^TestRunResyncScansEachOldElementOnce$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"resync searches from k", []printedEdit{{"\tif r.Seek < r.K {", "\tr.Seek = 0\n\tif r.Seek < r.K {"}}, "^TestRunResyncScansEachOldElementOnce$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"take of the parse before kept", []printedEdit{{"\tp.runTakeLast(r, at, last)", "\tp.runTakeLast(r, at, last)\n\tif r.Old != nil {\n\t\tp.LastRuns[RunKey{r.Key.Site, at}] = &RunRecord{gen: uint32(last), Elems: r.Old}\n\t}"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"resync scans nothing", []printedEdit{{"\tif q >= 0 {\n\t\tr.Barred = q + 1\n", "\tif false {\n\t\tr.Barred = q + 1\n"}}, "^TestBudgetDocumentResyncSearchAndTailCountNothing$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"resync rescans", []printedEdit{{"\tif r.Seek < r.Barred {\n\t\treturn false\n\t}\n", ""}}, "^TestRunResyncTakesAtMostTwoSteps$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"resync searches below k", []printedEdit{{"\tif r.Seek < r.K {\n\t\tr.Seek = r.K\n\t}\n", ""}}, "^TestBudgetDocumentResyncSearchAndTailCountNothing$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"take of the parse before kept", []printedEdit{{"\tp.runTakeLast(r, at, last)", "\tp.runTakeLast(r, at, last)\n\tif r.OldLen() > 0 {\n\t\tp.LastRuns[RunKey{r.Key.Site, at}] = &RunRecord{gen: uint32(last), Spans: &RunSpans{Parts: r.old.Parts, List: r.old.List}}\n\t}"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
 		{"lookup no advance", []printedEdit{{"if found && e.vgen() != p.Gen && !p.AdvanceEntry(e, start, p.Edits[:p.Gen]) {", "if false {"}}, "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},

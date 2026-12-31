@@ -89,6 +89,100 @@ func TestDocumentRunsAcrossProjections(t *testing.T) {
 	}
 }
 
+// movedListGrammar has two blocks whose long lists a reparse builds from the runs of the last parse, so that
+// they share the spans of its lists, and which it moves when an edit before them changes the length of the
+// text: the action of the start rule indexes these lists, reads the positions of their elements, goes over
+// them and casts them, and a predicate of the block casts the list too.
+const movedListGrammar = `@start
+rule main = h:head a:block b:block $$ => list(
+  $a[0], $a[len($a) - 1], $a[0].Start, $a[len($a) / 2].Start, $a[len($a) - 1].Start, len($a.(node[[]node[string]])),
+  $b[0], $b[len($b) - 1], $b[0].Start, $b[len($b) / 2].Start, $b[len($b) - 1].Start, len($b.(node[[]node[string]])),
+  map($b, (x) => x.Start), $b.(node[[]node[string]]))
+rule head = [a-z]* #atomic "\n"
+rule block = "{" xs:id+ "}" {len($xs.(node[[]node[string]])) > 0} => $xs
+rule id = ([a-z]+ ";") #atomic`
+
+// TestDocumentActionsReadMovedLists runs the same edits on the Documents of every backend of a grammar whose
+// actions index and cast lists that share spans with an earlier parse and that an edit moved, and requires
+// the tree and the error of a parse of the same text from scratch after each edit, and on every backend the
+// statistics, the compute units, the end of the result, the success and the tree of the closure engine's
+// Document.
+func TestDocumentActionsReadMovedLists(t *testing.T) {
+	t.Parallel()
+	if !state.BudgetControlsEnabled {
+		t.Skip("compares compute units, which the reference build does not count")
+	}
+	codegentest.NeedsBudgetControls(t)
+	block := "{" + strings.Repeat("a;bb;c;def;", 20) + "}"
+	c := documentStatsCase{"moved lists", movedListGrammar, "head\n" + block + block,
+		[]string{"x;", "q", "k", "w;", "ab;", "zz;y;"}}
+	script := documentStatsScriptOf(t, c)
+	// Edits of the first line move both blocks, after edits of both lists: each list is then one that shares
+	// its spans, under the distance of the move.
+	second := len("head\n") + len(block) + 1
+	moves := [][3]any{{second + 22, second + 22, "new;"}, {second + 44, second + 46, ""}, {30, 30, "one;"},
+		{0, 0, "long"}, {2, 5, ""}, {30, 34, ""}, {1, 1, "x"}}
+	for _, s := range []documentStatsScript{{Text: c.text, Edits: moves}, script} {
+		want, resumed := documentProjectionEngine(t, c.src, check.Options{}, engine.Closure, s)
+		if resumed == 0 {
+			t.Fatal("the Document resumed no element of a repetition")
+		}
+		requireFreshTrees(t, c.src, s, want)
+		const fields = "evaluated reused memo-hits resumed units end failed tree"
+		for _, b := range []engine.Backend{engine.Bytecode, engine.BytecodeIterative} {
+			got, _ := documentProjectionEngine(t, c.src, check.Options{}, b, s)
+			compareDocumentStats(t, "closure", want, fmt.Sprintf("engine %v", b), got, fields)
+		}
+		if testing.Short() {
+			continue
+		}
+		tooltest.RequireNode(t)
+		g, err := parser.Parse(c.src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		compareDocumentStats(t, "closure", want, "Go", documentProjectionGo(t, g, string(data)), fields)
+		compareDocumentStats(t, "closure", want, "TypeScript", documentProjectionTS(t, g, string(data)), fields)
+	}
+}
+
+// requireFreshTrees fails t unless each parse that out reports, as documentProjectionEngine prints the
+// parses of the script s on a Document of src, ends as a parse of the same text from scratch does: with its
+// end, its success and its tree.
+func requireFreshTrees(t *testing.T, src string, s documentStatsScript, out string) {
+	t.Helper()
+	prog := compileBare(t, src)
+	text, matched := []rune(s.Text), 0
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	if len(lines) != len(s.Edits)+1 {
+		t.Fatalf("%d parses reported, want %d:\n%s", len(lines), len(s.Edits)+1, out)
+	}
+	for i, line := range lines {
+		if i > 0 {
+			e := s.Edits[i-1]
+			text = append(append(append([]rune{}, text[:e[0].(int)]...), []rune(e[2].(string))...), text[e[1].(int):]...)
+		}
+		n, err := prog.ParseWith("main", string(text), engine.ParseOptions{})
+		end, tree := -1, "-"
+		if n.IsValid() {
+			end, tree = n.End(), n.String()
+		}
+		if err == nil {
+			matched++
+		}
+		if want := fmt.Sprintln(end, err != nil, tree); !strings.HasSuffix(line+"\n", " "+want) {
+			t.Errorf("parse %d of the Document: %s\nfrom scratch: %s", i, line, want)
+		}
+	}
+	if matched == 0 {
+		t.Error("no text of the script matches")
+	}
+}
+
 // requireResumedProjection fails t unless the program of g has a projected repetition that a
 // Document parse resumes, which the test is about.
 func requireResumedProjection(t *testing.T, g *ast.Grammar) {
