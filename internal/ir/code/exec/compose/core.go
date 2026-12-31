@@ -244,14 +244,8 @@ func Build() *Module {
 			}
 			b.If(Not(C("memo.ok", e)), func(b *Builder) { exit(b, Null(value), BoolC(false)) })
 			b.SetReg(exec.Pos, C("memo.end", e))
-			// A reused entry is of a rule that cannot insert (missing.recompute), so it holds no insertion,
-			// but the engine replays the entry through its record of seeds.
-			if doc == engineDoc {
-				b.IfElse(And(F(exec.Missing), C("missing.active")), func(b *Builder) { b.Do("missing.replay", e) },
-					func(b *Builder) { b.Do("rec.add", C("memo.errs", e)) })
-			} else {
-				b.Do("rec.add", C("memo.errs", e))
-			}
+			// A reused entry is of a rule that cannot insert (missing.recompute), so it holds no insertion.
+			b.Do("rec.add", C("memo.errs", e))
 			exit(b, C("memo.value", e), BoolC(true))
 		})
 		b.If(C("ctx.active", c), func(b *Builder) {

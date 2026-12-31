@@ -10,15 +10,16 @@ import (
 // The reference model of the missing-token mode (the operations of component recovered with the
 // feature missing): the tokens inserted so far, in order, each at a site of the grammar, for the
 // activation of its rule that began at a position, and at a position, with the error it recovered,
-// and the tokens that a memo entry's call inserted. A token is inserted at most once at a site for an
+// and the tokens that the call of a result inserted. A token is inserted at most once at a site for an
 // activation and a position, until missing.reset removes it; the start of the innermost activation
 // of an Operators Rule is what missing.activation returns. An entry of the path whose error is nil
-// holds no token: missing.replay records it where the call inserted one and none is recorded anew.
+// holds no token: missing.replayResult records it where the call inserted one and none is recorded anew.
 
-// Names of the operations that conformance cases use to insert a token and to record the tokens that
-// a call inserted. They are not operations of the parser VM: the grammar's code makes them.
+// Names of the operations that conformance cases use to insert a token, to make the result of a call
+// and to record the tokens that the call inserted. They are not operations of the parser VM: the grammar's code makes them.
 const (
 	MissingInsertOp = "test.missingInsert"
+	MissingResultOp = "test.missingResult"
 	MissingSeedOp   = "test.missingSeed"
 )
 
@@ -52,15 +53,15 @@ func (m *Model) allowsMissing(o *code.Op, args []any) (allowed, ok bool) {
 	case "missing.reset":
 		mark := args[0].(int64)
 		return mark >= 0 && mark <= int64(len(m.missing.path)), true
-	case "missing.replay":
-		return m.cfg.Missing && !args[0].(*Entry).pruned, true
 	case "missing.replayResult":
 		return m.cfg.Missing && ctxRes(args[0]) != nil, true
 	case MissingInsertOp:
 		return m.cfg.Missing, true
+	case MissingResultOp:
+		return true, true
 	case MissingSeedOp:
 		mark := args[1].(int64)
-		return m.cfg.Missing && !args[0].(*Entry).pruned && mark >= 0 && mark <= int64(len(m.missing.path)), true
+		return m.cfg.Missing && ctxRes(args[0]) != nil && mark >= 0 && mark <= int64(len(m.missing.path)), true
 	}
 	return false, false
 }
@@ -97,19 +98,16 @@ func (m *Model) callMissing(o *code.Op, args []any) ([]any, bool) {
 	case "missing.reset":
 		m.resetMissing(args[0].(int64))
 		return nil, true
-	case "missing.replay":
-		e := args[0].(*Entry)
-		m.replayMissing(e.seed, e.errs)
-		return nil, true
 	case "missing.replayResult":
 		r := ctxRes(args[0])
 		m.replayMissing(r.seed, r.errs)
 		return nil, true
 	case MissingInsertOp:
 		return []any{m.insertMissing(missingToken{site: args[0].(int64), act: args[1].(int64), pos: args[2].(int64), err: args[3].(*Err)})}, true
+	case MissingResultOp:
+		return []any{&CtxResult{ok: true, errs: args[0]}}, true
 	case MissingSeedOp:
-		e := args[0].(*Entry)
-		e.seed = slices.Clone(s.path[args[1].(int64):])
+		ctxRes(args[0]).seed = slices.Clone(s.path[args[1].(int64):])
 		return nil, true
 	}
 	return nil, false
@@ -220,15 +218,9 @@ func (m *Model) replayMissing(tokens []missingToken, errs any) {
 // errsQuantity returns exec.QErrs for a call of o with args, in the state before the call.
 func (m *Model) errsQuantity(o *code.Op, args []any) int64 {
 	switch o.Name {
-	case "missing.replay":
+	case "missing.replayResult":
 		// The errors are copied one by one only to leave out those of tokens already present; otherwise
 		// they are shared as rec.add shares them.
-		e := args[0].(*Entry)
-		if l, ok := e.errs.(*ErrList); ok && m.missing.repeats(e.seed) {
-			return int64(l.n)
-		}
-		return 0
-	case "missing.replayResult":
 		r := ctxRes(args[0])
 		if l, ok := r.errs.(*ErrList); ok && m.missing.repeats(r.seed) {
 			return int64(l.n)
@@ -280,8 +272,6 @@ func (m *Model) tokensQuantity(o *code.Op, args []any) int64 {
 			return 0
 		}
 		return countTokens(m.missing.path[args[0].(int64):])
-	case "missing.replay":
-		return countTokens(args[0].(*Entry).seed)
 	case "missing.replayResult":
 		return countTokens(ctxRes(args[0]).seed)
 	case "opr.attemptMissing":

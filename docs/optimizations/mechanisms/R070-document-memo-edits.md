@@ -22,9 +22,12 @@ constant number of chunks, and one step for each chunk behind it. That last part
 still grows with the text, by one step for 512 positions or more. The end of a parse
 packs each chunk that took its slots in that parse if at most a quarter of its positions
 have entries: it then holds only their slots, with a mark for each position. A chunk
-that stayed plain and loses its entries later stays plain until an edit makes it anew. Entries record the edit
-generation they account for; the Exec IR composition `memoAdvance` replays later edits in order when
-looked up, invalidating examined-overlap results or shifting eligible positions.
+that stayed plain and loses its entries later stays plain until an edit makes it anew. Every
+entry records the number of
+edits it accounts for; the Exec IR composition `memoAdvance` applies the later ones when a
+lookup finds the entry, from the last back to the first, since the lookup knows the entry's
+position after all of them. An edit whose text the entry examined invalidates it. An entry
+holds distances from its position, so an edit that moves it changes only the count.
 Positional results, recovered errors and unfinished seed dependencies retain
 conservative invalidation. Unused entries need no immediate result-tree walk.
 

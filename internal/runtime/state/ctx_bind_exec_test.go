@@ -6,9 +6,9 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 
 // confCtxEnter runs ctx.enter for the conformance suite.
 // Printed from Exec IR function confCtxEnter of internal/ir/code/exec/compose.
-func (p *Parser) confCtxEnter(r *Rule, min int) (CtxState, *MemoEntry) {
+func (p *Parser) confCtxEnter(r *Rule, min int) (CtxState, *CtxResult) {
 	var r0 CtxState
-	var r1 *MemoEntry
+	var r1 *CtxResult
 	if r.Cycle != 0 && len(p.gamma) != 0 {
 		r1 = p.ctxEnter(&r0, r, min)
 	}
@@ -17,7 +17,7 @@ func (p *Parser) confCtxEnter(r *Rule, min int) (CtxState, *MemoEntry) {
 
 // confCtxFound runs ctx.found for the conformance suite.
 // Printed from Exec IR function confCtxFound of internal/ir/code/exec/compose.
-func (p *Parser) confCtxFound(s *MemoEntry) bool {
+func (p *Parser) confCtxFound(s *CtxResult) bool {
 	var r bool
 	r = s != nil
 	return r
@@ -25,7 +25,7 @@ func (p *Parser) confCtxFound(s *MemoEntry) bool {
 
 // confCtxOk runs ctx.ok for the conformance suite.
 // Printed from Exec IR function confCtxOk of internal/ir/code/exec/compose.
-func (p *Parser) confCtxOk(s *MemoEntry) bool {
+func (p *Parser) confCtxOk(s *CtxResult) bool {
 	var r bool
 	r = s.Ok
 	return r
@@ -33,7 +33,7 @@ func (p *Parser) confCtxOk(s *MemoEntry) bool {
 
 // confCtxValue runs ctx.value for the conformance suite.
 // Printed from Exec IR function confCtxValue of internal/ir/code/exec/compose.
-func (p *Parser) confCtxValue(s *MemoEntry) *valueimpl.Node {
+func (p *Parser) confCtxValue(s *CtxResult) *valueimpl.Node {
 	var r *valueimpl.Node
 	r = s.Node
 	return r
@@ -41,7 +41,7 @@ func (p *Parser) confCtxValue(s *MemoEntry) *valueimpl.Node {
 
 // confCtxEnd runs ctx.end for the conformance suite.
 // Printed from Exec IR function confCtxEnd of internal/ir/code/exec/compose.
-func (p *Parser) confCtxEnd(s *MemoEntry) int {
+func (p *Parser) confCtxEnd(s *CtxResult) int {
 	var r int
 	r = int(s.End)
 	return r
@@ -49,15 +49,15 @@ func (p *Parser) confCtxEnd(s *MemoEntry) int {
 
 // confCtxErrs runs ctx.errs for the conformance suite.
 // Printed from Exec IR function confCtxErrs of internal/ir/code/exec/compose.
-func (p *Parser) confCtxErrs(s *MemoEntry) RecEntry {
+func (p *Parser) confCtxErrs(s *CtxResult) RecEntry {
 	var r RecEntry
-	r = s.Recs()
+	r = s.Errs
 	return r
 }
 
 // confCtxFar runs ctx.far for the conformance suite.
 // Printed from Exec IR function confCtxFar of internal/ir/code/exec/compose.
-func (p *Parser) confCtxFar(s *MemoEntry) int {
+func (p *Parser) confCtxFar(s *CtxResult) int {
 	var r int
 	r = int(s.Far)
 	return r
@@ -65,15 +65,15 @@ func (p *Parser) confCtxFar(s *MemoEntry) int {
 
 // confCtxExpected runs ctx.expected for the conformance suite.
 // Printed from Exec IR function confCtxExpected of internal/ir/code/exec/compose.
-func (p *Parser) confCtxExpected(s *MemoEntry) []ExpID {
+func (p *Parser) confCtxExpected(s *CtxResult) []ExpID {
 	var r []ExpID
-	r = s.Exps()
+	r = s.Exps
 	return r
 }
 
 // confCtxAllows runs ctx.allows for the conformance suite.
 // Printed from Exec IR function confCtxAllows of internal/ir/code/exec/compose.
-func (p *Parser) confCtxAllows(c CtxState, e *MemoEntry) (bool, CtxState) {
+func (p *Parser) confCtxAllows(c CtxState, e memoHit[*valueimpl.Node]) (bool, CtxState) {
 	var r bool
 	r = (!c.ctx || p.ctxAllows(&c, e))
 	return r, c
@@ -89,8 +89,8 @@ func (p *Parser) confCtxActive(c CtxState) (bool, CtxState) {
 
 // confCtxLookup runs ctx.lookup for the conformance suite.
 // Printed from Exec IR function confCtxLookup of internal/ir/code/exec/compose.
-func (p *Parser) confCtxLookup(c CtxState, r *Rule, min int, key KeyVals) (*MemoEntry, CtxState) {
-	var res *MemoEntry
+func (p *Parser) confCtxLookup(c CtxState, r *Rule, min int, key KeyVals) (*CtxResult, CtxState) {
+	var res *CtxResult
 	res = p.ctxLookup(&c, r, min, key)
 	return res, c
 }
@@ -133,25 +133,21 @@ func (p *Parser) confCtxStoreCtx() int {
 
 // confMemoSetPresent runs memo.setPresent for the conformance suite.
 // Printed from Exec IR function confMemoSetPresent of internal/ir/code/exec/compose.
-func (p *Parser) confMemoSetPresent(e *MemoEntry, c CtxState) CtxState {
-	e.setPresent(p.Memo, e.Present()|uint32(c.present))
+func (p *Parser) confMemoSetPresent(e memoHit[*valueimpl.Node], c CtxState) CtxState {
+	e.setPresent(e.present() | uint32(c.present))
 	return c
 }
 
 // confCtxKeep runs ctx.keep for the conformance suite.
 // Printed from Exec IR function confCtxKeep of internal/ir/code/exec/compose.
 func (p *Parser) confCtxKeep(c CtxState, r *Rule, pos int, min int, key KeyVals, ok bool, end int, silent bool, value *valueimpl.Node, errs RecEntry, far int, k []ExpID) CtxState {
-	var e *MemoEntry
+	var e *CtxResult
 	if r.Leader {
-		e = p.leaderEntry()
+		e = p.leaderResult()
 	} else {
-		e = new(MemoEntry)
-		*e = MemoEntry{Node: value, Ok: ok, End: int32(end), Examined: uint32(p.Hw), From: int32(p.lw), silent: silent, Positional: r.Positional}
-		e.setVgen(p.Memo, p.Gen)
-		e.SetRecs(p.Memo, errs)
+		e = &CtxResult{Node: value, Ok: ok, End: int32(end), Examined: uint32(p.Hw), From: int32(p.lw), silent: silent, Positional: r.Positional, Errs: errs}
 	}
-	e.Far = int32(far)
-	e.SetExps(p.Memo, k)
+	e.Far, e.Exps = int32(far), k
 	p.ctxKeep(&c, r, pos, min, key, e)
 	return c
 }
@@ -198,8 +194,8 @@ func (p *Parser) confGrowAdopt(g GrowState, value *valueimpl.Node, errs RecEntry
 
 // confGrowMemoStep runs grow.memoStep for the conformance suite.
 // Printed from Exec IR function confGrowMemoStep of internal/ir/code/exec/compose.
-func (p *Parser) confGrowMemoStep(g GrowState) (*MemoEntry, GrowState) {
-	var r *MemoEntry
+func (p *Parser) confGrowMemoStep(g GrowState) (*CtxResult, GrowState) {
+	var r *CtxResult
 	r = p.growMemoStep(&g)
 	return r, g
 }
@@ -213,15 +209,15 @@ func (p *Parser) confGrowIsolate(g GrowState) GrowState {
 
 // confGrowKeepStep runs grow.keepStep for the conformance suite.
 // Printed from Exec IR function confGrowKeepStep of internal/ir/code/exec/compose.
-func (p *Parser) confGrowKeepStep(g GrowState, value *valueimpl.Node, ok bool, errs RecEntry) (*MemoEntry, GrowState) {
-	var r *MemoEntry
+func (p *Parser) confGrowKeepStep(g GrowState, value *valueimpl.Node, ok bool, errs RecEntry) (*CtxResult, GrowState) {
+	var r *CtxResult
 	r = p.growKeepStep(&g, value, ok, errs)
 	return r, g
 }
 
 // confGrowGrew runs grow.grew for the conformance suite.
 // Printed from Exec IR function confGrowGrew of internal/ir/code/exec/compose.
-func (p *Parser) confGrowGrew(g GrowState, s *MemoEntry) (bool, GrowState) {
+func (p *Parser) confGrowGrew(g GrowState, s *CtxResult) (bool, GrowState) {
 	var r bool
 	r = p.growGrew(&g, s)
 	return r, g
@@ -229,7 +225,7 @@ func (p *Parser) confGrowGrew(g GrowState, s *MemoEntry) (bool, GrowState) {
 
 // confGrowAdoptStep runs grow.adoptStep for the conformance suite.
 // Printed from Exec IR function confGrowAdoptStep of internal/ir/code/exec/compose.
-func (p *Parser) confGrowAdoptStep(g GrowState, s *MemoEntry) GrowState {
+func (p *Parser) confGrowAdoptStep(g GrowState, s *CtxResult) GrowState {
 	p.growAdoptStep(&g, s)
 	return g
 }

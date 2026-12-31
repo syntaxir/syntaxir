@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"slices"
 	"testing"
 	"unsafe"
 
@@ -41,56 +42,57 @@ func TestKeepStackBudget(t *testing.T) {
 	}
 }
 
-// memoTableOf returns a table with n full chunks of entries that hold a node, used of them in use,
-// and slots that refer to entries.
-func memoTableOf(n, used int) (*memoTable, *valueimpl.Node) {
+// memoTableOf returns a memo with n entries at one position each that hold a node.
+func memoTableOf(n int) (*memoTable[*valueimpl.Node], *valueimpl.Node) {
 	node := &valueimpl.Node{}
-	m := &memoTable{used: used}
-	for range n {
-		c := make([]memoEntry, memoChunkEntries)
-		for i := range c {
-			c[i].node = node
-		}
-		m.chunks = append(m.chunks, c)
+	t := &memoTable[*valueimpl.Node]{}
+	for i := range n {
+		t.put(t.newEntry(i, node, true, i, false, 0), memoKey{rule: 1}, 0, 0, nil)
 	}
-	m.slots = []*memoEntry{&m.chunks[0][0], &m.chunks[0][1]}
-	return m, node
+	return t, node
 }
 
-// TestMemoTableKeepBudget checks that the memo keeps the slots and the leading chunks that fit the
-// budget, clears the kept chunks that the parse used, and drops the others uncleared.
+// TestMemoTableKeepBudget checks that the memo keeps the slots and the leading chunks of each kind of
+// record that fit the budget, clears the kept chunks that the parse used, and drops the others
+// uncleared.
 func TestMemoTableKeepBudget(t *testing.T) {
-	m, node := memoTableOf(3, 3)
-	chunks := m.chunks
-	dir := uint64(cap(m.chunks)) * uint64(unsafe.Sizeof(m.chunks))
-	b := keepBudget{left: uint64(cap(m.slots))*ptrBytes + dir + 2*memoChunkEntries*memoEntryBytes}
-	kept := m.keep(&b)
-	if len(kept.chunks) != 2 || kept.slots == nil || len(kept.slots) != 0 {
-		t.Fatalf("kept %d chunks, slots %v", len(kept.chunks), kept.slots)
+	const entries = 200 // six chunks, of 8, 8, 16, 32, 64 and 128 records
+	m, node := memoTableOf(entries)
+	chunks := slices.Clone(m.vals.chunks)
+	if len(chunks) != 6 || len(m.cells.chunks) != 6 {
+		t.Fatalf("%d chunks of values and %d of cells, want 6 of each", len(chunks), len(m.cells.chunks))
 	}
-	for k, c := range chunks[:2] {
+	dir := uint64(cap(m.cells.chunks)) * uint64(unsafe.Sizeof(m.cells.chunks))
+	cells := uint64(entries+1+55) * uint64(unsafe.Sizeof(memoCell{}))
+	valueDir := uint64(cap(m.vals.chunks)) * uint64(unsafe.Sizeof(m.vals.chunks))
+	b := keepBudget{left: uint64(cap(m.slots))*memoSlotBytes + dir + cells + valueDir + 128*ptrBytes}
+	kept := m.keep(&b)
+	m = &kept
+	if len(m.cells.chunks) != 6 || len(m.vals.chunks) != 5 || m.slots == nil || len(m.slots) != 0 {
+		t.Fatalf("kept %d chunks of cells and %d of values, slots %v", len(m.cells.chunks), len(m.vals.chunks), m.slots)
+	}
+	for k, c := range chunks[:5] {
 		for i := range c {
-			if c[i].node != nil {
-				t.Fatalf("kept chunk %d holds entry %d", k, i)
+			if c[i] != nil {
+				t.Fatalf("kept chunk %d holds value %d", k, i)
 			}
 		}
 	}
-	for i := range chunks[2] {
-		if chunks[2][i].node != node {
-			t.Fatalf("the dropped chunk was cleared at entry %d", i)
-		}
+	if chunks[5][0] != node {
+		t.Fatal("the dropped chunk was cleared")
 	}
-	// Without room for the directory the table keeps no chunk and clears none.
-	m, node = memoTableOf(2, 2)
-	chunks = m.chunks
-	b = keepBudget{left: uint64(cap(m.slots)) * ptrBytes}
-	if kept := m.keep(&b); kept.chunks != nil {
+	if live, retired := m.counts(); live != 0 || retired != 0 {
+		t.Fatalf("the kept memo holds %d entries and %d retired ones", live, retired)
+	}
+	// Without room for the directories the memo keeps no chunk and clears none.
+	m, node = memoTableOf(entries)
+	chunks = slices.Clone(m.vals.chunks)
+	b = keepBudget{left: uint64(cap(m.slots)) * memoSlotBytes}
+	if kept := m.keep(&b); kept.cells.chunks != nil || kept.vals.chunks != nil {
 		t.Fatal("chunks kept without their directory")
 	}
-	for _, c := range chunks {
-		if c[0].node != node {
-			t.Fatal("a dropped chunk was cleared")
-		}
+	if chunks[0][1] != node || chunks[1][0] != node {
+		t.Fatal("a dropped chunk was cleared")
 	}
 }
 
