@@ -92,6 +92,16 @@ func (c *BudgetControl) attachTypedMemory(p *TParser, ext any) {
 	p.heldPeak = 0
 }
 
+// detachMemory ends the reading of p, which is going back to its pool: the storage that the parse
+// took into use stays counted, by its bytes now, for the conversion of the result, and p, which
+// another parse may take, is not read again.
+func (c *BudgetControl) detachMemory(p *Parser) {
+	if c == nil || c.memP != p {
+		return
+	}
+	c.parsed, c.memP = p.countedBytes(), nil
+}
+
 // checkMemory fails the parse when the memory count exceeds the limit.
 func (c *BudgetControl) checkMemory() {
 	if used := c.memoryUsed(); used > c.limits.Memory {
@@ -102,12 +112,9 @@ func (c *BudgetControl) checkMemory() {
 
 // memoryUsed returns the memory count of the parse, in bytes.
 func (c *BudgetControl) memoryUsed() uint64 {
-	used := c.counted()
+	used := saturatingAdd(c.counted(), c.parsed)
 	if p := c.memP; p != nil {
-		used = saturatingAdd(used, saturatingAdd(p.takenBytes(), p.memKept))
-		used = saturatingAdd(used, p.memo.chargedBytes())
-		used = saturatingAdd(used, p.captureScratch.bytes())
-		used = saturatingAdd(used, p.heldBytes())
+		used = saturatingAdd(used, p.countedBytes())
 	}
 	if t := c.memT; t != nil {
 		used = saturatingAdd(used, t.heldBytes())
@@ -116,6 +123,14 @@ func (c *BudgetControl) memoryUsed() uint64 {
 		used = saturatingAdd(used, c.memExt.MemoryBytes())
 	}
 	return used
+}
+
+// countedBytes returns the bytes of the storage of p that the memory count reads from it.
+func (p *Parser) countedBytes() uint64 {
+	n := saturatingAdd(p.takenBytes(), p.memKept)
+	n = saturatingAdd(n, p.memo.chargedBytes())
+	n = saturatingAdd(n, p.captureScratch.bytes())
+	return saturatingAdd(n, p.heldBytes())
 }
 
 // takenBytes returns the bytes of the chunks that the allocators have taken, since the last split of the
