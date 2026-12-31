@@ -3373,6 +3373,7 @@ func (p *Parser) Finish(r *Rule, f *CaptureFrame, v *valueimpl.Node, start int) 
 	}
 	if usedFeatures&featureRuleEnds != 0 && r.End != nil {
 		p.use(featureRuleEnds)
+		p.liveFrame(f)
 		return r.End(p, r, f, v, start)
 	}
 	v, owned := p.finishValue(r, f, v, start)
