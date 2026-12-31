@@ -740,18 +740,17 @@ medians over these four forms.
 | CSV | -0.02% to +0.04% | -0.15% to +0.37% |
 | XML | +0.01% to +0.09% | -0.02% to +0.08% |
 
-Three counts of one parser differ by up to 0.6%, and apart from the Go grammar no difference is larger. Python is above
-in seven of its eight counts, by up to 0.2%, so a cost of that size is possible there; the other grammars show none. In
-the Go grammar the entries save more than the policy costs. The inputs of CUE and CEL are too short for a stable count.
+Three counts of one parser differ by up to 0.6%, and apart from the Go grammar no difference is larger, so these
+counts neither show nor exclude a cost below that. Python is above in seven of its eight counts, by up to 0.2%; XML and
+Minilang are above in most of theirs, by up to 0.12%; the counts of YAML, DuckDB, TypeScript, JSON and CSV lie on both
+sides of zero. In the Go grammar the entries save more than the policy costs. The inputs of CUE and CEL are too short
+for a stable count.
 
-The policy adds one test to a store of the memo in generated Go, whether the memo is kept by entry, and only a store
-past the slots makes it. With the test in every store, and a further call around it, the policy costs Python, YAML,
-DuckDB, Minilang and TypeScript 0.2% to 0.8% of the typed parse, because a parse stores often: 240,521 times for the
-Python input and 30,271 times for that of DuckDB. A store in a typed parser runs 110 instructions at a new position and
-105 at an occupied one, against 108 and 107 without the policy; in a parser that builds nodes it runs 127 and 118
-against 124 and 124. The loops of the Go library for Operators Rules ask at run time whether a rule is a threshold
-rule. The parsers of these five grammars do not call those loops, and what the question costs a parser that does is not
-counted.
+A lookup and a store of the memo that find their slot by position do not ask for the slots by entry ([The Storage of
+the Entries](#the-storage-of-the-entries)). Only one that misses does, which in a parse with slots by position is a
+lookup or a store past the last slot. The loops of the Go library for Operators Rules ask at run time whether a rule
+is a threshold rule. The parsers of the five grammars Python, YAML, DuckDB, Minilang and TypeScript do not call those
+loops, and what the question costs a parser that does is not counted.
 
 **Alternatives.** The entry "A wider scan-only class" of [Alternatives Considered](#alternatives-considered) was
 rejected because the trivia rules of the corpus have lookaheads, predicates or variables. Lookaheads do not keep a
