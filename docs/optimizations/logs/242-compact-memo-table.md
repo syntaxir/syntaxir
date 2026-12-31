@@ -110,9 +110,9 @@ against the entries and slots before:
 | Outline | −0.5% | +0.1% | −0.3% | +0.3% | 0.0% |
 
 Two counts of one build differ by up to 0.4%. The rise for typed values of the left-recursive calculator is about 70
-instructions for each of its 15,390 stores. A parse allocates as much as before, so the likely reason is the store: a
-typed value is an interface of 16 bytes, which goes through the draft to the slot for values, where the call filled
-its entry in place before.
+instructions for each of its 15,390 stores. A parse allocates as much as before. The store may be the
+reason, which is not proved: a typed value is an interface of 16 bytes, which goes through the draft to the slot for
+values, where the call filled its entry in place before.
 
 The time of the first parse of a Document of 10,000 lines on an Apple M5 Max, over 20 builds with the functions in other
 places: the median of the paired changes and its 95% interval. The third column compares with the same slots and the
@@ -174,3 +174,7 @@ to 2% more instructions on a first parse of generated Minilang. A form of these 
 arithmetic, costs the same as the blocks, within the noise of the counts, so the blocks keep the memory safety of Go for
 no work. They cost memory: a list with 8 bytes for each block, 0.4% of what a Document of Minilang keeps, and a first
 chunk of 64 records where 8 were enough. A Document of one line allocates 2 to 3 KB more with its first parse.
+
+**Open**: typed values of the left-recursive calculator take 2.9% more instructions from scratch than with the entries
+before. The rise is to be counted again with the default settings and with the optimization `operators` off, once that
+one is on by default. If it stays, a store that fills the slot for a typed value in place, without the draft, comes first.
