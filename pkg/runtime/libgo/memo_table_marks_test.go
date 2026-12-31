@@ -141,7 +141,9 @@ func TestMemoTableMarksEveryStore(t *testing.T) {
 						pos = slices.Min(slices.Collect(maps.Keys(model)))
 					}
 					had := len(model[pos]) != 0
-					m.get(pos, &memoKey{rule: r}, gen)
+					if h := m.get(pos, &memoKey{rule: r}, gen); h.found() && memoLagged(h.c, gen) {
+						t.Fatalf("seed %d: a lookup of rule %d at %d finds an entry past the limit of edits", seed, r, pos)
+					}
 					checkEntries("lookup", func(at int) bool { return at == pos })
 					if had && len(model[pos]) == 0 {
 						emptied++
