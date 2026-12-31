@@ -306,7 +306,8 @@ of the conditions and of the class: a fold or a cast that repeats over one list 
 of a recursion does more than linear work. A conversion `N{x}` to a named node type copies
 nothing and passes the value `x` on, so an operation on its result is one on `x`. A step of a
 rule body includes the calls it makes, so $C_{\mathrm{body}}$ counts each call: a constant,
-and the lookup of its key, which costs in proportion to the size of the key ([Evaluations of
+and the lookup of its key, which costs in proportion to the size of the key while few of the
+keys at the position have equal or neighboring hashes ([Evaluations of
 Rules](../runtime/parsing.md#evaluations-of-rules)). The call pays for its key whatever the
 lookup compares, and walking, comparing, hashing and storing in the memo charge no further
 unit ([Cost](../runtime/parsing.md#cost)). In every parse $C$ counts these and nothing else of
@@ -1111,9 +1112,11 @@ site of a parse depends on the records that the implementation keeps:
   in [Lemmas 2 and 3](run-sites.md#lemma-2-cost-once-hot). A lookup or a
   store hashes and compares the values of the key as a memo lookup does, at a
   cost in proportion to the size of the key and not to the number of
-  combinations at the position, which the memo assumes as well, and
-  a walk that takes a record binds the variables that the site binds, a
-  constant number of steps. So, with $c_R$ at least the constants of those
+  combinations at the position, while few of the keys there have equal or
+  neighboring hashes, a condition that the memo needs as well. It is one on the
+  work: $C$ counts such a lookup at the size of its key, whatever it compares, so
+  no bound on $C$ needs it. A walk that takes a record binds the variables that
+  the site binds, a constant number of steps. So, with $c_R$ at least the constants of those
   lemmas, such a site is a recorded site of every such parse.
 - *Repetitions of a single character.* In a rule that calls no rule, such a
   repetition is a [scan site](../runtime/parsing.md#scan-sites), and the

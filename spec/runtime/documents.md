@@ -584,7 +584,10 @@ a parse finds at most 65,536 pending edits.
 
 **Lookups.** A lookup counts nothing for finding an entry: the call of the rule
 paid for the lookup of its key ([Cost](parsing.md#cost)), whatever the lookup
-compares. The work of a lookup stays bounded by that payment:
+compares. The work of a lookup stays bounded by that payment while few of the
+keys at the position have equal or neighboring hashes. A text can be written so
+that many of them do, and then a lookup passes up to as many entries as the
+chain holds:
 
 - it passes the entries of the chain and compares the keys of the entries of the
   same rule. In the key of a rule that only a Document memoizes, a string

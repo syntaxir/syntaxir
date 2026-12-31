@@ -393,7 +393,11 @@ Memoization has the following observable consequences, and no others.
   [Predicates and Variables](../language/predicates.md#interaction-with-memoization).
   Finding a memoized result costs in proportion to the size of the key (the
   number of variables and the length of their string values), not to the
-  number of combinations of values that the position holds. In a parse of a
+  number of combinations of values that the position holds, while few of the
+  keys at the position have equal or neighboring hashes. A text can be written
+  so that many of them do, and then a lookup passes up to as many entries as the
+  position holds. The [compute units](#compute-units) of the parse are the same
+  either way. In a parse of a
   [Document](documents.md#reuse), a lookup also counts the edits it applies to the
   entry it finds.
 - **Actions run when a rule is evaluated.** An action is evaluated every time
