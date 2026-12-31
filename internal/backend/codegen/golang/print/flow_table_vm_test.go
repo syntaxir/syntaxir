@@ -1,8 +1,10 @@
 package print_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 	"syntaxir.dev/sxir/internal/frontend"
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/flow"
+	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/flowpass"
 	"syntaxir.dev/sxir/internal/middleend/flowplan"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
@@ -44,7 +47,8 @@ import (
 // repetition. The parser is generated without the three Flow passes of the Go target that apply to its
 // Node table, whose forms the VM's target (flowpass.Bytecode) does not print: inline-literals,
 // guarded-classes, which applies to the functions of the ordinary form only, and rule-ends, which adds a
-// function for the end of a rule and leaves the value of a text rule to it, so that the body runs flat.
+// function for the end of a rule and leaves the value of a text rule to it, so that the body runs flat
+// (TestRuleEndsKeepFunctions checks that it changes nothing else).
 func TestFlowTableFollowsGoNodeTable(t *testing.T) {
 	paths, err := filepath.Glob("../../../../../testdata/grammars/*/*.sxir")
 	if err != nil || len(paths) == 0 {
@@ -76,7 +80,7 @@ func followsGoNodeTable(t *testing.T, path string, document bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	printed, gen, prog, lowered := goNodeTable(t, g, document)
+	printed, gen, prog, lowered := goNodeTable(t, g, document, false)
 	if gen == nil || len(printed) == 0 || len(lowered) == 0 {
 		t.Fatal("the Node table prints no rule from Flow IR")
 	}
@@ -126,19 +130,79 @@ func followsGoNodeTable(t *testing.T, path string, document bool) {
 	t.Logf("%d functions agree; %d of the VM's table are not in the Go table", compared, absent)
 }
 
+// TestRuleEndsKeepFunctions compares the Flow functions of the Node table of generated Go with and without
+// rule-ends, with and without Documents: the setting adds the ends of rules and no other function, removes
+// none, and changes only the bodies of text rules (core.TextRule), which leave their node to the end. So
+// TestFlowTableFollowsGoNodeTable, which compares the table without the setting with that of the VM, holds
+// for every other function of a parser with it.
+func TestRuleEndsKeepFunctions(t *testing.T) {
+	t.Parallel()
+	paths, err := filepath.Glob("../../../../../testdata/grammars/*/*.sxir")
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no grammars: %v", err)
+	}
+	const node = "flow.newTerminalNode([own]"
+	for _, path := range paths {
+		for _, document := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/document=%v", filepath.Base(filepath.Dir(path)), document), func(t *testing.T) {
+				t.Parallel()
+				src, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				g, err := parseTest(string(src))
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, _, prog, without := goNodeTable(t, g, document, false)
+				_, _, _, with := goNodeTable(t, g, document, true)
+				rules := vmlowertest.Input(t, prog, pass.Settings{}).Table.IR.M.Rules
+				equal, texts, ends := 0, 0, 0
+				for name, old := range without {
+					f, ok := with[name]
+					switch {
+					case !ok:
+						t.Errorf("%s: missing with rule-ends", name)
+					case f == old:
+						equal++
+					case with[name+"/end"].end && core.TextRule(rules[f.rule]) && strings.Contains(old.text, node) && !strings.Contains(f.text, node):
+						texts++
+					default:
+						t.Errorf("%s: rule-ends changes the function (flat %v, was %v):\n%s\nwas:\n%s", name, f.flat, old.flat, f.text, old.text)
+					}
+				}
+				for name, f := range with {
+					if _, ok := without[name]; ok {
+						continue
+					}
+					if ends++; !f.end {
+						t.Errorf("%s: rule-ends adds a function that is no end of a rule", name)
+					}
+				}
+				if equal == 0 || ends == 0 {
+					t.Errorf("%d functions equal, %d ends: nothing compared", equal, ends)
+				}
+				t.Logf("%d functions equal, %d bodies of text rules differ, %d ends", equal, texts, ends)
+			})
+		}
+	}
+}
+
 // loweredFunc is a Flow function as text, the rule it belongs to, and whether it is a flat function
-// (not flow.Attrs.Frame).
+// (not flow.Attrs.Frame) and the end of the rule (flow.Attrs.End).
 type loweredFunc struct {
 	rule int
 	text string
 	flat bool
+	end  bool
 }
 
-// goNodeTable generates the Go parser of g with budget controls, and with Documents if document, and returns the
+// goNodeTable generates the Go parser of g with budget controls, with Documents if document and with the ends of
+// rules in functions of their own (rule-ends) if ends, and returns the
 // route of each rule the Node table prints from Flow IR (true for the flat route), the generator of
 // the Node table, and the Flow functions that the Node table lowered, by name. A name lowered twice
 // with different functions fails the test.
-func goNodeTable(t *testing.T, g *ast.Grammar, document bool) (routes map[int]bool, gen *print.Generator, prog *frontend.Result, funcs map[string]loweredFunc) {
+func goNodeTable(t *testing.T, g *ast.Grammar, document, ends bool) (routes map[int]bool, gen *print.Generator, prog *frontend.Result, funcs map[string]loweredFunc) {
 	t.Helper()
 	var mu sync.Mutex
 	var conflict []string
@@ -157,10 +221,13 @@ func goNodeTable(t *testing.T, g *ast.Grammar, document bool) (routes map[int]bo
 			}
 		},
 	}
-	opts := common.GenOptions{Package: "p", Module: "example.com/p", Document: document, LogicalVariant: "event", NoOpt: []string{flowpass.PassInlineLiterals, flowpass.PassGuardedClasses, flowplan.PassRuleEnds}}
+	opts := common.GenOptions{Package: "p", Module: "example.com/p", Document: document, LogicalVariant: "event", NoOpt: []string{flowpass.PassInlineLiterals, flowpass.PassGuardedClasses}}
+	if !ends {
+		opts.NoOpt = append(opts.NoOpt, flowplan.PassRuleEnds)
+	}
 	record := finished("rules", func(m *code.Module, fn *code.Func) {
 		a := flow.AttrsOf(fn)
-		f := loweredFunc{rule: a.Rule, text: code.FuncStringIn(m, fn), flat: !a.Frame}
+		f := loweredFunc{rule: a.Rule, text: code.FuncStringIn(m, fn), flat: !a.Frame, end: a.End}
 		mu.Lock()
 		defer mu.Unlock()
 		if old, ok := funcs[fn.Name]; ok && old != f {

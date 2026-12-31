@@ -66,7 +66,8 @@ of this setting with `returned-operators` and `operator-line-state`, not of it a
 `TestRuleEnds` compares the parsers with the engine on a rule for each form of an end, with and without source
 information, for a Document and with observability, and compares the compute units. Parsers whose ends lose the range of a
 struct or of a text, or the node type of a scope or of a text, must differ. `TestTextRulesRunFlat` checks the printed
-method of a text rule, and `TestPlanTextRules` its plan.
+method of a text rule, and `TestPlanTextRules` its plan. `TestRuleEndsKeepFunctions` checks that the setting adds only
+ends to the table of a parser and changes only the bodies of text rules.
 `TestRuleEndsCorpus` compares the parsers of the corpus with the engine, and `TestRuleEndsRecognizers` recognizers whose
 rules have ends; a recognizer whose end takes a wrong text must differ. `TestRuleEndsOnlyWhereMade` checks that a parser
 without ends does not change, and `TestRuleEndsShared` which rules share a function.
