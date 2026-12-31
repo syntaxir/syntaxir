@@ -625,13 +625,15 @@ except in a parse with missing-token insertion, which records the errors of
 every reused result one by one; the syntax errors that it builds are events,
 which bound them.
 
-The first parse of a [Document](documents.md) counts at most the total of an
-ordinary parse of its text from scratch, and can count less: an ordinary parse
+The first parse of a [Document](documents.md) is to count at most the total of an
+ordinary parse of its text from scratch (not implemented), and can count less: an ordinary parse
 may leave the first evaluation of a memoized rule at a position without a result
 ([Evaluations of Rules](#evaluations-of-rules)) and evaluates the rule again at
 the next call there, while a Document stores the result of every evaluation and
 also memoizes the transient rules that carry a memo, so it answers such calls
-from its memo. A later parse counts the events it performs: a result that it
+from its memo. It can count more where a call recovers errors: the Document's
+store of a first evaluation takes the entries of the recovered errors at a unit
+each, where the ordinary parse may make no store. A later parse counts the events it performs: a result that it
 reuses from an earlier parse counts as a call, and its key if the rule is
 memoized, and a result that it evaluates again counts its evaluation. What a
 later parse reuses is therefore part of its total, and [Documents](documents.md)
@@ -3864,17 +3866,19 @@ splits the input into reads, on what a parser reads ahead or on which
 alternatives it skips. A parser generated without limit controls spends no
 budget and accepts only a zero `Compute` and `Unlimited`.
 
-For a `Document`, `n` is the length of the text at each `Parse`. The first
-parse of a `Document` counts at most the total of a parse of its text from
-scratch, and a later parse counts the events that it performs
+For a `Document`, `n` is the length of the text at each `Parse`. Every parse
+of a `Document` counts the events that it performs
 ([Compute Units](#compute-units)); an explicit `Compute` limit and the default
 count the same events. A result that a later parse reuses counts as a call,
 and its key if the rule is memoized, where the parse from scratch counts at
-least that call, so a later parse counts no more than a parse of the same text
-from scratch, and under the default limit it succeeds whenever that parse does,
-and returns its result; the
-[linear cost proof](../proofs/linear-cost.md#lemma-12-document-units) argues
-this and does not prove it. The work of the `Document` itself is not an
+least that call. The first parse and every later one are to count no more than a parse of the
+same text from scratch, and so to succeed under the default limit whenever that
+parse does, and return its result (not implemented). A first parse can count
+more where a call recovers errors, as Compute Units says, and a later parse
+where a kept entry leaves out a call whose result would have answered others: an
+[example](../proofs/documents.md#example-a-lookahead-before-a-call) counts
+nearly twice as many units. The default limit can then stop a parse of a
+`Document` where the parse from scratch stays just within it. The work of the `Document` itself is not an
 event, under an explicit limit as under the default: applying pending edits
 to the memo entries that a parse finds, moving or copying the values it reuses, working through what it retains from earlier parses and
 copying the diagnostics it returns. Pending edits add at most 128 steps to a

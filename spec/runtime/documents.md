@@ -309,7 +309,9 @@ deeper than the nesting limit, so code that recurses over the tree must not rely
 on that limit to bound its own depth. The other way round, a Document parse
 can be stopped by the nesting limit where the parse from scratch is not: a call
 that no kept entry answers, such as one whose entry lags, is evaluated on a
-deeper path than in the parse from scratch, whose own memo answers it. Such a
+deeper path than in the parse from scratch, whose own memo answers it. Until
+item 1 of the [bound](#bound-of-a-document-parse) is implemented, the compute
+limit can stop it there too. Such a
 parse is stopped by its limit as any parse is, and returns no result to
 compare. Reuse does change the
 [compute units](parsing.md#compute-units) of a parse. A later parse counts

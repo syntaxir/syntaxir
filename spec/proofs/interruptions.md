@@ -747,11 +747,10 @@ of the reads that it is asked for is outside that corollary. Exceeding the
 nesting limit is a run-time error and
 not an interruption of this proof; [Errors](errors.md) treats it.
 
-**The units of a Document.** That the first parse of a Document counts at
-most the total of a parse of its text from scratch, and a later parse no more
-than that parse, is argued in the
-[linear cost proof](linear-cost.md#lemma-12-document-units) and not shown
-here. The work of the Document itself is no unit (U), so no check bounds it;
+**The units of a Document.** The first parse of a Document and a later one are to
+count at most the total of a parse of its text from scratch, which does not hold
+for every grammar ([Cost of a Document Parse](documents.md#open-parts)); this
+proof uses the units that a parse counts and does not compare them. The work of the Document itself is no unit (U), so no check bounds it;
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
 does.
 

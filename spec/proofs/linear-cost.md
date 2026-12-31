@@ -22730,12 +22730,14 @@ entry. A call that a memo entry answers costs its unit and its key, as
 in the parse from scratch, and the entry costs the replay of its recovered errors, which the
 evaluation it replaces would have built at a unit each. But a kept entry can also leave out the call
 whose result would have answered later calls, and the Document parse then evaluates those. A call pays its key whether or not it
-looks the key up. A first parse of a Document counts at most the total of the parse from scratch,
-since the units are defined by the evaluation that [Cost](../runtime/parsing.md#cost) describes
-and not by the work that an implementation does, and it can count less: a Document stores the
+looks the key up. A first parse of a Document can count less than the parse from scratch: a Document stores the
 result of every first evaluation of a memoized rule, where the parse from scratch defers it
 ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), so a repeated call that the
-parse from scratch evaluates again is answered by the memo, a call and its key. Its work beyond
+parse from scratch evaluates again is answered by the memo, a call and its key. It can also count
+more: that store takes the entries of the errors that the evaluation recovered at a unit each
+([Compute Units](../runtime/parsing.md#compute-units)), and the parse from scratch, which defers the
+store, takes none there. So a chain of memoized rules above a recovered error, each called once, counts
+one unit more for each rule whose store the parse from scratch defers. Its work beyond
 its units is the Document work. A parse after edits
 evaluates a call again where an entry lagged behind by more than 128 edits. All of this holds for the
 three backends of the engine and for generated Go, whose Documents memoize the same rules as a
@@ -24363,10 +24365,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
    $\Lambda_j$ by constants of the grammar, or remove the work that they count;
    make a read of the elements of a shifted list or of the children of a
    shifted node take constant work, where today it builds every element at its
-   distance; prove the comparison of the units, that the counted units of a Document
-   parse are at most those of a parse from scratch, which Lemma 19 does not give, since
-   it bounds each of the two and does not compare them, and which the argument after
-   Lemma 12 leaves unproved because the memo entries that a parse stores, the
+   distance; change what a Document stores and counts so that the counted units of a Document
+   parse are at most those of a parse from scratch, which is false for some grammars today, as the
+   passage after Lemma 12 says, and prove it, which Lemma 19 does not do, since
+   it bounds each of the two and does not compare them: the memo entries that a parse stores, the
    evaluations of a key that it keeps and the records and walks of its run
    sites differ between the two parses; show the same of the work of the
    resumed iterations and of the publication of reused errors, which the units do not
