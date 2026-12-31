@@ -42,7 +42,7 @@ function parser(budget: number): Parser {
   return p;
 }
 function entry(): MemoEntry {
-  return { node: null, errs: [], expected: [], next: null, env: null, end: 0, far: 0, rule: 0, min: 0, ok: true } as any;
+  return { node: null, errs: [], expected: [], next: null, env: null, end: 0, far: 0, rule: 0, min: 0, ok: true, hash: 0 } as any;
 }
 function keyName(rule: number, pos: number, min: number, env: Value[] | null): string {
   return [rule, pos, min, (env ?? []).map((v) => typeof v + ":" + String(v) + (Object.is(v, -0) ? "" : "")).join("|")].join("/");

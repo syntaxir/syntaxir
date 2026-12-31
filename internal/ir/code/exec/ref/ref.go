@@ -740,7 +740,8 @@ func (m *Model) prune(pos int64) {
 }
 
 // splice applies an edit: it keeps the entries before start, moves the movable entries after end
-// by delta, as copies, and removes the others; every entry from before it is dead.
+// by delta, as copies, and removes the others; every entry from before it is dead. A deletion can bring an
+// entry of each kind to one key: join decides which one stays.
 func (m *Model) splice(start, end, delta int64) {
 	m.edits++
 	// hold keeps a removed entry as a memo with Config.LazyEdits does: the positions from start to end
@@ -762,6 +763,7 @@ func (m *Model) splice(start, end, delta int64) {
 	for k, applied := range oldHeld {
 		hold(k, applied, m.held)
 	}
+	var moved []*Entry
 	for _, e := range old {
 		e.pruned = true
 		c := *e
@@ -776,12 +778,32 @@ func (m *Model) splice(start, end, delta int64) {
 			c.end += delta
 			c.examined += delta
 			c.far += delta
+			moved = append(moved, &c)
+			continue
 		default:
 			hold(e.key, e.applied, m.held)
 			continue
 		}
 		m.put(&c)
 	}
+	for _, e := range moved {
+		m.put(join(m.entries[e.key], e))
+	}
+}
+
+// join returns the entry that an edit keeps of a, which stood at the start of a deletion, or nil, and b,
+// which the deletion moved there, both under one key: the one computed outside a silent context if only one
+// was, and otherwise b, with the union of the present sets.
+func join(a, b *Entry) *Entry {
+	if a == nil {
+		return b
+	}
+	present := a.present | b.present
+	if b.silent && !a.silent {
+		b = a
+	}
+	b.present = present
+	return b
 }
 
 func (m *Model) first(rule, pos int64) bool {

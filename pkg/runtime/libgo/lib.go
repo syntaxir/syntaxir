@@ -1530,6 +1530,9 @@ type memoExt struct {
 	// placed at its position (documentMove).
 	vgen  uint32
 	shift int32
+	// hash is the hash of the key of an entry of a Document (memoTable.entryHash), or 0 before a chain
+	// first needs it.
+	hash uint32
 }
 
 // memoRare holds what few memo entries keep: the errors recovered in the call, recorded again on
@@ -1858,7 +1861,7 @@ func (t *memoTable) get(rule, pos, min int, env []any) *memoEntry {
 	if e == nil {
 		return nil
 	}
-	h, _ := memoKeyHash(int32(rule), int32(min), false, env)
+	h := keyHash(int32(rule), int32(min), false, env)
 	_, x := t.indexAt(pos, *head).probe(h, func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)
 	})
@@ -1868,8 +1871,7 @@ func (t *memoTable) get(rule, pos, min int, env []any) *memoEntry {
 // indexAt returns the hash index of the chain at pos, which starts at head, building it on first use.
 // An edit, which moves positions, drops all of them (splice).
 func (t *memoTable) indexAt(pos int, head *memoEntry) memoIndex[memoEntry] {
-	return indexAt(&t.index, &t.indexBytes, pos, head, func(e *memoEntry) *memoEntry { return e.next },
-		func(e *memoEntry) uint64 { h, _ := memoKeyHash(e.rule, e.min, false, e.key()); return h })
+	return indexAt(&t.index, &t.indexBytes, pos, head, func(e *memoEntry) *memoEntry { return e.next }, t.entryHash)
 }
 
 // dropIndexes drops the hash indexes of the table: a Document parse that ends drops its own, so that the
@@ -1881,8 +1883,7 @@ func (t *memoTable) dropIndexes() { t.index, t.indexBytes = nil, 0 }
 // and is replaced by it in the chain.
 func (t *memoTable) reindex(pos int, x, e *memoEntry) {
 	if ix := t.index[pos]; ix != nil {
-		h, _ := memoKeyHash(x.rule, x.min, false, x.key())
-		slot, _ := ix.probe(h, func(y *memoEntry) bool { return y == x })
+		slot, _ := ix.probe(t.entryHash(x), func(y *memoEntry) bool { return y == x })
 		ix[slot] = e
 	}
 }
@@ -1916,7 +1917,7 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, join func(x
 	if *link != nil {
 		// A long chain: the index finds the entry to replace, and a walk finds its link.
 		ix := t.indexAt(pos, *head)
-		h, _ := memoKeyHash(int32(rule), int32(min), false, env)
+		h := keyHash(int32(rule), int32(min), false, env)
 		slot, x := ix.probe(h, same)
 		if x != nil && kept(x) {
 			return x

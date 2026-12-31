@@ -155,7 +155,7 @@ func (t *MemoTable) Get(k MemoKey) (*MemoEntry, bool) {
 		return nil, false
 	}
 	ix := t.indexAt(k.Pos, *head)
-	h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
+	h := keyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 	_, x := ix.probe(h, func(x *MemoEntry) bool {
 		return x.Rule == int32(k.Rule) && x.Min == int32(k.Min) && x.missingSilent == k.MissingSilent && slices.Equal(x.EnvKey(), k.Env)
 	})
@@ -250,7 +250,7 @@ func (t *MemoTable) put(k MemoKey, e *MemoEntry, p *Parser) *MemoEntry {
 	if *link != nil {
 		// A long chain: the index finds the entry to replace, and a walk finds its link.
 		ix := t.indexAt(k.Pos, *head)
-		h, _ := memoKeyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
+		h := keyHash(int32(k.Rule), int32(k.Min), k.MissingSilent, k.Env)
 		slot, x := ix.probe(h, same)
 		if x != nil && p != nil && p.joinStored(x, e) == x {
 			return x
@@ -450,7 +450,8 @@ func (t *MemoTable) Prune(pos int) {
 // [start, end) with delta more positions. Entries elsewhere move with their positions, and the edits
 // are applied to them when they are next looked up (AdvanceEntry); the entries at the positions
 // [start, end] are decided now: each that is still valid after the edits stays, at its position if
-// it examined only input before the edit, and moved by delta if it examined only input after it.
+// it examined only input before the edit, and moved by delta if it examined only input after it. A
+// deletion brings the two to one position, where one entry of each key stays (joinCopies).
 // The edits before the last are applied first, so that the entry's examined end is in the positions
 // that the last edit names; an entry that lags behind more than PendingEditLimit edits is invalid,
 // as it is when AdvanceEntry applies all of them at once. Only the tables of Documents
@@ -458,22 +459,18 @@ func (t *MemoTable) Prune(pos int) {
 func (t *MemoTable) Splice(edits []DocEdit) {
 	ed := edits[len(edits)-1]
 	t.DropIndexes() // entries move to other positions
-	// Detach the entries at [start, end] and keep the valid ones with their new positions.
-	type kept struct {
-		e   *MemoEntry
-		pos int
-	}
-	var stay []kept
-	t.Doc.take(ed.Start, ed.End, func(pos int, e *MemoEntry) {
+	// Detach the entries at [start, end]: the valid ones stay at the start or follow the replaced input.
+	var stay, moved []*MemoEntry
+	t.Doc.take(ed.Start, ed.End, func(_ int, e *MemoEntry) {
 		for e != nil {
 			next := e.Next
 			if len(edits)-int(e.Vgen()) <= PendingEditLimit && AdvanceEntry(e.withExt(t), edits[:len(edits)-1]) {
-				to := pos
+				to := &stay
 				if int(e.Examined) > ed.Start {
-					to += ed.Delta
+					to = &moved
 				}
 				if AdvanceEntry(e, edits) {
-					stay = append(stay, kept{e, to})
+					*to = append(*to, e)
 					e = next
 					continue
 				}
@@ -482,12 +479,42 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 			e = next
 		}
 	})
-	t.Doc.edit(ed.Start, ed.End, ed.Delta)
-	for _, k := range stay {
-		head := t.Doc.need(k.pos, 0)
-		k.e.Next = *head
-		*head = k.e
+	if ed.Start < ed.End && ed.End+ed.Delta == ed.Start {
+		t.joinCopies(stay, moved)
 	}
+	t.Doc.edit(ed.Start, ed.End, ed.Delta)
+	link := func(pos int, entries []*MemoEntry) {
+		for _, e := range entries {
+			if e != nil {
+				head := t.Doc.need(pos, 0)
+				e.Next = *head
+				*head = e
+			}
+		}
+	}
+	link(ed.Start, stay)
+	link(ed.End+ed.Delta, moved)
+}
+
+// joinCopies leaves one of each two entries of one key that a deletion brings to one position, one of
+// stay, from before the deleted input, and one of moved, from after it, and sets the element of the other
+// to nil (memo.splice). Neither examined any input, so both hold the same result, which no growth in
+// progress is part of, and the one that stays answers every call that either answers: the one that was
+// computed outside a lookahead if only one was, and otherwise the one of moved, with the union of the
+// present sets, as when a store joins with the entry of its key (Parser.joinStored).
+func (t *MemoTable) joinCopies(stay, moved []*MemoEntry) {
+	same := func(x, y *MemoEntry) bool {
+		return x.Rule == y.Rule && x.Min == y.Min && x.missingSilent == y.missingSilent && memoKeyIdentical(x.EnvKey(), y.EnvKey())
+	}
+	joinPairs(stay, moved, t.entryHash, same, func(i, j int) {
+		keep, drop := moved[j], &stay[i]
+		if keep.silent && !(*drop).silent {
+			keep, drop = stay[i], &moved[j]
+		}
+		keep.setPresent(t, keep.Present()|(*drop).Present())
+		t.Retire(*drop)
+		*drop = nil
+	})
 }
 
 // EachAt passes every entry and its position to f in position order. The position of an entry is

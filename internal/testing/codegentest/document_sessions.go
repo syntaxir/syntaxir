@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,6 +29,8 @@ type DocumentSession struct {
 	Text  string         `json:"text"`
 	Bytes bool           `json:"bytes"`
 	Steps []DocumentStep `json:"steps"`
+	// Last is the line of the transcript for the last parse (DocumentSessionLine) of a case that pins it.
+	Last string `json:"-"`
 	// Long marks a case of the long tier.
 	Long bool `json:"-"`
 }
@@ -203,9 +206,45 @@ rule o = "b"
 rule w = #operators { operand o; level { prefix "-" }; level { infix left _ } }
 rule v = #operators { operand "a"* &("z" [a-z]); level { infix right "^"* } }`, Text: "b-bzx",
 		Steps: []DocumentStep{parse, edit(4, 5, "y"), parse, edit(0, 0, "b"), parse, edit(5, 6, "x"), parse}},
+	// The deletion brings two entries of r to one position, one that &r stored inside a lookahead and one
+	// outside. The one outside stays, whichever stood there first, and answers both calls of r.
+	{Name: "joined, first in a lookahead", Grammar: joinedInLookahead(`(&r "x")? r "."`), Text: "x.",
+		Steps: []DocumentStep{parse, edit(0, 1, ""), parse}, Last: "1 2 4 1 false"},
+	{Name: "joined, last in a lookahead", Grammar: joinedInLookahead(`r ("x" &r)? "."`), Text: "x.",
+		Steps: []DocumentStep{parse, edit(0, 1, ""), parse}, Last: "1 1 3 1 false"},
+	// Each parse after an insertion or a deletion finds one entry of r where the deletion joined two.
+	{Name: "joined again", Grammar: joinedInLookahead(`(r "x")* r "."`), Text: "xx.",
+		Steps: append([]DocumentStep{parse}, repeatSteps(12, edit(1, 1, "x"), parse, edit(1, 2, ""), parse)...)},
+	// After the join, the lookups of r leave the entries of the rules it calls as they are, which lag behind
+	// the edits, and s calls them when the last edit takes the first alternative away.
+	{Name: "joined, then lagging", Grammar: joinedThenLagging(`r ("x" &r)? "a"* "1" $$ / s "a"* "2" $$`, `t`), Text: "xaaa1",
+		Steps: laggingSteps(), Last: "3 1 11 4 false"},
+	{Name: "joined, then lagging calls", Grammar: joinedThenLagging(`r ("x" &r s)? "a"* "1" $$ / s "a"* "2" $$`, strings.Repeat("t ", 20)), Text: "xaaa1",
+		Steps: laggingSteps(), Last: "3 20 30 4 false"},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }, scanExaminedSessions()...)
+
+// joinedInLookahead is a grammar of the expression main over r, whose result is an empty match that a
+// Document memoizes.
+func joinedInLookahead(main string) string {
+	return "@start\nrule main = " + main + "\nrule r = s => \"r\"\nrule s = \"\" => \"s\""
+}
+
+// joinedThenLagging is a grammar of the expression main over r and s, which calls t in its body.
+func joinedThenLagging(main, body string) string {
+	return "@start\nrule main = " + main + "\nrule r = s => \"r\"\nrule s = " + body + " => \"s\"\nrule t = \"\" => \"t\""
+}
+
+// laggingSteps are the steps of a session of joinedThenLagging: the first unit goes without a parse, 128
+// parses follow an edit each that changes nothing, and the last edit makes the second alternative match.
+func laggingSteps() []DocumentStep {
+	steps := append([]DocumentStep{parse, edit(0, 1, "")}, repeatSteps(128, edit(1, 2, "a"), parse)...)
+	return append(steps, edit(3, 4, "2"), parse)
+}
+
+// repeatSteps returns n repetitions of the steps.
+func repeatSteps(n int, steps ...DocumentStep) []DocumentStep { return slices.Repeat(steps, n) }
 
 // lagAtEdit is a session whose last edit, after before others, ends where the entry of tail starts.
 func lagAtEdit(before int) DocumentSession {

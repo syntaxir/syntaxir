@@ -24,11 +24,11 @@ func TestDocOnlyLookupPastTheFirstEntries(t *testing.T) {
 	const n = 3 * memoScan
 	p := &Parser{Memo: NewMemoTable(), MemoAll: true}
 	keys, stored := make([]any, n), make([]*MemoEntry, n)
-	hashes := map[uint64]bool{}
+	hashes := map[uint32]bool{}
 	for i := range keys {
 		keys[i] = p.binding("x")
 		stored[i] = storeDocOnly(p, keys[i])
-		hashes[entryHash(stored[i])] = true
+		hashes[p.Memo.entryHash(stored[i])] = true
 	}
 	if len(hashes) != n {
 		t.Errorf("%d hashes of %d assignments", len(hashes), n)
