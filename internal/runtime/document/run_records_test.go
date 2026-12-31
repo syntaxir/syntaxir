@@ -26,15 +26,24 @@ func (c observingContext) Err() error            { return c.observe() }
 // a first parse gathers its elements, not at the end of the run, and not when the next parse takes the
 // record over. The bytes that the parse allocates show it, since each such step copies what it reads: a copy of
 // the run takes 64 bytes for each element, 3.5 MB more for the longer text, and one more level of the tree a few KB.
-// The value of the repetition is not used, so that it builds no list: the end of a repetition that builds one
-// copies its values at once, as in every parse.
+// The end of a repetition that builds a list copies its values at once in a first parse, as in every parse, so
+// that only the next parse is held to the bound then, in which a copy of the values takes 8 bytes for each. A
+// repetition whose value is not used builds none.
 func TestDocumentRunWorkBetweenObservations(t *testing.T) {
 	if state.FlatDocumentRuns {
 		t.Skip("the reference build copies the array of the elements")
 	}
-	prog := mustCompile(t, `rule main = line* $$ => 1
+	const line = `
 
-rule line = [a-z] #repeat(2) #atomic "\n"`)
+rule line = [a-z] #repeat(2) #atomic "\n"`
+	t.Run("no list", func(t *testing.T) { runStretches(t, "rule main = line* $$ => 1"+line, true) })
+	t.Run("list", func(t *testing.T) { runStretches(t, "rule main = line* $$"+line, false) })
+}
+
+// runStretches checks the bytes that parses of the grammar src, a repetition of lines, allocate between two
+// observations of the context: those of a first parse if holdFirst, and those of the parse after an edit.
+func runStretches(t *testing.T, src string, holdFirst bool) {
+	prog := mustCompile(t, src)
 	budgetDocumentVariants(t, func(t *testing.T, base ParseOptions) {
 		measure := func(n int) (first, next uint64) {
 			d, err := prog.NewDocumentWith("main", strings.Repeat("ab\n", n), base)
@@ -76,7 +85,7 @@ rule line = [a-z] #repeat(2) #atomic "\n"`)
 		longFirst, longNext := measure(64000)
 		t.Logf("bytes between two observations: %d and %d in a first parse, %d and %d in the next", first, longFirst, next, longNext)
 		const level = 64 << 10
-		if longFirst > first+level || longNext > next+level {
+		if holdFirst && longFirst > first+level || longNext > next+level {
 			t.Fatalf("bytes between two observations grow with the run: %d to %d in a first parse, %d to %d in the next", first, longFirst, next, longNext)
 		}
 	})
@@ -127,5 +136,65 @@ rule line = [a-z] #repeat(2) #atomic "\n"`)
 		if s := d.Stats(); s.ResumedElements != 0 {
 			t.Fatalf("the parse after a cancellation resumed %d elements", s.ResumedElements)
 		}
+	})
+}
+
+// A Document keeps nothing of what edits removed: pasting a large element into a long list and deleting it again, at
+// many places, leaves the heap as it was.
+func TestDocumentKeepsNoRemovedValues(t *testing.T) {
+	const n, big, rounds = 8000, 4000, 60
+	prog := mustCompile(t, `rule main = item* $$
+
+rule item = "a;" / "(" x* ")"
+
+rule x = [a-z]`)
+	budgetDocumentVariants(t, func(t *testing.T, base ParseOptions) {
+		d, err := prog.NewDocumentWith("main", strings.Repeat("a;", n), base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parse := func() {
+			if _, err := d.Parse(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		heap := func() uint64 {
+			var m runtime.MemStats
+			runtime.GC()
+			runtime.GC()
+			runtime.ReadMemStats(&m)
+			return m.HeapAlloc
+		}
+		parse()
+		pasted := "(" + strings.Repeat("x", big) + ")"
+		var with, before uint64
+		for round := range rounds {
+			at := 2 * ((round*37%(n/32))*32 + 16)
+			for _, ed := range []struct {
+				end  int
+				text string
+			}{{at, pasted}, {at + len(pasted), ""}} {
+				if err := d.Edit(at, ed.end, ed.text); err != nil {
+					t.Fatal(err)
+				}
+				parse()
+				if s := d.Stats(); s.ResumedElements < n-3 {
+					t.Fatalf("resumed %d of %d elements", s.ResumedElements, n)
+				}
+				if round == 0 && ed.text != "" {
+					with = heap()
+				}
+			}
+			if round == 0 {
+				before = heap()
+			}
+		}
+		after := heap()
+		t.Logf("live heap: %d bytes with the element, %d after the first deletion, %d after the last", with, before, after)
+		// The bound is far from what a pasted element takes each time: two of them for all the rounds.
+		if with <= before || after > before+2*(with-before) {
+			t.Fatalf("the live heap grows from %d to %d bytes over %d pastes and deletions of an element of %d", before, after, rounds, with-before)
+		}
+		runtime.KeepAlive(d)
 	})
 }

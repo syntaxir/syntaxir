@@ -5,6 +5,7 @@ package valueimpl
 import (
 	"iter"
 	"math"
+	"slices"
 )
 
 // Parts is a persistent tree of the elements of a recorded run of a repetition in a Document: the
@@ -36,6 +37,10 @@ type Parts[E PartElem[E, X], X comparable] struct {
 
 // partNode is a node of a Parts tree: a leaf holds elems, an inner node kids. Its positions are in
 // the frame of the node, that is, relative to the shift that the entry referring to it records.
+//
+// A node owns its array, as the nodes of Chunked do: a part of a longer array would keep the entries beside
+// it, each with the whole tree below it, after an edit removed them. So the nodes that a tree keeps are those of
+// its elements alone, whatever trees it was built from, and the fill bounds them by a constant for each element.
 type partNode[E PartElem[E, X], X comparable] struct {
 	sum   PartSummary[X] // of the elements below, in the frame of the node
 	elems []E
@@ -276,7 +281,7 @@ func (p Parts[E, X]) Before(i int, then []E) Parts[E, X] {
 	case i == p.Len():
 		return JoinParts(p, NewParts[E, X](then))
 	}
-	return partsBefore(p.top.node, p.top.offset, p.height, i, then)
+	return partsBefore(p.top.node, p.top.offset, p.height, i, then, false)
 }
 
 // From returns the elements of p from i on, copying what Before copies.
@@ -289,15 +294,15 @@ func (p Parts[E, X]) From(i int) Parts[E, X] {
 	case i == p.Len():
 		return Parts[E, X]{}
 	}
-	return partsFrom(p.top.node, p.height, i).Shift(p.top.offset)
+	return partsFrom(p.top.node, p.height, i, false).Shift(p.top.offset)
 }
 
 // partsBefore returns the elements before i of the node n of the given height, 0 < i < their number,
-// moved by shift and followed by those of then.
-func partsBefore[E PartElem[E, X], X comparable](n *partNode[E, X], shift, height, i int, then []E) Parts[E, X] {
+// moved by shift and followed by those of then; joined says that they are joined with other nodes (cutLeaf).
+func partsBefore[E PartElem[E, X], X comparable](n *partNode[E, X], shift, height, i int, then []E, joined bool) Parts[E, X] {
 	if n.kids == nil {
 		if len(then) == 0 {
-			return leafParts(n.elems[:i:i]).Shift(shift)
+			return leafParts(cutLeaf(n.elems[:i:i], joined)).Shift(shift)
 		}
 		elems := make([]E, 0, i+len(then))
 		for _, e := range n.elems[:i] {
@@ -313,24 +318,27 @@ func partsBefore[E PartElem[E, X], X comparable](n *partNode[E, X], shift, heigh
 		return leafParts(elems)
 	}
 	j, i := n.kidAt(i)
-	left := partsOfKids(n.kids[:j], height).Shift(shift)
+	var right Parts[E, X]
 	if i == 0 {
-		return JoinParts(left, NewParts[E, X](then))
+		right = NewParts[E, X](then)
+	} else {
+		right = partsBefore(n.kids[j].node, shift+n.kids[j].offset, height-1, i, then, joined || j > 0)
 	}
-	return JoinParts(left, partsBefore(n.kids[j].node, shift+n.kids[j].offset, height-1, i, then))
+	return JoinParts(partsOfKids(n.kids[:j], height, right).Shift(shift), right)
 }
 
 // partsFrom returns the elements from i on of the node n of the given height, 0 < i < their number, in
-// the frame of n.
-func partsFrom[E PartElem[E, X], X comparable](n *partNode[E, X], height, i int) Parts[E, X] {
+// the frame of n; joined says that they are joined with other nodes (cutLeaf).
+func partsFrom[E PartElem[E, X], X comparable](n *partNode[E, X], height, i int, joined bool) Parts[E, X] {
 	if n.kids == nil {
-		return leafParts(n.elems[i:])
+		return leafParts(cutLeaf(n.elems[i:], joined))
 	}
 	j, i := n.kidAt(i)
 	if i == 0 {
-		return partsOfKids(n.kids[j:], height)
+		return partsOfKids(n.kids[j:], height, Parts[E, X]{})
 	}
-	return JoinParts(partsFrom(n.kids[j].node, height-1, i).Shift(n.kids[j].offset), partsOfKids(n.kids[j+1:], height))
+	left := partsFrom(n.kids[j].node, height-1, i, joined || j+1 < len(n.kids)).Shift(n.kids[j].offset)
+	return JoinParts(left, partsOfKids(n.kids[j+1:], height, left))
 }
 
 // kidAt returns the child of the inner node n that holds the element i, and the index of that element
@@ -350,15 +358,20 @@ func leafParts[E PartElem[E, X], X comparable](elems []E) Parts[E, X] {
 	return Parts[E, X]{top: leafEntry[E, X](elems)}
 }
 
-// partsOfKids returns the tree whose top holds kids, entries one level below height.
-func partsOfKids[E PartElem[E, X], X comparable](kids []partEntry[E, X], height int) Parts[E, X] {
+// partsOfKids returns the tree whose top holds kids, entries one level below height, to be joined with beside. kids is
+// a part of the array of a node: the tree gets a copy, unless the join makes one, which it does of the entries of a
+// top that is not below that of the other tree.
+func partsOfKids[E PartElem[E, X], X comparable](kids []partEntry[E, X], height int, beside Parts[E, X]) Parts[E, X] {
 	switch len(kids) {
 	case 0:
 		return Parts[E, X]{}
 	case 1:
 		return Parts[E, X]{top: kids[0], height: height - 1}
 	}
-	return Parts[E, X]{top: innerEntry(kids[:len(kids):len(kids)]), height: height}
+	if beside.Len() == 0 || beside.height > height {
+		kids = slices.Clone(kids)
+	}
+	return Parts[E, X]{top: innerEntry(kids), height: height}
 }
 
 // JoinParts returns the elements of a followed by those of b. It descends the taller of the two along
@@ -408,7 +421,7 @@ func mergeParts[E PartElem[E, X], X comparable](x, y partEntry[E, X]) []partEntr
 			return []partEntry[E, X]{leafEntry[E, X](elems)}
 		}
 		h := evenCut(len(elems))
-		return []partEntry[E, X]{leafEntry[E, X](elems[:h:h]), leafEntry[E, X](elems[h:])}
+		return []partEntry[E, X]{leafEntry[E, X](slices.Clone(elems[:h])), leafEntry[E, X](slices.Clone(elems[h:]))}
 	}
 	kids := make([]partEntry[E, X], 0, len(x.node.kids)+len(y.node.kids))
 	for _, k := range x.node.kids {
@@ -427,7 +440,7 @@ func splitPartKids[E PartElem[E, X], X comparable](kids []partEntry[E, X]) []par
 		return []partEntry[E, X]{innerEntry(kids)}
 	}
 	h := evenCut(len(kids))
-	return []partEntry[E, X]{innerEntry(kids[:h:h]), innerEntry(kids[h:])}
+	return []partEntry[E, X]{innerEntry(slices.Clone(kids[:h])), innerEntry(slices.Clone(kids[h:]))}
 }
 
 // joinPartsRight places the tree b of height hb at the right edge of the entry n of height h > hb

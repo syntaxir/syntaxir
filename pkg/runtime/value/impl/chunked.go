@@ -1,6 +1,9 @@
 package valueimpl
 
-import "iter"
+import (
+	"iter"
+	"slices"
+)
 
 // The fill of the nodes of a chunked list: every node but the root holds chunkMin to chunkMax
 // entries, a root inner node 2 to chunkMax and a root leaf at most chunkMax.
@@ -27,6 +30,10 @@ type Chunked[N any] struct {
 
 // chunkNode is a node of a Chunked: a leaf holds elems, an inner node kids, each reached at the
 // distance of dists, which is nil when every one is 0.
+//
+// A node owns its arrays: they hold its entries and no other, so that a node refers only to what lies below
+// it. A part of a longer array would keep the entries beside it, and all that they refer to, for as long as the
+// node lives, however many of them an edit removed from the list.
 type chunkNode[N any] struct {
 	size  int // the number of elements below the node
 	elems []*N
@@ -133,51 +140,6 @@ func fromLeaves[N any](level []*chunkNode[N]) *Chunked[N] {
 		level, height = next, height+1
 	}
 	return &Chunked[N]{root: level[0], height: height}
-}
-
-// ChunkedBuilder builds a Chunked from elements appended one at a time, in constant amortized time
-// per element: it fills the last leaf and starts the next when that is full. The elements are
-// appended at distance 0. The zero value is an empty builder.
-type ChunkedBuilder[N any] struct {
-	leaves []*chunkNode[N] // the full leaves, in order
-	cur    []*N            // the elements of the leaf being filled
-}
-
-// Len returns the number of elements appended since the last Finish.
-func (b *ChunkedBuilder[N]) Len() int { return len(b.leaves)*chunkMax + len(b.cur) }
-
-// Append adds x after the elements appended so far.
-func (b *ChunkedBuilder[N]) Append(x *N) {
-	if b.cur == nil {
-		b.cur = make([]*N, 0, chunkMax)
-	}
-	b.cur = append(b.cur, x)
-	if len(b.cur) == chunkMax {
-		b.leaves = append(b.leaves, newLeaf(b.cur))
-		b.cur = nil
-	}
-}
-
-// Finish returns the list of the elements appended, or nil if there are none, and empties the
-// builder for reuse. The list takes over the leaves the builder filled, so it shares them with
-// nothing the builder holds afterwards. A last leaf below the fill takes elements from the leaf
-// before it, as Join does.
-func (b *ChunkedBuilder[N]) Finish() *Chunked[N] {
-	leaves, cur := b.leaves, b.cur
-	b.leaves, b.cur = nil, nil
-	switch {
-	case len(cur) == 0 && len(leaves) == 0:
-		return nil
-	case len(cur) == 0:
-	case len(cur) >= chunkMin || len(leaves) == 0:
-		leaves = append(leaves, newLeaf(cur))
-	default:
-		last := leaves[len(leaves)-1]
-		elems := append(append(make([]*N, 0, len(last.elems)+len(cur)), last.elems...), cur...)
-		h := evenCut(len(elems))
-		leaves = append(leaves[:len(leaves)-1], newLeaf(elems[:h:h]), newLeaf(elems[h:]))
-	}
-	return fromLeaves(leaves)
 }
 
 // Shifted returns the list c with every range of its elements increased by d. It shares every node
@@ -434,7 +396,7 @@ func (c *Chunked[N]) Before(i int, then []*N, shift Shifter[N]) *Chunked[N] {
 	case i == c.Len():
 		return Join(c, NewChunked(then), shift)
 	}
-	return before(sub[N]{c.root, c.dist}, c.height, i, then, shift)
+	return before(sub[N]{c.root, c.dist}, c.height, i, then, shift, false)
 }
 
 // From returns the list of the elements of c from i on, copying what Before copies.
@@ -447,15 +409,15 @@ func (c *Chunked[N]) From(i int, shift Shifter[N]) *Chunked[N] {
 	case i == c.Len():
 		return nil
 	}
-	return from(sub[N]{c.root, c.dist}, c.height, i, shift)
+	return from(sub[N]{c.root, c.dist}, c.height, i, shift, false)
 }
 
 // before returns the elements before i of the node s of the given height, 0 < i < their number,
-// followed by those of then.
-func before[N any](s sub[N], height, i int, then []*N, shift Shifter[N]) *Chunked[N] {
+// followed by those of then; joined says that they are joined with other nodes (cutLeaf).
+func before[N any](s sub[N], height, i int, then []*N, shift Shifter[N], joined bool) *Chunked[N] {
 	if s.n.kids == nil {
 		if len(then) == 0 {
-			return chunkedOf(newLeaf(s.n.elems[:i:i]), 0, s.d)
+			return chunkedOf(newLeaf(cutLeaf(s.n.elems[:i:i], joined)), 0, s.d)
 		}
 		elems := append(append(make([]*N, 0, i+len(then)), s.n.elems[:i]...), shiftSlots(then, -s.d, shift)...)
 		if len(elems) > chunkMax {
@@ -468,20 +430,31 @@ func before[N any](s sub[N], height, i int, then []*N, shift Shifter[N]) *Chunke
 	if i == 0 {
 		return Join(left, NewChunked(then), shift)
 	}
-	return Join(left, before(sub[N]{s.n.kids[j], s.d + s.n.kidDist(j)}, height-1, i, then, shift), shift)
+	return Join(left, before(sub[N]{s.n.kids[j], s.d + s.n.kidDist(j)}, height-1, i, then, shift, joined || j > 0), shift)
 }
 
-// from returns the elements from i on of the node s of the given height, 0 < i < their number.
-func from[N any](s sub[N], height, i int, shift Shifter[N]) *Chunked[N] {
+// from returns the elements from i on of the node s of the given height, 0 < i < their number; joined says that they
+// are joined with other nodes (cutLeaf).
+func from[N any](s sub[N], height, i int, shift Shifter[N], joined bool) *Chunked[N] {
 	if s.n.kids == nil {
-		return chunkedOf(newLeaf(s.n.elems[i:]), 0, s.d)
+		return chunkedOf(newLeaf(cutLeaf(s.n.elems[i:], joined)), 0, s.d)
 	}
 	j, i := s.n.kidAt(i)
 	if i == 0 {
 		return ofKids(subsOf(s.n, s.d, j, len(s.n.kids)), height, s.d)
 	}
 	right := ofKids(subsOf(s.n, s.d, j+1, len(s.n.kids)), height, s.d)
-	return Join(from(sub[N]{s.n.kids[j], s.d + s.n.kidDist(j)}, height-1, i, shift), right, shift)
+	return Join(from(sub[N]{s.n.kids[j], s.d + s.n.kidDist(j)}, height-1, i, shift, joined || j+1 < len(s.n.kids)), right, shift)
+}
+
+// cutLeaf returns the entries of the leaf that a cut of a leaf leaves, given as a part of the array of the leaf: a
+// copy, unless the piece is joined with other nodes and is below the fill, in which case the join merges it with its
+// neighbor and copies it.
+func cutLeaf[E any](elems []E, joined bool) []E {
+	if joined && len(elems) < chunkMin {
+		return elems
+	}
+	return slices.Clone(elems)
 }
 
 // kidAt returns the child of the inner node c that holds the element i, and the index of that element
@@ -553,7 +526,7 @@ func merge[N any](x, y sub[N], shift Shifter[N]) []sub[N] {
 			return []sub[N]{{newLeaf(elems), x.d}}
 		}
 		h := evenCut(len(elems))
-		return []sub[N]{{newLeaf(elems[:h:h]), x.d}, {newLeaf(elems[h:]), x.d}}
+		return []sub[N]{{newLeaf(slices.Clone(elems[:h])), x.d}, {newLeaf(slices.Clone(elems[h:])), x.d}}
 	}
 	return splitKids(append(subs(x.n, x.d), subs(y.n, y.d)...), x.d)
 }

@@ -70,7 +70,8 @@ func (p *Parser) RunList(r *RunState, start int, own bool) *valueimpl.Node {
 // chargeNodes counts a child slice of length n as Nodes(n) does, and takes none: the chunked list of a
 // resumed run holds its elements in nodes of its own, and the count of its length is that of the flat
 // slice, so that it does not depend on how a run's elements were shared with an earlier parse
-// (spec/runtime/parsing.md#memory-limit). TestChargeNodesCountsAsNodes holds the two together.
+// (spec/runtime/parsing.md#memory-limit). TestChargeNodesCountsAsNodes holds the
+// two together.
 func (p *Parser) chargeNodes(n int) {
 	switch {
 	case n == 0:

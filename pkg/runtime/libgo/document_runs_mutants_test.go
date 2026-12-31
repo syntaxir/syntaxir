@@ -22,6 +22,16 @@ var runMutants = []goMutant{
 	{"the list drops the reused prefix", "run_list.go", "runListOf", "old.Before(r.K, kids", "old.Before(0, kids"},
 	{"the list drops the span taken after the edit", "run_list.go", "runListOf", "l = valueimpl.Join(l, p.shiftedList(tail, r.EditShift), p.placeAt)", "_ = tail"},
 	{"the span taken after the edit keeps the positions of its values", "run_list.go", "shiftedList", "return l.Shifted(int32(d))", "return l"},
+	{"the memory count leaves the list of a resumed run out", "run_list.go", "listOfRun", "p.chargeNodes(c.Len())\n", ""},
+	{"the memory count counts the values that the record keeps", "document_runs.go", "ResumeList", "r.rec.setValues(vals)\n", "p.chargeNodes(len(vals))\n\t\t\tr.rec.setValues(vals)\n"},
+	{"a long run keeps its values outside the form that a run searches", "document_runs.go", "setValues", "rec.spans.list = newRunList(vals)", "rec.vals = vals"},
+	{"every search makes the list of the values", "document_runs.go", "taken", "return rec.spans\n", "return &runSpans{parts: rec.spans.parts, list: newRunList(rec.spans.list.AppendTo(nil, new(Parser).placeAt))}\n"},
+	{"the summary of a span is that of another of its length", "document_runs.go", "spanSummary", "o.sumN != n || o.sumAt != i", "o.sumN != n"},
+}
+
+// runMutantHeads are the heads of the functions of runMutants that are not methods of the Parser.
+var runMutantHeads = map[string]string{
+	"setValues": "func (rec *runRecord) ", "taken": "func (rec *runRecord) ", "spanSummary": "func (r *RunState) ",
 }
 
 // TestDocumentRunMutants is the proof that the run tests of document_runs_test.go, with the step
@@ -32,16 +42,20 @@ func TestDocumentRunMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the tests on mutated sources")
 	}
-	tests := checkedLibTests(t, "TestDocument(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder|ShiftIsOneStep|RunWorkBetweenObservations|RecordTakenOverOnce|CanceledTakeOverKeepsNoRecord)")
+	tests := checkedLibTests(t, "Test(RunListCountsAsFlatList|RunSpanSummary|Document(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder|ShiftIsOneStep|RunWorkBetweenObservations|RecordTakenOverOnce|CanceledTakeOverKeepsNoRecord))")
 	for _, m := range runMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
-			overlay := mutatedLib(t, m.file, "func (p *Parser) ", m.fn, m.old, m.new)
+			head := runMutantHeads[m.fn]
+			if head == "" {
+				head = "func (p *Parser) "
+			}
+			overlay := mutatedLib(t, m.file, head, m.fn, m.old, m.new)
 			out, err := tests.Mutated(t, overlay).CombinedOutput()
 			if err == nil {
 				t.Fatalf("the run tests pass with the mutant %q:\n%s", m.name, out)
 			}
-			if !strings.Contains(string(out), "--- FAIL: TestDocument") {
+			if !strings.Contains(string(out), "--- FAIL: Test") {
 				t.Fatalf("the mutant %q fails no run test:\n%s", m.name, out)
 			}
 		})

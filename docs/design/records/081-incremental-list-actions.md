@@ -411,6 +411,13 @@ below each.
 - **Sharing.** A chunked list is immutable once built, so two lists share every chunk that holds the same elements.
   The list of a resumed run shares the chunks of its spans with the list of the record it resumed. Splitting at the
   end of a span, or joining the parts, copies only the path from the root to that point.
+- **Ownership.** Every node of a list or a record owns the array of its entries: a split or a join that keeps some
+  entries of a node copies them. A piece that the join copies into another node needs no copy of its own. A node that
+  referred to a part of a longer array would keep the entries beside it, each with all that it holds, after an edit
+  removed them. So a chunked list or the tree of a record refers to nothing but its own elements and nodes, whatever
+  edits led to it. By the fill, its nodes are at most a constant times its elements, which holds for the storage of a
+  tree after any number of edits as after the first parse. The cost is a copy of at most 64 entries for each level of
+  a split or join.
 - **Records.** A record keeps the iterations of its run in a tree of the same shape. Each part of the tree carries
   the summaries above: the least slot examined, the greatest slot examined, the merged farthest failure, and positions
   relative to the part, so that a shift is one change per part.
