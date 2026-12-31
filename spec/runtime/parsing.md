@@ -464,11 +464,12 @@ no more than the shorter one, so it costs at most the length of the shorter
 operand, plus a constant; its [compute units](#compute-units) are exactly the
 length in bytes of the shorter operand.
 
-Outside a [Document](documents.md), and apart from the exceptions below, time is
-proportional to cost where the keys of the parse are [spread](#spread-keys),
-including the time to list the recovered errors of a result: a result reports at
-most a constant times the input that its parse matched, and a parse outside a
-Document examines that input at a cost that is counted
+Outside a [Document](documents.md), and apart from [replaced
+entries](#replaced-entries) and the exceptions below, time is proportional to
+cost where the keys of the parse are [spread](#spread-keys), including the time
+to list the recovered errors of a result: a result reports at most a constant
+times the input that its parse matched, and a parse outside a Document examines
+that input at a cost that is counted
 ([linear cost proof](../proofs/linear-cost.md#lemma-16-errors-of-an-outcome)).
 The memory that a parse allocates is at most proportional to its cost plus the
 input, because each memo entry, node and value is built by cost that is counted,
@@ -487,17 +488,18 @@ fixed set of events that bound the cost.
 An implementation compares the key of a call with those of a constant number of
 the entries at the position, and finds an entry beyond them by a hash of the
 key. It finds the records of a [run site](#run-sites) that is keyed by variables
-by a hash as well. A **search by hash** finds an entry or a record in this way,
-finds the place to store one, places one entry in the index of a position when
-the index is built, or finds the entry of the same key when an edit of a
-[Document](documents.md) joins the entries of two positions.
+by a hash as well. A **search by hash** finds one entry or record in this way,
+or finds the place of one that is stored. So a parse that builds the index of a
+position makes one search for each entry that it places there. An edit of a
+[Document](documents.md) that joins the entries of two positions makes one for
+each entry of the one position that it places in a table of hashes, and one for
+each entry of the other whose key it looks up there.
 
-A search by hash can pass entries and records of other keys: those whose hashes
-are equal to that of its own key, and those whose hashes lie just below it. Each
-costs it at most the size of its own key. The keys of a parse are **spread**
-when its searches by hash together pass at most a constant number of entries and
-records of other keys for each search, and those of an edit when its searches
-do. The constant depends only on the backend.
+A search by hash can pass entries and records of other keys: those with equal or
+neighboring hashes. Each costs it at most the size of its own key. The keys of a
+parse are **spread** when each search by hash of the parse passes at most a
+constant number of entries and records of other keys, and those of an edit when
+each search of the edit does. The constant depends only on the backend.
 
 So the keys are spread while few of the keys at one position have equal or
 neighboring hashes. A text can be written so that many of them do. A search by
@@ -507,6 +509,16 @@ index of a position with q entries takes up to q² steps in all.
 This is a condition on the work of a parse and on nothing else. Its outcome, its
 [cost](#cost) and its [compute units](#compute-units) are the same whether or
 not the keys are spread.
+
+### Replaced Entries
+
+A store under a key that already has an entry at the position replaces that
+entry. Where the entry lies beyond the first 32 of the position, the store may
+walk the entries before it, one step for each, whatever the hashes of the keys.
+No unit counts these steps, and spread keys do not bound them. An ordinary parse
+replaces an entry when it evaluates a call again outside a lookahead after an
+evaluation inside one. Where it evaluates the calls of q keys at one position in
+this way, the walks take up to about q²/2 steps in all.
 
 ### Compute Units
 
@@ -572,7 +584,8 @@ walk of a run site is counted once, when the walk starts, if the element of the
 site binds no variable of the key, so that the key keeps its values for the
 whole walk; otherwise it is counted at each lookup of the walk.
 
-Every other piece of work is at most a constant of the grammar for each event
+Every other piece of work, apart from the walks to [replaced
+entries](#replaced-entries), is at most a constant of the grammar for each event
 where the keys of the parse are [spread](#spread-keys), and it counts nothing in
 any parse:
 
@@ -3737,7 +3750,8 @@ error.
   at most K + B, plus the units of a sized event that the stopping check
   follows, and the work that counts no unit is at most a constant of the
   grammar for each of them where the keys of the parse are
-  [spread](#spread-keys), apart from the work of a `Document` itself
+  [spread](#spread-keys), apart from the walks to [replaced
+  entries](#replaced-entries) and the work of a `Document` itself
   ([Work of a Document Parse](documents.md#work-of-a-document-parse)). The
   work that a sized event covers is not done when the check after it stops
   the parse, although its units are counted.

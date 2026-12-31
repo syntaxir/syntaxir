@@ -316,8 +316,8 @@ elements of a shifted list and of the children of a shifted node, which it leave
 units of decoding the characters of its text, which the corollary of Lemma 12 counts with $C$.
 
 **Spread keys.** The keys of a parse are **spread** when they are so by
-[Spread Keys](../runtime/parsing.md#spread-keys): its searches by hash together pass at most a
-constant number of entries and records of other keys for each search. It is a condition on the
+[Spread Keys](../runtime/parsing.md#spread-keys): each of its searches by hash passes
+at most a constant number of entries and records of other keys. It is a condition on the
 work of a parse. $C$ counts the key of each call, and of each lookup and store of a walk, at its
 size, whatever is compared for it, so no bound on $C$, on a part of it or on the compute units of a
 parse assumes that the keys are spread. The statements of this proof about work say so where they
@@ -22644,7 +22644,8 @@ at most $A$ entries that it stored. Building an index also places each of these 
 hash, which compares no key and takes one step for each place that it passes. The searches by hash
 of the parse are at most a constant number for each lookup and store of an entry or a record, so at
 most a constant times $A$, and one for each entry placed, at most $W + A$. The keys are
-spread, so the places passed are at most a constant times $W + A$.
+spread, so each of the searches passes at most a constant number of places, and the sum over them is
+at most a constant times $W + A$.
 
 *Shifts.* A lookup that finds an entry whose value an edit shifted places the
 value under one shift, at one unit, after which the entry accounts for every
@@ -22821,9 +22822,9 @@ already in the form above.
 - *Indexes.* A parse builds an index in a lookup or a store, at most one for
   each, so at most $A_j$ times, and each build passes the at most $Q_j$ entries of
   its chain and hashes at most their keys, each at most $\Lambda_j$ units, in place of the $W$ of
-  Lemma 12. So the parse places at most $A_j Q_j$ entries, and since its keys are spread, the
-  places that this passes are at most a constant times $A_j (Q_j + 1)$. An entry keeps the hash of
-  its key, so the parses hash the key of an entry at most once in all. The sum above does not use
+  Lemma 12. So the parse places at most $A_j Q_j$ entries. Its keys are spread, so placing each of
+  them passes at most a constant number of places, and the sum over them is at most a constant times
+  $A_j Q_j$. An entry keeps the hash of its key, so the parses hash the key of an entry at most once in all. The sum above does not use
   that: each build still passes every entry of the chain.
 - *Records.* A record that a parse searches or scans is a record of the previous
   parse, resumed across one edit; a record resumed whole needs no search, and
@@ -22983,7 +22984,8 @@ entries lag behind by more than $T$ edits; the test enforces 6, and fails when a
 without the limit.
 
 *Proof.* The first bound is Lemma 19. The work of a parse is that of the steps that $C$ counts,
-which is at most a constant times $C$ since the keys are spread, that
+with what the searches by hash of these steps pass, in sum at most a constant times $C$ since the
+keys are spread, that
 of the recovered errors, which $C$ does not count, the extra work of
 decoding the characters of the text, and the Document units. The theorem bounds
 the first by a constant times $K (L + 1) \hat{n}$. The work of the iterations that runs reuse,
@@ -23008,7 +23010,8 @@ That these four are all the work of a parse is a reading of the engine, not a
 derivation: no lemma relates a step of an implementation to $C$ in general. The first
 bound does not rest on it, since it counts the events that the specification defines.
 A store of a key that a chain holds walks the chain to relink it. Here $Q$ counts
-that walk; outside a Document no bound of this proof does, and it has not been
+that walk; outside a Document no bound of this proof does ([Replaced
+Entries](../runtime/parsing.md#replaced-entries)), and it has not been
 measured. It matters only where $K$ grows with the input, since otherwise a chain
 has a constant number of keys.
 

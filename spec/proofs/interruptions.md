@@ -589,7 +589,8 @@ states for the overshoot and
 for `Used`: within $K + B$ of the limit, plus the units of the sized event
 that the stopping check follows. Where the keys of the parse are
 [spread](../runtime/parsing.md#spread-keys), the work that counts no unit is at
-most a constant of the grammar for each unit, apart from the work of a Document
+most a constant of the grammar for each unit, apart from the walks to [replaced
+entries](../runtime/parsing.md#replaced-entries) and the work of a Document
 ([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)), so
 the work past the limit is bounded with the units past it.
 

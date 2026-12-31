@@ -523,18 +523,21 @@ if each of those calls returns.
 
 A parse under a finite compute limit $B$ whose keys are
 [spread](../runtime/parsing.md#spread-keys) does at most $c\,(B + 1)$ work
-before it ends, for a constant $c$ of the grammar and the backend, whether or
-not the grammar passes the checks of the left calls.
+before it ends, apart from the walks to
+[replaced entries](../runtime/parsing.md#replaced-entries), for a constant $c$
+of the grammar and the backend, whether or not the grammar passes the checks of
+the left calls.
 
 *Proof.* Every unit of a parse is reserved before the work it covers, and the
 parse is interrupted when a reservation would exceed $B$
 ([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)).
-Every other piece of work is at most a constant of the grammar for each event,
-since the keys are spread
+Every other piece of work, apart from those walks, is at most a constant of the
+grammar for each event, since the keys are spread
 ([Compute Units](../runtime/parsing.md#compute-units)): every call is an event,
 so a recursion that never consumes input is stopped by the limit like any other
-work. The parse ends after at most $B + 1$ events and a constant of work for
-each. A Document parse adds the work of the Document, which
+work. The parse ends after at most $B + 1$ events, and the sum of the work for
+each of them is at most a constant times their number. A Document parse adds the
+work of the Document, which
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
 bounds separately. $\square$
 

@@ -750,12 +750,14 @@ lemmas take as given for the backend:
 
 - **(W1) Work per event.** The keys of $P$ are **spread**
   ([Spread Keys](../runtime/parsing.md#spread-keys)). Apart from the work of a
-  Document, every piece of work of a parse is then at most a constant for each
-  event, as the list that begins "Every other piece of work" in
-  [Compute Units](../runtime/parsing.md#compute-units) states. In particular a
-  rule body is evaluated only after a call or a step of a growth, each of which
-  is an event of one unit, and an evaluation of a body evaluates at most a
-  constant number of expressions outside the iterations of its repetitions.
+  Document, to which its stores belong with the walks to the entries that they
+  replace, every piece of work of a parse is then at most a constant for each
+  event, and the work of the parse is the sum of them over the events, as the list that
+  begins "Every other piece of work" in
+  [Compute Units](../runtime/parsing.md#compute-units) states. In particular a rule body
+  is evaluated only after a call or a step of a growth, each of which is an event of one
+  unit, and an evaluation of a body evaluates at most a constant number of expressions
+  outside the iterations of its repetitions.
 - **(W2) Document work.** The work of a Document does at most what each bound
   of [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
   allows, for the operation that the bound names.
