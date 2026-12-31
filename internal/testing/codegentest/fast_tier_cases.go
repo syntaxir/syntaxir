@@ -74,6 +74,8 @@ const (
 //     count that they entered;
 //   - calls of rules that only scan a class, before a character that is no member, in ASCII and past
 //     it, before a member, in walks around the hot span and at the end of the input;
+//   - scan loops that take runs of ASCII characters at once, of classes with many and with few of them, with
+//     and without characters past ASCII, with runs below, at and past the hot span, at sites that turn hot;
 //   - alternatives that a guard skips and that would call memoized rules in a chain, with a plain rule
 //     between two of them, so that the first, second and third skip at one position record, look up
 //     and store their calls;
@@ -118,6 +120,24 @@ rule m = &[a-z] [^>0-9] !["] [0-9]? [^<>]*
 `, Inputs: []string{"", "0", "12.5", "12.", "12.é", "é", "a", "a_9!", "aé", "a\xff", "!", "(+x)", "(-x)", "(*y)", "(/y)", "(%)", "(+)", "(", "(é",
 			"(éz)", "(\xffz)", "(\xc1\xa1z)", "(az)", "(a)", "()", "<a>", "<a7>", "<a7é>", "<é>", "<a\">", "<a", "<", "<\x80>", "<a\x80>",
 			strings.Repeat("7", 40) + "." + strings.Repeat("8", 16), strings.Repeat("a", 40) + "é", "<b" + strings.Repeat("é", 40) + ">"}}},
+		{Case: Case{Name: "stretches of scan loops", Src: `@start
+rule main = ("=" s ";" / "=" s ":" / "=" s "." / "<" t ";" / "<" t ":" / "<" t "." / "(" u ";" / "(" u ":" / "(" u "."
+	/ "#" v ";" / "#" v ":" / "#" v "." / "'" q "'" / "\"" r "\"")* $$
+rule s = [^;:.<>]*
+rule t = [a-zé]*
+rule u = [a-zA-Z]*
+rule v = [0-9]*
+rule q = ([^'!]+ / "!" e)*
+rule r = ([a-zé]+ / "!" e)*
+rule e = [a-z'"] / "(" e ")"
+`, Inputs: []string{"", "=;", "=ab.", "=aéb.", "=\xff.", "<ab.", "<aéb.", "<aöb.", "<é\x80.", "(ab.", "(aéb.", "#12.", "#1é.", "'ab!'é!xc'", "'a\xffb", "'é",
+			"=" + strings.Repeat("a", 14) + ".=" + strings.Repeat("a", 15) + ".=" + strings.Repeat("a", 16) + ".=" + strings.Repeat("a", 17) + ".",
+			strings.Repeat("="+strings.Repeat("a", 40)+".", 4), strings.Repeat("="+strings.Repeat("aé", 12)+".", 4), strings.Repeat("="+strings.Repeat("é", 20)+".", 4),
+			strings.Repeat("<"+strings.Repeat("b", 40)+".", 4), strings.Repeat("<"+strings.Repeat("bé", 12)+".", 4), "<" + strings.Repeat("b", 20) + "ö.",
+			strings.Repeat("("+strings.Repeat("c", 40)+".", 4), "(" + strings.Repeat("c", 20) + "é.",
+			strings.Repeat("#"+strings.Repeat("7", 40)+".", 4), "#" + strings.Repeat("7", 16) + ".#" + strings.Repeat("7", 17) + ".", "#" + strings.Repeat("7", 20) + "é.",
+			"'" + strings.Repeat("d", 300) + "!'" + strings.Repeat("é", 30) + strings.Repeat("d", 30) + "'",
+			"\"abéc!xd\"", "\"aöb\"", "\"é\xffb\"", "\"" + strings.Repeat("d", 300) + "!(a)" + strings.Repeat("é", 30) + "\""}}},
 		{Case: Case{Name: "rules called once", Src: `@start
 rule main = (a "!" / "-" !b "x" / "[" c "]" / "<" l ">" / n)* $$
 rule a = "a" d? "b"*

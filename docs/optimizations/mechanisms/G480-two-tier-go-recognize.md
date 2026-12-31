@@ -31,7 +31,10 @@ and at the end of the input: at any other byte the caller itself makes the event
 empty run, the unit of the call and one check of the counter. The code that only a failure of such a call
 could reach, such as the alternatives after it, is left out, since the call never fails. A character that
 is only tested against classes whose members are all ASCII is compared as the byte at the position, without
-decoding it: no byte past ASCII begins a member, and a member is one byte long and one unit wide. A capture
+decoding it: no byte past ASCII begins a member, and a member is one byte long and one unit wide. A loop over
+the characters of a class takes a run of ASCII members at once, up to the count at which a check has something
+to do and up to the character before the hot span of its scan site, from the first character for a class with
+at least 26 ASCII members and from the hot span on for a smaller one. A capture
 that a predicate reads is held as the offsets of its match, and a predicate of the in-place fragment
 of [design record 098](../../design/records/098-fast-tier-left-recursion-and-predicates.md) is
 evaluated over them, with the units of its string comparisons. An eligible left-recursion leader of
