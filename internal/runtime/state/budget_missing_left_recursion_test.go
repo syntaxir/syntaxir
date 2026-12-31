@@ -63,9 +63,9 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 	want := map[run]usage{
 		{engine.Closure, false, 10, false}:           {43, 28396},
 		{engine.Closure, true, 10, false}:            {43, 11460},
-		{engine.Closure, false, 0, true}:             {43, 29820},
-		{engine.Bytecode, false, 0, true}:            {43, 30428},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 32684},
+		{engine.Closure, false, 0, true}:             {43, 29844},
+		{engine.Bytecode, false, 0, true}:            {43, 30452},
+		{engine.BytecodeIterative, false, 0, true}:   {43, 32708},
 		{engine.Bytecode, false, 10, false}:          {43, 29004},
 		{engine.BytecodeIterative, false, 10, false}: {43, 30628},
 		{engine.Bytecode, true, 10, false}:           {43, 11788},
