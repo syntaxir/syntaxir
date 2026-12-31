@@ -344,12 +344,12 @@ func TestGeneratedTSDocumentWorkingRelease(t *testing.T) {
 	}
 }
 
-// tsDocumentReleaseCountScript parses the valid text of 301 lines that two edits make of one with an error,
-// the second of which moves the lines after it, so that the pass counts more for their moved values than the
-// recovery memo holds,
-// with recovery on and off, under limits from the size of the strict caches upwards. It prints each limit
-// at which the outcome, the used bytes, the units or the strict statistics differ, and at the end whether
-// the recovery memo was held, some parses stopped after they counted units, and some ended.
+// tsDocumentReleaseCountScript parses the valid text of 600 lines that an edit makes of 300 with an error in
+// the last: the pass resumes the run of the lines before it and evaluates the new ones, which count more than
+// the recovery memo holds and take many memory checks. It parses with recovery on and off, under limits from
+// the size of the strict caches upwards, and prints each limit at which the outcome, the used bytes, the units
+// or the strict statistics differ, and at the end whether the recovery memo was held, some parses stopped
+// after they counted units, and some ended.
 const tsDocumentReleaseCountScript = `
 import { createDocument, ParseInterruptionError } from "./parser.ts";
 
@@ -359,8 +359,7 @@ const run = (withoutRecovery: boolean, limit: (retained: number) => number): [st
   const { document: d, error } = createDocument(valid.slice(0, 897) + "1" + valid.slice(898), { withoutRecovery });
   if (d === null) throw error;
   if (d.parse().error === null) throw new Error("the invalid text parsed");
-  d.edit(897, 898, "a");
-  d.edit(450, 450, "ab\n");
+  d.edit(897, 898, "ab\n".repeat(300) + "a");
   const memo = (d as any).memo, retained = memo.retainedBytes(), report = { units: 0 };
   if (!withoutRecovery) held = held && memo.recovery.retainedBytes() > 0;
   const e = d.parse({ limits: { memory: limit(retained) }, computeReport: report }).error;
@@ -369,7 +368,7 @@ const run = (withoutRecovery: boolean, limit: (retained: number) => number): [st
   else if (report.units > 0) running++;
   return [(e === null ? "ok" : "memory " + (e as ParseInterruptionError).used) + " " + report.units + " " + JSON.stringify(d.stats().strict), retained];
 };
-for (let more = 0; more <= 384 << 10; more += 2 << 10) {
+for (let more = 0; more <= 1 << 20; more += 8 << 10) {
   const [want, alone] = run(true, retained => retained + more);
   const [got] = run(false, () => alone + more);
   if (got !== want) console.log("differ", more, got, "without recovery", want);

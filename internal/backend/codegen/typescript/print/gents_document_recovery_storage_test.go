@@ -278,11 +278,12 @@ d.edit(0, 50, "abcd;\n".repeat(10));`},
 d.edit(897, 898, "a");
 limits = { memory: d.memo.retainedBytes() - 1 };`},
 		// The least limit under which the strict pass ends once the recovery memo is gone: the pass passes it
-		// while it holds the recovery memo, whose release leaves the entries of the last lines to move.
+		// while it holds the recovery memo, whose release leaves the entries of the last lines to move. The reuse
+		// of a line counts few units, so the text has the lines for several memory checks.
 		{"memory limit in the strict pass", "rule main = line* $$\nrule line = word #recover(skip=[^\\n]* \"\\n\")\nrule word = [a-z]+ \"\\n\"", "{}",
-			strings.Repeat("ab\n", 299) + "1b\n", `
+			strings.Repeat("ab\n", 2999) + "1b\n", `
 const change = (x: any): any => {
-  x.edit(897, 898, "a");
+  x.edit(8997, 8998, "a");
   x.edit(0, 0, "abc\n");
   return x;
 };
