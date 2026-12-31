@@ -102,6 +102,9 @@ func thresholdTableGrammar(bound string) string {
 // does not count their bytes beyond the parse of a text of the same length that binds one string at
 // every line, and neither does the count that the next parse of the Document starts with.
 func TestThresholdDocumentMemoryHoldsNoStrings(t *testing.T) {
+	if !state.BudgetControlsEnabled {
+		t.Skip("the reference build has no limit controls")
+	}
 	t.Parallel()
 	const lines, width = 200, 400
 	var sb, same strings.Builder
@@ -153,6 +156,9 @@ func TestThresholdDocumentCrowdedPosition(t *testing.T) {
 	prog := mustCompile(t, codegentest.CrowdedThresholdGrammar())
 	for _, back := range engineBackends {
 		for _, limits := range []runtime.Limits{{}, {Memory: 1 << 40}} {
+			if limits.Memory != 0 && !state.BudgetControlsEnabled {
+				continue
+			}
 			t.Run(fmt.Sprintf("%s/memory=%d", back, limits.Memory), func(t *testing.T) {
 				t.Parallel()
 				for _, n := range []int{100, 200} {

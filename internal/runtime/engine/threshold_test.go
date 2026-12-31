@@ -20,12 +20,17 @@ func thresholdParse(t *testing.T, prog *Program, input string, b Backend, unit s
 	return thresholdParseTuned(t, prog, input, b, unit, state.Tuning{})
 }
 
-// thresholdParseTuned is thresholdParse with the tuning tune.
+// thresholdParseTuned is thresholdParse with the tuning tune. The reference build without budget controls
+// counts no units.
 func thresholdParseTuned(t *testing.T, prog *Program, input string, b Backend, unit sxirinput.PositionUnit, tune state.Tuning) (tree, msg string, units uint64, stores int64) {
 	t.Helper()
 	stats := new(state.HotStats)
 	tune.Stats = stats
-	n, err := prog.ParseWith("main", input, ParseOptions{Backend: b, Unit: unit, ComputeReport: &units, Tune: tune})
+	o := ParseOptions{Backend: b, Unit: unit, Tune: tune}
+	if state.BudgetControlsEnabled {
+		o.ComputeReport = &units
+	}
+	n, err := prog.ParseWith("main", input, o)
 	if err != nil {
 		msg = err.Error()
 	}

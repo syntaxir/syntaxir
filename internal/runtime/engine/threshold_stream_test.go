@@ -7,6 +7,7 @@ import (
 	"testing"
 	"testing/iotest"
 
+	"syntaxir.dev/sxir/internal/runtime/state"
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 	"syntaxir.dev/sxir/pkg/runtime/value"
 )
@@ -29,11 +30,15 @@ func TestThresholdStreamStartBelowTheWindow(t *testing.T) {
 					var out strings.Builder
 					var units uint64
 					elements := 0
+					o := ParseOptions{Backend: b, Unit: unit}
+					if state.BudgetControlsEnabled {
+						o.ComputeReport = &units
+					}
 					err := prog.ParseStreamWith("main", r, func(n value.Node) error {
 						elements++
 						fmt.Fprintln(&out, n)
 						return nil
-					}, ParseOptions{Backend: b, Unit: unit, ComputeReport: &units})
+					}, o)
 					fmt.Fprintf(&out, "%v units=%d", err, units)
 					return out.String(), elements
 				}
