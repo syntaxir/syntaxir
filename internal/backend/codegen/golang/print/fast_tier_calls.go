@@ -2,6 +2,8 @@ package print
 
 import (
 	"fmt"
+	"slices"
+	"strconv"
 
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
@@ -18,7 +20,8 @@ import (
 // The call must be the only one, so that the body is printed once. Its outcome is where the control goes, so the
 // call must be a test of a failure that leaves the statement list, whose end can go on with what the caller does
 // then, or have one outcome (singleOutcomes), and nothing else may use the outcome. inlineConditions lists the
-// other conditions. No rule is printed in itself: a rule on a cycle of calls in which each is the only call of its
+// other conditions. The value of a rule of the typed table reaches the local that takes the value of
+// the call through one with a name of its own (takeValue). No rule is printed in itself: a rule on a cycle of calls in which each is the only call of its
 // rule is reached from no rule outside the cycle, and so the start rule, which keeps its function, is on it.
 
 // inlineConditions are the conditions under which a rule that is called keeps its function, each on by default. The
@@ -70,53 +73,79 @@ func (g *Generator) inlineCalls(start int, order []int, funcs map[int]*fastFn, s
 			}
 			return list
 		})
-		inline := func(st code.Stmt) {
+		// inline returns the statements that follow st if it prints the call of st in place.
+		inline := func(st code.Stmt) []code.Stmt {
 			set, ok := st.(*code.Set)
 			test, isIf := st.(*code.If)
 			if isIf && test.Init != nil && test.Else == nil && leaves(test.Then) {
 				set, ok = test.Init, true
 			}
-			if !ok || len(set.Values) != 1 || len(set.Dst) != 2 {
-				return
+			if !ok || len(set.Values) != 1 || outcomeOf(set) == nil {
+				return nil
 			}
 			c, ok := set.Values[0].(*code.Call)
 			if !ok || c.Callee != prim.OpCallRule {
-				return
+				return nil
 			}
-			k, matched := target(c), set.Dst[1]
+			k, matched := target(c), *outcomeOf(set)
 			callee := funcs[k]
 			_, scan := scans[k]
 			if calls[k] != 1 && inlineConditions["only"] || k == start && inlineConditions["start"] ||
 				callee.step && inlineConditions["step"] || scan && inlineConditions["scan"] ||
 				memoizes(g.RuleOf(k)) && fastLowerings["inlineMemo"] ||
 				(matched.Reg || uses[matched.Name] != 0) && inlineConditions["use"] {
-				return
+				return nil
 			}
 			if isIf {
 				if !isLocal(negated(test.Cond), matched.Name) {
-					return
+					return nil
 				}
 				test.Cond = &code.Const{Type: code.TBool, Value: false}
 			} else if o := known[k]; o.matches && o.fails {
-				return
+				return nil
 			}
-			set.Dst[1] = code.Place{}
+			*outcomeOf(set) = code.Place{}
 			fn.inlined[c] = callee
 			inside[k] = true
+			if callee.flat == nil || set.Dst[0].Name == "" {
+				return nil
+			}
+			return []code.Stmt{fn.takeValue(set, k)}
 		}
 		code.EachList(fn.l.Func.Body, func(list []code.Stmt) []code.Stmt {
+			var out []code.Stmt
 			for _, st := range list {
-				inline(st)
+				out = append(append(out, st), inline(st)...)
 			}
-			return list
+			return out
 		})
 	}
 	return inside
 }
 
+// fastValueLocals names the locals that take the value of a rule that is printed in its caller, with the ID of the
+// rule after it.
+const fastValueLocals = "from"
+
+// takeValue makes the call that set assigns the results of, which is printed in place and calls rule k, assign its
+// value to a new local of fn, and returns the statement that moves it on from there. The statements of the rule
+// assign it inside the scope of their own locals and of those that its actions declare, and no other local has
+// the name of the new one, since rule k is printed once.
+func (fn *fastFn) takeValue(set *code.Set, k int) code.Stmt {
+	l, to := fn.l, set.Dst[0]
+	i := slices.IndexFunc(l.Func.Locals, func(p code.Param) bool { return p.Name == to.Name })
+	name := fastValueLocals + strconv.Itoa(k)
+	l.Func.Locals = append(l.Func.Locals, code.Param{Name: name, Type: l.Func.Locals[i].Type})
+	l.Vars = append(l.Vars, name)
+	a := prim.AttrsOf(l.Func)
+	a.Vars = append(a.Vars, name)
+	set.Dst[0] = code.Place{Name: name}
+	return &code.Set{Dst: []code.Place{to}, Values: []code.Expr{code.L(name)}}
+}
+
 // inlineCall is the Target.Inline of the fast tier: the statements of the rule that the call c calls, if it is
 // printed in place of the call.
-func (fp *fastPrinter) inlineCall(c *code.Call, label func(string) string) (text, done string, fails, ok bool) {
+func (fp *fastPrinter) inlineCall(c *code.Call, dst []string, label func(string) string) (text, done string, fails, ok bool) {
 	fn := fp.inlined[c]
 	if fn == nil {
 		return "", "", false, false
@@ -126,7 +155,8 @@ func (fp *fastPrinter) inlineCall(c *code.Call, label func(string) string) (text
 	cur := g.Cur
 	g.Cur = r
 	defer func() { g.Cur = cur }()
-	x := &fastExits{r: r, begin: freshLocal(fn.l.Func, "begin"), inline: true, done: label("matched")}
+	x := g.fastExits(r, fn)
+	x.inline, x.done, x.into = true, label("matched"), dst[0]
 	body := g.fastPrinter(fn, fp.steps, fp.scans).function(fn, x, label)
 	enter := ""
 	if fastLowerings["nesting"] {

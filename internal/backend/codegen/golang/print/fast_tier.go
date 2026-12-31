@@ -2,6 +2,7 @@ package print
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -18,7 +19,10 @@ import (
 	"syntaxir.dev/sxir/pkg/grammar/ast"
 )
 
-// The fast tier of Recognize (design record 092).
+// The fast tier of Recognize (design record 092). That of ParseValue is printed by the same printer from
+// the typed table, with the differences that fast_tier_typed.go states. That of Parse, whose functions keep
+// the captures and the code point position in locals too, has a printer of its own functions
+// (fast_tier_nodes.go) over the parts that this one prints for all three.
 //
 // The fast tier's functions are printed from the same lowered recognizer table as the exact tier's
 // (fastTier), with another Target (fastPrinter.target). A function of the fast tier keeps the
@@ -132,6 +136,12 @@ var fastLowerings = map[string]bool{
 	"growEnd": true, "growStore": true,
 }
 
+// fastTypedLowerings are the lowerings that only the typed fast tier's printer makes (fast_tier_typed.go), a
+// test hook as fastLowerings is, for TestTypedFastTierMutants.
+//   - valueEnd off ends the values at the position of the host, not at that of the function.
+//   - storeBegin off stores the position that a body without captures left where it fails, not that of the call.
+var fastTypedLowerings = map[string]bool{"valueEnd": true, "storeBegin": true}
+
 // fastFn is the lowered function of a rule's body copied and rewritten for the fast tier
 // (fastValues, fastRewrite), with the calls of matchLit that fail where hasLit failed before them
 // (markFailing) and the predicates printed in place.
@@ -149,6 +159,9 @@ type fastFn struct {
 	stretches map[*code.Call]scanStretch
 	// inlined are the calls whose rules are printed in place of the call (inlineCalls).
 	inlined map[*code.Call]*fastFn
+	// flat is the flat form of a rule of the typed table, whose function returns its value too, and nil for a
+	// rule of the recognizer's (fast_tier_typed.go).
+	flat *flatRule
 }
 
 // fastEntry is an entry point that the printer gives a fast tier where it can: start is its start rule in
@@ -171,7 +184,12 @@ func (e *fastEntry) note(name string) string {
 
 // fastRuleFunc names the function of the fast tier that calls rule id of the table being printed, and
 // fastBodyFunc the one of the body of a leader.
-func (g *Generator) fastRuleFunc(id int) string { return fastRuleFuncs + strconv.Itoa(id) }
+func (g *Generator) fastRuleFunc(id int) string {
+	if g.typed() {
+		return fastTypedFuncs + strconv.Itoa(id)
+	}
+	return fastRuleFuncs + strconv.Itoa(id)
+}
 func (g *Generator) fastBodyFunc(id int) string { return fastBodyFuncs + strconv.Itoa(id) }
 
 // fastGrown is the parameter of the body of an eligible leader, and of the functions of its step rules,
@@ -204,6 +222,43 @@ var fastOps = map[string]bool{
 	// The host reads the whole input in place and tracks nothing, as the exact tier's parser does
 	// (StartFast), so a literal missed in place reads the host's flag as the exact tier does.
 	prim.OpUntrackedInPlace: true,
+}
+
+// fastValueReads are the operations of the tiers that build values, other than fastHostCalls, that read the
+// position of the host.
+var fastValueReads = opSet(prim.OpSkipKids, prim.OpScanKids, prim.OpShapeSingle, prim.OpShapeCapture, prim.OpScopeValue, prim.OpPred)
+
+// fastDiagnostics are the operations of expectations, which count no unit and have no effect on the match.
+var fastDiagnostics = opSet(prim.OpExpect, prim.OpIsolate, prim.OpUnisolate, prim.OpMergeExpected, prim.OpMergeRenamed)
+
+// opSet returns the set of the operations ops.
+func opSet(ops ...string) map[string]bool {
+	set := map[string]bool{}
+	for _, op := range ops {
+		set[op] = true
+	}
+	return set
+}
+
+// joinOps returns the set of the operations of the sets.
+func joinOps(sets ...map[string]bool) map[string]bool {
+	all := map[string]bool{}
+	for _, set := range sets {
+		maps.Copy(all, set)
+	}
+	return all
+}
+
+// withoutOps returns the operations of the set that none of the sets less holds.
+func withoutOps(set map[string]bool, less ...map[string]bool) map[string]bool {
+	out := joinOps(less...)
+	rest := map[string]bool{}
+	for op := range set {
+		if !out[op] {
+			rest[op] = true
+		}
+	}
+	return rest
 }
 
 func init() {
@@ -241,11 +296,14 @@ type fastPrinter struct {
 	inlined map[*code.Call]*fastFn
 	texts   []string
 	tmp     int
+	// flat is the flat form of the rule if its table is the typed one, and else nil (fastFn.flat).
+	flat *flatRule
 }
 
 // fastTier prints the fast tier of the entry point e, which runs the table being printed, whose rules
-// g.rules has printed, and records its outcome in e. It runs inside rules, with the table's plan.
-func (g *Generator) fastTier(e *fastEntry) {
+// g.rules has printed (flats holds the flat ones), and records its outcome in e. It runs inside rules, with
+// the table's plan.
+func (g *Generator) fastTier(e *fastEntry, flats map[*common.Rule]*flatRule) {
 	start := e.start
 	if start == nil {
 		e.off = "no start rule"
@@ -257,15 +315,27 @@ func (g *Generator) fastTier(e *fastEntry) {
 		return
 	}
 	sub := fastsubset.Analyze(m)
-	if v := sub.Entry(start.ID); !v.Eligible() {
-		e.off = v.Blockers[0].String()
+	for _, b := range sub.Entry(start.ID).Blockers {
+		if b.Construct == fastsubset.Predicate && g.typed() {
+			continue // evaluated as the exact tier evaluates it (fast_tier_typed.go)
+		}
+		e.off = b.String()
 		return
 	}
 	funcs := map[int]*fastFn{}
-	why := g.eachFastRule(start.ID, func(r *common.Rule) (*fastFn, string) {
-		fn, why := g.fastFunc(r, sub)
+	why := g.eachFastRule(start.ID, func(r *common.Rule) ([]int, string) {
+		var fn *fastFn
+		var why string
+		if g.typed() {
+			fn, why = g.fastTypedFunc(r, flats[r])
+		} else {
+			fn, why = g.fastFunc(r, sub)
+		}
+		if why != "" {
+			return nil, why
+		}
 		funcs[r.ID] = fn
-		return fn, why
+		return g.callsOf(fn.l.Func), ""
 	})
 	if why != "" {
 		e.off = why
@@ -284,9 +354,9 @@ func (g *Generator) fastTier(e *fastEntry) {
 	}
 	// A rule that only code which no path reaches calls has no function.
 	order := []int{}
-	g.eachFastRule(start.ID, func(r *common.Rule) (*fastFn, string) {
+	g.eachFastRule(start.ID, func(r *common.Rule) ([]int, string) {
 		order = append(order, r.ID)
-		return funcs[r.ID], ""
+		return g.callsOf(funcs[r.ID].l.Func), ""
 	})
 	sort.Ints(order)
 	inside := g.inlineCalls(start.ID, order, funcs, scans, known)
@@ -302,33 +372,43 @@ func (g *Generator) fastTier(e *fastEntry) {
 		g.fastRule(r, funcs[id], sub, scans)
 	}
 	e.run = g.fastRuleFunc(start.ID)
+	if g.typed() {
+		e.run = g.fastTypedStart(start, flats[start])
+	}
 }
 
-// eachFastRule calls fn once for the rule start and for each rule that the functions which fn returns call,
-// until fn returns a reason why its rule is outside the fast tier's subset, which it returns with the name
-// of the rule.
-func (g *Generator) eachFastRule(start int, fn func(r *common.Rule) (*fastFn, string)) string {
+// eachFastRule calls fn once for the rule start and for each rule whose ID fn returns, which are those that the
+// function of its rule calls, until fn returns a reason why its rule is outside the fast tier's subset, which
+// eachFastRule returns with the name of the rule.
+func (g *Generator) eachFastRule(start int, fn func(r *common.Rule) ([]int, string)) string {
 	work := []int{start}
 	seen := map[int]bool{start: true}
 	for len(work) > 0 {
 		r := g.RuleOf(work[0])
 		work = work[1:]
-		l, why := fn(r)
+		calls, why := fn(r)
 		if why != "" {
 			return fmt.Sprintf("rule %s: %s", r.Name, why)
 		}
-		code.Walk(l.l.Func.Body, nil, func(e code.Expr) {
-			c, ok := e.(*code.Call)
-			if !ok || c.Callee != prim.OpCallRule {
-				return
-			}
-			if k := g.RuleOf(c.Imm.(prim.RuleCall).Rule).ID; !seen[k] {
+		for _, k := range calls {
+			if !seen[k] {
 				seen[k] = true
 				work = append(work, k)
 			}
-		})
+		}
 	}
 	return ""
+}
+
+// callsOf returns the IDs of the rules that the lowered function f calls, in the order of its calls.
+func (g *Generator) callsOf(f *code.Func) []int {
+	var calls []int
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && c.Callee == prim.OpCallRule {
+			calls = append(calls, g.RuleOf(c.Imm.(prim.RuleCall).Rule).ID)
+		}
+	})
+	return calls
 }
 
 // fastFunc returns the lowered function of the body of rule r, copied and rewritten for the fast
@@ -556,7 +636,8 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 	// A step rule is neither memoized nor a leader, so its call has the events of a plain rule's, also
 	// where the rule has captures.
 	memo := memoizes(r) && !fn.leader && !fn.step && fastLowerings["door"]
-	x := &fastExits{r: r, body: fn.leader, begin: freshLocal(fn.l.Func, "begin")}
+	x := g.fastExits(r, fn)
+	x.body = fn.leader
 	if memo {
 		x.store, x.row = freshLocal(fn.l.Func, "store"), row
 	}
@@ -572,9 +653,13 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 		}
 		fmt.Fprintf(m, "// %s, the body of the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, g.fastBodyFunc(r.ID), params)
 	} else {
-		fmt.Fprintf(m, "// %s, called in the fast tier (design record 092).\nfunc %s(p *Parser, pos int%s) (int, bool) {\n", r.Name, g.fastRuleFunc(r.ID), params)
+		host, results := "*Parser", "int, bool"
+		if fn.flat != nil {
+			host, results = "*TParser", g.resultType(fn.flat)+", int, bool"
+		}
+		fmt.Fprintf(m, "// %s, called in the fast tier (design record 092).\nfunc %s(p %s, pos int%s) (%s) {\n", r.Name, g.fastRuleFunc(r.ID), host, params, results)
 		if memo {
-			m.WriteString(g.fastDoor(r, row, x.store))
+			m.WriteString(g.fastDoor(r, x.store, fmt.Sprintf(x.lookup, row)))
 		} else {
 			m.WriteString(g.fastUnit(r, "units", "poll"))
 		}
@@ -585,23 +670,50 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 	m.WriteString(text)
 	m.WriteString("}\n\n")
 	if fn.leader {
-		g.fastGrowth(r, row)
+		g.fastGrowth(r, fn, row)
 	}
 }
 
 // fastPrinter returns the printer of the function fn.
 func (g *Generator) fastPrinter(fn *fastFn, steps map[int]int, scans map[int]prim.ClassID) *fastPrinter {
-	return &fastPrinter{g: g, exact: newPrimPrinter(g, false, fn.l), failing: fn.failing, preds: fn.preds, lens: fn.lens,
-		leader: fn.leader, steps: steps, scans: scans, bytes: fn.bytes, stretches: fn.stretches, inlined: fn.inlined}
+	fp := &fastPrinter{g: g, exact: newPrimPrinter(g, false, fn.l), failing: fn.failing, preds: fn.preds, lens: fn.lens,
+		leader: fn.leader, steps: steps, scans: scans, bytes: fn.bytes, stretches: fn.stretches, inlined: fn.inlined, flat: fn.flat}
+	if fn.flat != nil && fastTypedLowerings["valueEnd"] {
+		fp.exact.at = "pos"
+	}
+	return fp
+}
+
+// fastExits returns the exits of the function fn of the rule r.
+func (g *Generator) fastExits(r *common.Rule, fn *fastFn) *fastExits {
+	x := &fastExits{r: r, begin: freshLocal(fn.l.Func, "begin"),
+		lookup: fastAnswer("p.FastLookup(%s)", "return p.Pos, true", "return pos, false")}
+	if d := fn.flat; d != nil {
+		x.value, x.zero, x.form = prim.AttrsOf(fn.l.Func).Result, d.failed(), g.memoForm(d)
+		x.lookup = fastAnswer("v, outcome := p.FastLookup(%s); outcome", "return "+x.form.hit+", p.Pos, true", "return "+x.zero+", pos, false")
+		// The exact tier's body of a rule without captures restores the position where it fails, before the call
+		// stores it.
+		x.restores = len(r.Scope.Names) == 0 && fastTypedLowerings["storeBegin"]
+	}
+	return x
+}
+
+// fastAnswer returns the statements of a memo door that return what the memo answers: outcome is the header of the
+// switch on the outcome of the lookup, and matched and failed are the statements for a match and for a failure.
+func fastAnswer(outcome, matched, failed string) string {
+	return "switch " + outcome + " {\ncase FastMatched:\n" + matched + "\ncase FastFailed:\n" + failed + "\n}\n"
 }
 
 // function returns the statements of the function fn of a rule after the events that its call makes at the
 // start: its locals, its body, and the exits x at each end of the body. label is nil for a function of its own;
 // for a body that is printed in its caller, it returns the labels of the caller's function (inlineCall).
 func (fp *fastPrinter) function(fn *fastFn, x *fastExits, label func(string) string) string {
-	l := fn.l
+	g, l := fp.g, fn.l
 	a := prim.AttrsOf(l.Func)
 	t := fp.target()
+	if fn.flat != nil {
+		t = fp.typedTarget()
+	}
 	if label == nil {
 		t.Return = x.returns
 	} else {
@@ -653,12 +765,25 @@ func (fp *fastPrinter) function(fn *fastFn, x *fastExits, label func(string) str
 		}
 	}
 	entry(a.Start, "int")
-	entry(a.Result, "*StoredNode")
+	if d := fn.flat; d != nil {
+		fp.exact.execVars(l, &BodyResult{Text: own, Stores: st})
+		if res.End {
+			vs = append(vs, dvar{a.Result, g.resultType(d)}) // the exit returns it
+		} else {
+			entry(a.Result, g.resultType(d))
+		}
+		entry(a.Ctx, "*TActCtx")
+	} else {
+		entry(a.Result, "*StoredNode")
+	}
 	for _, v := range prim.VarsOf(l.Func) {
-		t := prim.TypeOf(v.Type)
-		typ, _ := untypedGoType(t)
-		if t == prim.TypeMark {
+		var typ string
+		if fn.flat != nil {
+			typ = fp.exact.varType(l.Module, v.Type)
+		} else if t := prim.TypeOf(v.Type); t == prim.TypeMark {
 			typ = "int" // a mark of the fast tier is its position
+		} else {
+			typ, _ = untypedGoType(t)
 		}
 		vs = append(vs, dvar{v.Name, typ})
 		switch {
@@ -705,6 +830,14 @@ type fastExits struct {
 	done, fail    string
 	failed, fails bool
 	jumps         int
+	// lookup is the lookup of the memo door of the call (fastDoor), with the row of the rule left open.
+	lookup string
+	// Of a function that returns a value too: value is the local that holds it, zero what a failure returns, form
+	// how the memo holds it, and into the local of the caller that takes it, for a body that is printed in its
+	// caller. restores reports that a failure stores the position of the call. value is empty for a recognizer.
+	value, zero, into string
+	form              memoForm
+	restores          bool
 }
 
 // exit returns the statements that end the call with the outcome ok: they leave the nesting count that
@@ -720,11 +853,17 @@ func (x *fastExits) exit(ok bool) string {
 		s = leaveRec(x.r)
 	}
 	if x.store != "" {
-		end := "pos"
-		if !fastLowerings["storeEnd"] {
+		end, cell, stored := "pos", "", ""
+		if x.value != "" {
+			stored = ", nil"
+			if ok {
+				cell, stored = x.form.cell, ", "+x.form.stored
+			}
+		}
+		if !fastLowerings["storeEnd"] || !ok && x.restores {
 			end = x.begin
 		}
-		s += fmt.Sprintf("if %s {\np.Pos = %s\np.FastStore(%s, %s, %t)\n}\n", x.store, end, x.row, x.begin, ok)
+		s += fmt.Sprintf("if %s {\n%sp.Pos = %s\np.FastStore(%s, %s%s, %t)\n}\n", x.store, cell, end, x.row, x.begin, stored, ok)
 		x.begins = true
 	}
 	if !ok && fastLowerings["failBegin"] {
@@ -734,9 +873,16 @@ func (x *fastExits) exit(ok bool) string {
 	switch {
 	case x.inline && ok:
 		x.jumps++
+		if x.value != "" {
+			s += x.into + " = " + x.value + "\n"
+		}
 		return s + "goto " + x.done + "\n"
 	case x.inline:
 		return s + fmt.Sprintf("pos = %s\n", pos)
+	case x.value != "" && ok:
+		return s + fmt.Sprintf("return %s, %s, true\n", x.value, pos)
+	case x.value != "":
+		return s + fmt.Sprintf("return %s, %s, false\n", x.zero, pos)
 	}
 	return s + fmt.Sprintf("return %s, %t\n", pos, ok)
 }
@@ -787,22 +933,16 @@ func memoizes(r *common.Rule) bool { return r.Leader || r.Memo && !r.Transient }
 // has the flag that the library's skipCalls reads.
 func skipMemoizes(r *common.Rule) bool { return r.Memo && !r.Transient }
 
-// fastDoor returns the statements of the memo door of a call of the memoized rule r, whose row in the
-// rule table is row. They make the events of the exact tier's call (compose.Core, call) that r's flags
+// fastDoor returns the statements of the memo door of a call of the memoized rule r. They make the events of the exact tier's call (compose.Core, call) that r's flags
 // select, which are all known here: the unit of the call, checked if r is on a cycle of calls; no unit
 // for the key, since the subset has no rule that reads a variable (fastsubset.Variable); the record of
 // the first call, if r has an index among the rules whose memoization the parse defers, which a host
 // always does (StartFast); and the lookup, if the memoization is not deferred. The lookup is the only
-// part that reads the host's position. If store is not empty, it names the local that says whether the
-// call stores its result: not where its memoization is deferred. A leader's growth stores its result
-// always, since no leader's memoization is deferred.
-func (g *Generator) fastDoor(r *common.Rule, row, store string) string {
-	return g.doorAround(r, store, fmt.Sprintf("switch p.FastLookup(%s) {\ncase FastMatched:\nreturn p.Pos, true\ncase FastFailed:\nreturn pos, false\n}\n", row))
-}
-
-// doorAround returns the statements of a memo door of the rule r (fastDoor) whose lookup, with the return of a
-// result that the memo holds, is the statements lookup.
-func (g *Generator) doorAround(r *common.Rule, store, lookup string) string {
+// part that reads the host's position: its statements are lookup, which return a result that the memo
+// holds (fastAnswer). If store is not empty, it names the local that says whether the call stores its
+// result: not where its memoization is deferred. A leader's growth stores its result always, since no
+// leader's memoization is deferred.
+func (g *Generator) fastDoor(r *common.Rule, store, lookup string) string {
 	var b strings.Builder
 	b.WriteString(g.fastUnit(r, "units", "doorPoll"))
 	deferred := r.Seen >= 0
@@ -877,7 +1017,7 @@ func (g *Generator) fastSkipCall(rules []int) string {
 // position pos, declaring it on first use. The guards over a chain of rules share the functions of its ends,
 // so the code of all of them grows with the rules and the guards, and not with the lengths of the chains.
 func (g *Generator) fastSkipFunc(rules []int) string {
-	key := fmt.Sprint(rules)
+	key := g.tableVar() + fmt.Sprint(rules)
 	if name := g.fastSkips[key]; name != "" {
 		return name
 	}
@@ -887,7 +1027,7 @@ func (g *Generator) fastSkipFunc(rules []int) string {
 	name := fastSkipFuncs + strconv.Itoa(len(g.fastSkips)+1)
 	g.fastSkips[key] = name
 	body := g.fastSkipCall(rules)
-	fmt.Fprintf(&g.Methods, "// A skipped call of %s in the fast tier (design record 092).\nfunc %s(p *Parser, pos int) {\n%s}\n\n", g.RuleOf(rules[0]).Name, name, body)
+	fmt.Fprintf(&g.Methods, "// A skipped call of %s in the fast tier (design record 092).\nfunc %s(p *%s, pos int) {\n%s}\n\n", g.RuleOf(rules[0]).Name, name, g.recv(), body)
 	return name
 }
 
@@ -911,12 +1051,12 @@ func (g *Generator) fastUnit(r *common.Rule, units, poll string) string {
 // against the nesting limit as the exact tier's evaluation of the body is. The growth stops at the first
 // step that fails or does not end past the current result, which is then the result of the call and
 // is stored, a failure with the start as its end, as the exact tier's growth ends and stores it.
-func (g *Generator) fastGrowth(r *common.Rule, row string) {
+func (g *Generator) fastGrowth(r *common.Rule, fn *fastFn, row string) {
 	m := &g.Methods
 	fmt.Fprintf(m, "// %s, a left-recursion leader, called in the fast tier: its growth (design record 098).\nfunc %s(p *Parser, pos int) (int, bool) {\n", r.Name, g.fastRuleFunc(r.ID))
 	door := fastLowerings["door"]
 	if door {
-		m.WriteString(g.fastDoor(r, row, ""))
+		m.WriteString(g.fastDoor(r, "", fmt.Sprintf(g.fastExits(r, fn).lookup, row)))
 	} else {
 		m.WriteString(g.fastUnit(r, "units", "poll"))
 	}
@@ -1032,7 +1172,7 @@ func (fp *fastPrinter) target() *Target {
 			}
 			return strings.Join(dst, ", ") + op + s
 		}
-		if r, class, ok := fp.g.scanOf(c, fp.scans); ok && !define && len(dst) == 2 {
+		if r, class, ok := fp.g.scanOf(c, fp.scans); ok && !define && len(dst) >= 2 {
 			return fp.scanCall(c, r, class, dst), true
 		}
 		if x, ok := fp.stretches[c]; ok {

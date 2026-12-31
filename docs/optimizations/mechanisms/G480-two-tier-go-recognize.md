@@ -2,15 +2,15 @@
 # G480: Two-Tier Go Parsing
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
-- **Path scope**: Batch Recognize and Parse of a string by generated Go parsers, without diagnostics, traces or a finite Memory limit
-- **An eligible subset, named under Scope, of**: Go Node, Go recognizer
+- **Path scope**: Batch Recognize, Parse and ParseValue of a string by generated Go parsers, without diagnostics, traces or a finite Memory limit
+- **An eligible subset, named under Scope, of**: Go Node, Go recognizer, typed Go
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `go-fast-tier` | setting (backend) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer | [212](../logs/212-the-go-fast-tier-setting.md) |
+| `go-fast-tier` | setting (backend) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer, typed Go | [212](../logs/212-the-go-fast-tier-setting.md) |
 <!-- /generated:facts -->
 
-A generated Go recognizer evaluates every rule through the call protocol of the exact tier: the
+A generated Go parser evaluates every rule through the call protocol of the exact tier: the
 position lives in the parser, each terminal that fails records what it expected at the farthest
 position, and each failure of a rule merges or renames those expectations. A parse that succeeds
 reports none of them, so a successful parse pays for the diagnostics and the protocol without using
@@ -18,31 +18,33 @@ them.
 
 ## Mechanism and Invariants
 
-With the setting on, the generator prints a second lowering of the recognizer's Exec-stage table,
-the fast tier ([design record 092](../../design/records/092-two-tier-generated-go-parsers.md)). Each
-rule reachable from the start rule gets one function that takes the byte position as a local, makes the
-events of the call, evaluates the body and returns the end of the match with the outcome. A rule that only
-one call reaches is printed in place of that call, with the same events, and has no function of its own,
-unless it is memoized, the start rule, a scan rule, or part of a left-recursion growth. The functions
-read the input string directly, keep no expectations and build no values, and leave out the operations of diagnostics. A rule
-that only takes a run of the characters of one class, such as the whitespace between tokens, is called
-only at a byte that is a member, at every byte past ASCII, whose class only the decoded character decides,
-and at the end of the input: at any other byte the caller itself makes the events of the
-empty run, the unit of the call and one check of the counter. The code that only an outcome that a call never
-has could reach, such as the alternatives after a rule that never fails, is left out. A character that
-is only tested against classes whose members are all ASCII is compared as the byte at the position, without
-decoding it: no byte past ASCII begins a member, and a member is one byte long and one unit wide. A loop over
-the characters of a class takes a run of ASCII members at once, up to the count at which a check has something
-to do and up to the character before the hot span of its scan site, from the first character for a class with
-at least 26 ASCII members and from the hot span on for a smaller one. A capture
-that a predicate reads is held as the offsets of its match, and a predicate of the in-place fragment
-of [design record 098](../../design/records/098-fast-tier-left-recursion-and-predicates.md) is
-evaluated over them, with the units of its string comparisons. An eligible left-recursion leader of
-the same record has a function for its body too, and grows in a loop in its call function: a local holds the end of the current result,
-each step evaluates the leader's body with it, and the left calls read it instead of entering the
-call protocol. Each step and each left call counts its unit, and the last result goes to the memo as
-in the exact tier. Recognize runs a batch parse of a string with the fast tier first. On any outcome
-other than success or an interruption, the exact tier parses the input again from its start.
+With the setting on, the generator prints a second lowering of the Exec-stage table of an entry
+point, the fast tier ([design record 092](../../design/records/092-two-tier-generated-go-parsers.md)):
+of the recognizer's table for Recognize, and of the typed table for ParseValue.
+
+In the fast tier of Recognize, each rule reachable from the start rule gets one function that takes the byte
+position as a local, makes the events of the call, evaluates the body and returns the end of the match with
+the outcome. A rule that only one call reaches is printed in place of that call, with the same events, and has
+no function of its own, unless it is memoized, the start rule, a scan rule, or part of a left-recursion
+growth. The functions read the input string directly, keep no expectations and build no values, and leave out
+the operations of diagnostics. A rule that only takes a run of the characters of one class, such as the
+whitespace between tokens, is called only at a byte that is a member, at every byte past ASCII, whose class
+only the decoded character decides, and at the end of the input: at any other byte the caller itself makes the
+events of the empty run, the unit of the call and one check of the counter. The code that only an outcome that
+a call never has could reach, such as the alternatives after a rule that never fails, is left out. A character
+that is only tested against classes whose members are all ASCII is compared as the byte at the position,
+without decoding it: no byte past ASCII begins a member, and a member is one byte long and one unit wide. A
+loop over the characters of a class takes a run of ASCII members at once, up to the count at which a check has
+something to do and up to the character before the hot span of its scan site, from the first character for a
+class with at least 26 ASCII members and from the hot span on for a smaller one. A capture that a predicate
+reads is held as the offsets of its match, and a predicate of the in-place fragment of [design record
+098](../../design/records/098-fast-tier-left-recursion-and-predicates.md) is evaluated over them, with the
+units of its string comparisons. An eligible left-recursion leader of the same record has a function for its
+body too, and grows in a loop in its call function: a local holds the end of the current result, each step
+evaluates the leader's body with it, and the left calls read it instead of entering the call protocol. Each
+step and each left call counts its unit, and the last result goes to the memo as in the exact tier. Recognize
+runs a batch parse of a string with the fast tier first. On any outcome other than success or an interruption,
+the exact tier parses the input again from its start.
 
 The fast tier runs on a host: a parser of the exact tier that `StartFast` takes from the pool and
 starts as the exact tier starts a parse. The host holds the compute counter and its checks, the
@@ -59,6 +61,17 @@ at every check and at every host call. Both tiers therefore decide the compute a
 the same events, with the same count. The fast tier reports its outcome only when the exact tier
 would report the same outcome: success, or an interruption by the compute limit, the depth limit or
 the context.
+
+In the fast tier of ParseValue, each function also returns the value of its rule, in the form of the exact
+tier's function: a pointer to a struct, the offsets of a string node, the range of a scratch stack or a value
+of the library. The operations that build values, evaluate actions and predicates and charge their units are
+those of the exact tier, in the same order, on the typed host that `TStartFast` starts; an operation that
+reads the position finds it stored in the host. The calls printed in place, the scan rules, the comparison of
+bytes and the runs of ASCII members are those of Recognize; the value of a rule that is printed in its caller
+reaches the caller through a local of its own. The memo door is that of Recognize too, with entries that hold
+the values of this parse. An action or a conversion that fails ends the fast parse, as a syntax error does.
+The exact tier then builds its values in a new storage, so no value of the failed fast parse reaches the
+result.
 
 ## Scope
 
@@ -79,27 +92,33 @@ the constructs that [design record 092](../../design/records/092-two-tier-genera
 lists as outside. Every predicate and action is within its subset. Its functions keep the captures in
 locals, and the number of continuation bytes before the position beside it, so that a range in code
 points is not converted. The generated Parse names the first construct outside the subset in its
-comment. Each entry point has a fast tier or has none on its own.
+comment.
 
-A call
-that asks for missing-token insertion, expectations, a trace or a profile, or that sets a finite
-Memory limit, runs the exact tier only. So do ParseValue, the entry points that read a stream, Documents and
-the other backends.
+The ParseValue entry point, for grammars whose rules reachable from the start rule have bodies without
+a frame. Actions, line anchors and every predicate are within its subset. Operators Rules, left
+recursion, variables, bindings, `#cut`, `#recover`, `#missing` and the operations of `#stream` keep the
+exact tier only, and the generated ParseValue names the first construct outside the subset in its
+comment.
+
+Each of the three entry points has a fast tier or has none on its own. A call that asks for
+missing-token insertion, expectations, a trace or a profile, or that sets a finite Memory limit, runs
+the exact tier only. So do the entry points that read a stream, ParseRule, Documents and the other
+backends.
 
 ## Controls and Measurements
 
 The setting `go-fast-tier` is an experiment, off in every profile. With it off, the parser carries no
-fast tier, and Recognize and Parse run the exact tier. Record 212 holds the state and the measurements of the
-first stage, and record 223 those of left recursion.
+fast tier, and Recognize, Parse and ParseValue run the exact tier. Record 212 holds the state and the
+measurements of the first stage, and record 223 those of left recursion.
 
 ## Evidence and Implementation
 
 Record [212](../logs/212-the-go-fast-tier-setting.md) opens the experiment, and record
-[223](../logs/223-growth-loops-of-the-go-fast-tier.md) adds left recursion. The printer of generated
-Go code prints the fast tier from the lowered recognizer table with a target of its own. The library
-of generated parsers holds the entry of the fast tier and its bail-out (`StartFast`, `FinishFast`,
-`FastBail`), the memo doors printed from the Exec IR of the call protocol, and the helpers of its
-terminals.
+[223](../logs/223-growth-loops-of-the-go-fast-tier.md) adds left recursion. The printer of generated Go code
+prints the fast tier from the lowered table with a target of its own; that of the typed table delegates the
+operations on values to the target of the exact tier. The library of generated parsers holds the entries of
+the fast tier and its bail-out (`StartFast`, `FinishFast`, `TStartFast`, `TFinishFast`, `FastBail`), the memo
+doors printed from the Exec IR of the call protocol, and the helpers of its terminals.
 
 Related mechanisms: none.
 

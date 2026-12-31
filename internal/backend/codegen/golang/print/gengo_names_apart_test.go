@@ -302,7 +302,7 @@ func (n *scopeNames) shared() []string {
 // numbered names are compared without their numbers, which the grammar decides. No name is declared twice, methods and
 // fields of a type together. And a declaration of the parser package named after a type ends with the type's name, so
 // that nothing after it can make it another type's. It reads batch, Document and stream parsers, with the library imported and embedded,
-// and parsers whose Recognize has a fast tier.
+// and parsers whose Recognize and ParseValue have a fast tier.
 // The copy of the library in an embedded parser is left out: it is written by hand, and a grammar gives it no name.
 //
 // The cases must print every family of the table of helper_names.go. TestTypeHelperNames checks the names that types
@@ -334,6 +334,8 @@ func TestGeneratedNamesApart(t *testing.T) {
 	}
 	fast := []form{
 		{"fast tier", common.GenOptions{Types: true, Recognize: true, Observability: true, Opt: map[string]int{print.FastTier: 1}}},
+		{"fast tier, typed-lowering", common.GenOptions{Types: true, Recognize: true, Observability: true, Opt: map[string]int{print.FastTier: 1, "typed-lowering": 1}}},
+		{"embedded typed fast tier", common.GenOptions{Types: true, Lib: common.LibEmbed, Opt: map[string]int{print.FastTier: 1, "typed-lowering": 1}}},
 		{"embedded fast tier", common.GenOptions{Recognize: true, Lib: common.LibEmbed, Opt: map[string]int{print.FastTier: 1}}},
 	}
 	printed, methods := map[string]bool{}, map[string]bool{}
@@ -405,6 +407,9 @@ func TestGeneratedNamesApart(t *testing.T) {
 	}
 	for _, c := range slices.Concat(codegentest.FastTierCases(), codegentest.FastGrowthCases()) {
 		check(c.Case, fast)
+	}
+	for _, c := range append([]codegentest.Case{{Name: "typed values", Src: typedFastValues}, shadowedConverters}, typedLoweringCases...) {
+		check(c, fast)
 	}
 	for _, f := range helperFamilies(t) {
 		if !printed[f+"<n>"] {

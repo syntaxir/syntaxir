@@ -119,8 +119,8 @@ const DirectReads = "direct-reads"
 // bound of them (Params.LazyInputCount). It is decided once for the parser.
 const LazyInputCount = "lazy-input-count"
 
-// FastTier is the parameter of the Go printer that gives Recognize and Parse a fast tier (design record 092,
-// Params.FastTier). It is decided once for the parser.
+// FastTier is the parameter of the Go printer that gives Recognize, Parse and ParseValue a fast tier (design
+// record 092, Params.FastTier). It is decided once for the parser.
 const FastTier = "go-fast-tier"
 
 // directRead is a site of DirectReads: the number of the read among the reads that the printer printed.
@@ -148,8 +148,9 @@ type Params struct {
 	// FastTier gives Recognize a fast tier (design record 092): functions of the recognizer's rules
 	// that keep the position in a local and leave out the diagnostics, which Recognize runs first on
 	// a host parser (StartFast, FinishFast), and the exact tier for a parse that the fast tier does
-	// not complete. A recognizer that reaches a construct outside the fast tier's subset has none
-	// (fastEntry.off). Parse has one of the rules that build nodes in the same way (FinishFastNode).
+	// not complete. Parse has one of the rules that build nodes in the same way (FinishFastNode), and
+	// ParseValue one of the typed rules (TStartFast, TFinishFast). An entry point that reaches a construct
+	// outside the fast tier's subset has none (fastEntry.off).
 	FastTier bool
 	// Control, if not nil, is the control of the printing step (cancel.New of the context of the step), which the
 	// printers of the grammar's code poll (Target.Control).
@@ -1097,7 +1098,7 @@ func (g *Generator) rules() {
 		if g.Table == "rules" {
 			g.fastNodes(e)
 		} else {
-			g.fastTier(e)
+			g.fastTier(e, flats)
 		}
 	}
 	if g.Table != "rules" || g.Traced {

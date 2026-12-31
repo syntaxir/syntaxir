@@ -289,6 +289,10 @@ nothing and cannot fail, so holding offsets leaves out no event.
 The memo identity of each call follows the exact tier's choice of the rule or its value-free twin, even where the fast
 tier builds neither value: the two are two rules with memo entries of their own.
 
+A memo entry of a fast parse that builds values holds the value with the outcome and the extent, so that a hit takes
+the value and evaluates nothing again. The entries belong to that parse. None passes to the exact tier: after a
+bail-out the exact tier starts with an empty memo.
+
 #### The in-place fragment
 
 A predicate is printed in place when it is a Boolean expression of this fragment:

@@ -69,23 +69,11 @@ var fastNodeLowerings = map[string]bool{
 
 // fastNodeDrops are the operations that the fast tier of Parse leaves out: those of the expectations, and those
 // of the frames and the trail, whose captures it holds in locals.
-var fastNodeDrops = map[string]bool{
-	prim.OpExpect: true, prim.OpIsolate: true, prim.OpUnisolate: true, prim.OpMergeExpected: true,
-	prim.OpMergeRenamed: true, prim.OpFrame: true, prim.OpSetFrame: true, prim.OpDropTrail: true,
-	prim.OpFreeFrame: true, prim.OpNewFrame: true,
-}
+var fastNodeDrops = joinOps(fastDiagnostics, opSet(prim.OpFrame, prim.OpSetFrame, prim.OpDropTrail, prim.OpFreeFrame, prim.OpNewFrame))
 
-// fastNodeMoves are the operations of its subset that move the position of the host, and fastNodeReads the other
-// ones that read it.
-var (
-	fastNodeMoves = map[string]bool{prim.OpSkipHit: true, prim.OpScanReach: true}
-	fastNodeReads = map[string]bool{
-		prim.OpSkipVisit: true, prim.OpSkipEnd: true, prim.OpSkipBegin: true, prim.OpRunHot: true,
-		prim.OpRunBegin: true, prim.OpScanEnd: true, prim.OpSkippedCalls: true, prim.OpSkipUnits: true,
-		prim.OpSkipKids: true, prim.OpScanKids: true, prim.OpShapeSingle: true, prim.OpShapeCapture: true,
-		prim.OpScopeValue: true, prim.OpPred: true,
-	}
-)
+// fastNodeReads are the operations of its subset that read the position of the host, other than those that move it
+// (fastHostMoves). The end of a walk reads none (prim.OpRunWalked).
+var fastNodeReads = withoutOps(joinOps(fastHostCalls, fastValueReads), fastHostMoves, opSet(prim.OpRunWalked))
 
 // fastNodeOps are the other operations of its subset; a function that calls an operation of none of these maps is
 // outside.
@@ -109,24 +97,17 @@ func fastNodeFunc(id int) string { return "fastN" + strconv.Itoa(id) }
 // fastNodes prints the fast tier of the entry point e, which runs the Node table, whose rules g.rules has
 // printed, and records its outcome in e.
 func (g *Generator) fastNodes(e *fastEntry) {
-	first := e.start
 	var fns []*fastNode
-	work, seen := []int{first.ID}, map[int]bool{first.ID: true}
-	for len(work) > 0 {
-		r := g.RuleOf(work[0])
-		work = work[1:]
+	e.off = g.eachFastRule(e.start.ID, func(r *common.Rule) ([]int, string) {
 		fn, why := g.fastNode(r)
 		if why != "" {
-			e.off = fmt.Sprintf("rule %s: %s", r.Name, why)
-			return
+			return nil, why
 		}
 		fns = append(fns, fn)
-		for _, k := range fn.calls {
-			if !seen[k] {
-				seen[k] = true
-				work = append(work, k)
-			}
-		}
+		return fn.calls, ""
+	})
+	if e.off != "" {
+		return
 	}
 	slices.SortFunc(fns, func(a, b *fastNode) int { return a.r.ID - b.r.ID })
 	g.plainValues(fns)
@@ -135,7 +116,7 @@ func (g *Generator) fastNodes(e *fastEntry) {
 		fn.directEnd()
 		fn.print()
 	}
-	e.run = fastNodeFunc(first.ID)
+	e.run = fastNodeFunc(e.start.ID)
 }
 
 // fastNode is the function of the fast tier of Parse for one rule: the copy l of the lowered function of its
@@ -403,7 +384,7 @@ func (n *fastNode) subset() {
 		if !ok {
 			return
 		}
-		if !fastNodeOps[c.Callee] && !fastNodeDrops[c.Callee] && !fastNodeMoves[c.Callee] && !fastNodeReads[c.Callee] {
+		if !fastNodeOps[c.Callee] && !fastNodeDrops[c.Callee] && !fastHostMoves[c.Callee] && !fastNodeReads[c.Callee] {
 			n.fail("the operation %s", strings.TrimPrefix(c.Callee, "runtime."))
 			return
 		}
@@ -700,7 +681,7 @@ func (n *fastNode) calling(b *code.Block) {
 	}
 	host := func(e code.Expr) bool {
 		c, ok := e.(*code.Call)
-		return ok && (fastNodeMoves[c.Callee] || fastNodeReads[c.Callee])
+		return ok && (fastHostMoves[c.Callee] || fastNodeReads[c.Callee])
 	}
 	statement := map[*code.Call]bool{} // the host calls that are statements
 	keep := func(e code.Expr) {
@@ -960,7 +941,8 @@ func (n *fastNode) print() {
 			end = "pos"
 		}
 		fmt.Fprintf(m, "// %s, called in the fast tier of Parse through the memo (design record 092).\nfunc %s(p *Parser, pos, adj int) (*StoredNode, int, int, bool) {\n", r.Name, name)
-		m.WriteString(g.doorAround(r, "store", fmt.Sprintf("v, door := p.FastLookupNode(%s)\nswitch door {\ncase FastMatched:\npos, adj = p.FastMoved()\nreturn v, pos, adj, true\ncase FastFailed:\nreturn nil, pos, adj, false\n}\n", row)))
+		m.WriteString(g.fastDoor(r, "store", fmt.Sprintf("v, door := p.FastLookupNode(%s)\n", row)+
+			fastAnswer("door", "pos, adj = p.FastMoved()\nreturn v, pos, adj, true", "return nil, pos, adj, false")))
 		fmt.Fprintf(m, "\tv, end, endAdj, ok := %s(p, pos, adj)\n\tif store {\n\t\tp.Pos = %s\n\t\tp.FastStoreNode(%s, pos, v, ok)\n\t}\n", body, end, row)
 		m.WriteString("\tif !ok {\n\t\treturn nil, pos, adj, false\n\t}\n\treturn v, end, endAdj, true\n}\n\n")
 		name = body
@@ -1057,7 +1039,7 @@ func (np *fastNodePrinter) target() *Target {
 			return np.exact.appendText(c, args), true
 		case c.Callee == prim.OpRunWalked:
 			return fmt.Sprintf("if pos-%[1]s >= RunHotSpan {\np.Pos = pos\np.RunWalked(%[2]d, %[1]s)\n}", args[0], c.Imm.(prim.Site)), true
-		case fastNodeMoves[c.Callee]:
+		case fastHostMoves[c.Callee]:
 			return np.host(text(), true), true
 		case fastNodeReads[c.Callee]:
 			return np.host(text(), false), true
