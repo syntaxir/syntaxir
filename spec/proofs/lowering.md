@@ -18,7 +18,9 @@ The proof has three parts.
 - **To Core IR** ([Lemmas 1 to 5](#lemma-1-elaboration), [Operator
   Dispatch](#operator-dispatch), [Theorem 1](#theorem-1-core-ir)). The Core
   module that a backend consumes denotes the evaluation of the specification,
-  at both values of every optimization setting of this leg. This part is
+  at both values of every optimization setting of this leg, with the
+  experiment control `threshold-store-all` off
+  ([Lemma 2](#lemma-2-build-settings)). This part is
   proved from the rules of the specifications that it cites, and for the units
   of a Document parse given the hypothesis of [item 4 of Lemma
   1](#lemma-1-elaboration) on which repetitions a Document resumes.
@@ -1810,7 +1812,7 @@ generated parsers with the engine. They are evidence, not proof.
 | The four build settings keep the outcome and the units | Lemma 2 | Proved |
 | `guards`, `scans`, `trivia-guards` preserve the module | Lemmas 3, 4, 5 | Proved |
 | `operator-dispatch` preserves the module and the slots that a longest match examines | Operator Dispatch | Proved |
-| The Core module denotes the program at every setting | Theorem 1 | Proved; the units of Document parses given the hypothesis of Lemma 1, item 4 |
+| The Core module denotes the program at every setting, with `threshold-store-all` off | Theorem 1 | Proved; the units of Document parses given the hypothesis of Lemma 1, item 4 |
 | A kept guard skips only where the skip is the evaluation | Lemma 6 | Proved given the contracts of `flow.skippedCalls` and `flow.triviaSkips` |
 | Every function that a completed table calls is in the table | Lemma 7 | Proved |
 | `rule-ends` keeps the values, the failures and the units of rules and lines | Rule Ends | Proved given the contracts of the operations |
