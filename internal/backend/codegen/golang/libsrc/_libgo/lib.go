@@ -882,6 +882,8 @@ var ppool sync.Pool
 // memo storage, capture scratch, construction stacks, expectation buffers, the storage of its
 // position index and the states of its run sites what fits the scratch budget (keepBudget), in that order.
 func (p *Parser) release() {
+	// The control outlives the parse where the result is converted (RunParseConverted).
+	p.Control.detachMemory(p)
 	if out := storageReport.Load(); out != nil {
 		*out = valueimpl.StorageCounts{SideRecords: p.sideRecords, BoxCells: p.boxCells, FieldGrowth: p.fieldGrowth, ValuesConverted: p.valuesConverted, FieldMemory: p.fieldMemory}
 	}

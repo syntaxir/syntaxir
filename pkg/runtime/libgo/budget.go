@@ -107,6 +107,9 @@ type BudgetControl struct {
 	memP   *Parser
 	memT   *TParser
 	memExt memoryCounter
+	// parsed is what the parser that memP was held when it was released (detachMemory): the storage
+	// that the parse took into use stays counted while its result is converted.
+	parsed uint64
 }
 
 // newBudgetControl returns the control of the resolved limits, or nil when they set no compute or
