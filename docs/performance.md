@@ -110,9 +110,19 @@ the pinned results, and the figures quoted from them, predate it: they are the m
 the run section of [the results](benchmarks.md) states, and stand until a timed run in a declared measurement window
 on the reference machine replaces them.
 
-- **Arms.** Each measurement runs in two arms, `head` (the checkout) and `control` (a byte-identical copy of head's
-  binaries or generated parsers), and with `-base REV` in a third, `base`, built from that revision in a temporary
-  worktree. The differences between head and control are the noise of the machine: the A/A spread.
+- **Arms.** Each measurement runs in two arms, `head` (the checkout) and `control` (the same code as head), and with
+  `-base REV` in a third, `base`, built from that revision in a temporary worktree. The differences between head and
+  control are the noise of the measurement: the A/A spread.
+- **Code layout.** The Go binary of every arm and round, the control's too, is linked with a function order of its own
+  (`-ldflags=-randlayout=SEED`, a seed per arm and round). Any edit moves the functions after it, and the alignment of a
+  hot loop alone can change a time by several percent. That effect is the same in every run of a binary, so more rounds
+  only narrow the interval around it, and a copy of the binary as the control does not show it. With a layout per round,
+  the intervals and the A/A spread hold it. A timed run by other means that judges a difference under about 5% does the
+  same: a layout per round of each program, as many rounds as this method asks for, and the interval taken over the
+  layouts. Results without a `layouts:` line in their header ran one layout per arm, so a difference of that size in
+  them may be the placement of the code.
+  Generated TypeScript parsers have no linker, and the board's hostile and scaling parts compare the entrants of one
+  runner rather than two builds; the control of both is a byte-identical copy.
 - **Interleaved, rotated rounds.** A round runs every unit (a top-level benchmark, a TypeScript workload and entry
   point, a grammar) once in every arm, each run a fresh process, with the order of the arms rotated by round and unit, so
   that drift of the machine falls on every arm alike. `-rounds` sets the rounds: 10 by default, at least 20 for a
@@ -196,11 +206,12 @@ processes in rotated order:
 go run ./cmd/profilematrix -root ../syntaxir -variant speed= -variant noguards='-no-opt guards' -control -rounds 8 -ts
 ```
 
-For each grammar and variant it prints the time of a pass over the inputs (the minimum over the rounds), bytes and allocations per pass, the live
+For each grammar and variant it prints the time of a pass over the inputs (the median over the rounds), bytes and allocations per pass, the live
 heap that the results hold, the peak resident set size, the share of CPU time spent in garbage collection, the size of `parser.go`, of a stripped
 program that calls `ParseValue` and (with `-ts`) of `parser.ts`, and the compile time, then the time of every round (the samples that `go run ./cmd/timed` analyzes by the
-[timed measurement method](#timed-measurement-method)), then the ratios to the first variant. `-control` adds an
-identical copy of the first variant, which shows the noise of the machine. Two more rows, `csv-incremental` (an edit in the middle of a
+[timed measurement method](#timed-measurement-method)), then the ratios to the first variant. `-control` adds
+the first variant once more, which shows the noise of the measurement. Each round runs every variant, the control too, in a
+function order of its own. Two more rows, `csv-incremental` (an edit in the middle of a
 50000-record file followed by a reparse of a generated `Document`) and `csv-stream` (the whole file parsed as a stream of records), measure
 the incremental and the stream use; the other rows parse the inputs of the grammar once. A variant whose generated Go parser is
 byte-identical to the baseline's for a row is listed as having no effect and is neither built nor measured there. Run it under the benchmark
