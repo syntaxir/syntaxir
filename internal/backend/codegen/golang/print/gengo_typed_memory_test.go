@@ -47,7 +47,6 @@ rule why = "Y" #atomic`
 // reads make only its number.
 const typedMemoryReadGrammar = `type S = { A int; B int; C int; D int; E int; F int; G int; H int }
 type R = { L []string; Unset S; Set S; Name string; N int }
-rule name int = r:rec ys:why* => len(map($ys.Value, (y) => $r.Name))
 rule none _ = r:rec ys:why* => filter($ys.Value, (y) => "n" == "n")
 rule operand _ = r:rec ys:why* => filter($ys.Value, (y) => $r.Name == "n")
 rule operands _ = r:rec ys:why* => filter($ys.Value, (y) => $r.Name == $r.Name)
@@ -65,7 +64,9 @@ rule why = "Y" #atomic`
 // TestGeneratedTypedFieldReadSettings checks that a read of a field counts the same under every setting of
 // the optimizations of typed Go with which the parser builds the values itself, the one that reads the
 // operand of a comparison in another way included. Without typed-direct-rules the parser converts: its
-// actions read the fields of nodes, which hold the values, so that a read makes and counts nothing.
+// actions read the fields of nodes, which hold the values, so that a read of a set field makes and counts
+// nothing. A read of an unset struct field makes a zero value in both: a struct of its Go type, or a node,
+// each with its entry in the list of the structs that the action has made.
 func TestGeneratedTypedFieldReadSettings(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -105,7 +106,7 @@ func TestGeneratedTypedFieldReadSettings(t *testing.T) {
 		fmt.Fprintf(&imports, "\t%s \"mem/%s\"\n", pkg, pkg)
 		fmt.Fprintf(&parsers, "\t{%q, func(rule, text string, mem uint64) error {\n\t\t_, err := %s.ParseRuleValue(rule, text, %[2]s.WithLimits(%[2]s.Limits{Compute: %[2]s.Unlimited, Memory: mem}))\n\t\treturn err\n\t}},\n", names[i], pkg)
 	}
-	files["settings_test.go"] = []byte("package mem\n\nimport (\n\t\"strings\"\n\t\"testing\"\n\n" + imports.String() + ")\n\n" +
+	files["settings_test.go"] = []byte("package mem\n\nimport (\n\t\"strings\"\n\t\"testing\"\n\t\"unsafe\"\n\n\trt \"syntaxir.dev/sxir/pkg/runtime/libgo\"\n" + imports.String() + ")\n\n" +
 		"var parsers = []struct {\n\tname  string\n\tparse func(rule, text string, mem uint64) error\n}{\n" + parsers.String() + "}\n" + typedMemorySettings)
 	for name, data := range files {
 		path := filepath.Join(dir, name)
@@ -127,10 +128,11 @@ func TestGeneratedTypedFieldReadSettings(t *testing.T) {
 // same parse without reads.
 const typedMemorySettings = `
 func TestSettings(t *testing.T) {
-	const n = 100
-	text := strings.Repeat("a", n) + ";" + strings.Repeat("Y", n)
+	// The nodes of a parse are counted by the chunk of 256, so that as many reads make whole chunks.
+	const n = 256
 	for _, p := range parsers {
-		count := func(rule string) uint64 {
+		reads := func(rule string, n int) uint64 {
+			text := strings.Repeat("a", n) + ";" + strings.Repeat("Y", n)
 			lo, hi := uint64(0), uint64(1<<40)
 			for hi-lo > 1 {
 				if mid := lo + (hi-lo)/2; p.parse(rule, text, mid) == nil {
@@ -141,6 +143,7 @@ func TestSettings(t *testing.T) {
 			}
 			return hi
 		}
+		count := func(rule string) uint64 { return reads(rule, n) }
 		none := count("none")
 		for rule, want := range map[string]uint64{"operand": 16 * n, "operands": 32 * n, "number": 8 * n} {
 			if p.name == "typed-direct-rules" {
@@ -149,6 +152,16 @@ func TestSettings(t *testing.T) {
 			if got := count(rule) - none; got != want {
 				t.Errorf("%s: %s counts %d more than a parse without reads, want %d", p.name, rule, got, want)
 			}
+		}
+		// S has eight ints. The made list holds values of the typed library, or pointers to nodes.
+		zero := uint64(unsafe.Sizeof(s0.S{}) + unsafe.Sizeof(any(nil)))
+		if p.name == "typed-direct-rules" {
+			zero = uint64(unsafe.Sizeof(rt.Data{}) + unsafe.Sizeof(uintptr(0)))
+		}
+		// The structs that the input's own action makes take part of the list in both parses, so that the
+		// count of one read is taken between two numbers of reads.
+		if got := reads("unset", 2*n) - reads("set", 2*n) - (count("unset") - count("set")); got != zero*n {
+			t.Errorf("%s: %d reads of an unset struct field count %d more than of a set one, want %d", p.name, n, got, zero*n)
 		}
 	}
 }

@@ -4145,7 +4145,7 @@ observation output, which goes to the caller's sink; storage that a parser keeps
 for reuse after its last use, beyond the peak of its working stack, if a
 constant that depends on neither the grammar nor the input bounds it, as for the
 closed capture frames of a TypeScript parser; the boxes of the ints that actions
-compute, each of at most 8 bytes beside a counted slot of 16; and what the
+compute, each of at most 8 bytes; and what the
 allocator adds beyond the logical size, such as size-class rounding and map
 overhead, except in the chunks of the engine's memo table: the engine counts
 each chunk of memo entries, of their records of edits and of their rare parts at
@@ -4176,8 +4176,9 @@ operand of a comparison included, and the zero struct of an unset struct field.
 Such a parser also observes the context and then the limit while it publishes
 values without a static type and while its actions make strings and read struct
 fields, after each 4 KiB of what they make. Where the parser converts, its
-actions read the fields of nodes, which hold the values, so that a read makes
-and counts nothing; its maps from nodes to the values made of them are counted,
+actions read the fields of nodes, which hold the values, so that a read of a set
+field makes and counts nothing, and a read of an unset one counts the nodes of
+the zero value that it makes, if any; its maps from nodes to the values made of them are counted,
 by their keys and values, as are the storage of the parse, which stays counted
 during the conversion, and, as working stacks, the lists of the conversions left
 pending where values nest deeply. A stream that converts its elements counts the
