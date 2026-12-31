@@ -21,7 +21,9 @@ them.
 With the setting on, the generator prints a second lowering of the recognizer's Exec-stage table,
 the fast tier ([design record 092](../../design/records/092-two-tier-generated-go-parsers.md)). Each
 rule reachable from the start rule gets one function that takes the byte position as a local, makes the
-events of the call, evaluates the body and returns the end of the match with the outcome. The functions
+events of the call, evaluates the body and returns the end of the match with the outcome. A rule that only
+one call reaches is printed in place of that call, with the same events, and has no function of its own,
+unless it is memoized, the start rule, or part of a left-recursion growth. The functions
 read the input string directly, keep no expectations and build no values, and leave out the operations of diagnostics. A rule
 that only takes a run of the characters of one class, such as the whitespace between tokens, is called
 only at a byte that is a member, at every byte past ASCII, whose class only the decoded character decides,
