@@ -1289,7 +1289,7 @@ One parse can do work that grows with what earlier parses left, while its units
 and the iterations that it reuses stay constant or grow more slowly. So neither $X_{\text{chain}}$
 nor $X_{\text{search}}$ is at most a constant times $U + R$ in every parse. Where the text left is short, the parse from scratch is cheap too, so items 2 and 3 of the bound
 both fail by this work. The counts are those of the three backends of the engine,
-which agree.
+which agree; those over 600 parses are of the bytecode backend.
 
 *Searches.* Take
 
