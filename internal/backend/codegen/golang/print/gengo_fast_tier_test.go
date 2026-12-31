@@ -503,6 +503,7 @@ var fastTierMutantCases = map[string]string{
 	"emptyUnit":            "empty scans",
 	"emptyPoll":            "empty scans",
 	"emptyWide":            "empty scans",
+	"byteMembers":          "characters read as bytes",
 	"skipFirst":            "skipped calls of memoized rules",
 	"skipMemo":             "skipped calls of memoized rules",
 }
@@ -563,6 +564,33 @@ func TestFastLookupLookaheadMutant(t *testing.T) {
 	}), nil)
 	if failed := runFastTierFixtureAt(t, []fastTierCase{{name: name, src: all[i].Src, inputs: all[i].Inputs, fast: true}}, lib); len(failed) == 0 {
 		t.Error("a lookup that takes an entry of a lookahead outside one passes the parity checks")
+	}
+}
+
+// TestFastBytes checks which characters the fast tier reads as bytes: every one that is only tested against
+// classes with ASCII members, also where the tests of a choice share the read, and no other.
+func TestFastBytes(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		src     string
+		decodes int
+	}{
+		{`rule main = [0-9]+ ("." [0-9]+)? ("x" / [a-z] "y" / [+\-] "z") !["] $$`, 0},
+		{`rule main = ([a-z] "1" / [a-c] "2" / [d-f] [0-9]) $$`, 0},
+		{`rule main = [0-9] [^0-9] [a-z] $$`, 1},
+		{`rule main = [0-9] [a-zé]* $$`, 1},
+	} {
+		g, err := parseTest("@start\n" + c.src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: "p", RecognizeOnly: true, Lib: common.LibImport, Opt: map[string]int{print.FastTier: 1}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(string(codegentest.MergeGenerated(files)), "p.FastPeek("); n != c.decodes {
+			t.Errorf("%s: %d reads decode their character, want %d", c.src, n, c.decodes)
+		}
 	}
 }
 

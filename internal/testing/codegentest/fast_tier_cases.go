@@ -109,6 +109,15 @@ rule w = [ ]*
 rule t = [^;]*
 `, Inputs: []string{"", " ", "x", " x", "  y x", "xyxy ", "(;", "(a;", "(é;", "(\xff;", "[;", "[é;", "[a;x(;", "(", "[a",
 			strings.Repeat(" ", 15) + "yx", strings.Repeat(" ", 16) + "yx", strings.Repeat(" ", 40) + "y", "(" + strings.Repeat("b", 40) + ";"}}},
+		{Case: Case{Name: "characters read as bytes", Src: `@start
+rule main = (n / w / c / "<" m ">")* $$
+rule n = [0-9]+ ("." [0-9]+)?
+rule w = [a-z] [a-z0-9_]* "!"?
+rule c = "(" ([+\-] "x" / [*/] "y" / [%] / [^()] "z") ")"
+rule m = &[a-z] [^>0-9] !["] [0-9]? [^<>]*
+`, Inputs: []string{"", "0", "12.5", "12.", "12.é", "é", "a", "a_9!", "aé", "a\xff", "!", "(+x)", "(-x)", "(*y)", "(/y)", "(%)", "(+)", "(", "(é",
+			"(éz)", "(\xffz)", "(\xc1\xa1z)", "(az)", "(a)", "()", "<a>", "<a7>", "<a7é>", "<é>", "<a\">", "<a", "<", "<\x80>", "<a\x80>",
+			strings.Repeat("7", 40) + "." + strings.Repeat("8", 16), strings.Repeat("a", 40) + "é", "<b" + strings.Repeat("é", 40) + ">"}}},
 		{Case: Case{Name: "skipped calls of memoized rules", Src: `@start
 rule main = (p "!" / d / p "?" / s / p "." / q "," / s / q ";" / s)* $$
 rule p = o "a"

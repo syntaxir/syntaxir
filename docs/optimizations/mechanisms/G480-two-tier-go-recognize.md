@@ -27,7 +27,9 @@ that only takes a run of the characters of one class, such as the whitespace bet
 only at a byte that is a member, at every byte past ASCII, whose class only the decoded character decides,
 and at the end of the input: at any other byte the caller itself makes the events of the
 empty run, the unit of the call and one check of the counter. The code that only a failure of such a call
-could reach, such as the alternatives after it, is left out, since the call never fails. A capture
+could reach, such as the alternatives after it, is left out, since the call never fails. A character that
+is only tested against classes whose members are all ASCII is compared as the byte at the position, without
+decoding it: no byte past ASCII begins a member, and a member is one byte long and one unit wide. A capture
 that a predicate reads is held as the offsets of its match, and a predicate of the in-place fragment
 of [design record 098](../../design/records/098-fast-tier-left-recursion-and-predicates.md) is
 evaluated over them, with the units of its string comparisons. An eligible left-recursion leader of
