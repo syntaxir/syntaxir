@@ -92,7 +92,7 @@ rule word = [a-z]+`, "1ab;cd.", []MarkEdit{{0, 1, "22"}, {0, 2, "1"}}},
 		{"ends", markEnds, "k=ab;v:cd;[ef];(gh);ij!;", []MarkEdit{{2, 3, "z"}, {0, 0, "q=q;"}, {9, 10, "x"}, {26, 27, "?"}}},
 		{"kinds", markKinds, "k;K;7;abc;<a<b;xy;(ef);k7ab!<c<d>(gh).;=1;@#;+yz;", []MarkEdit{{4, 5, "8"}, {0, 0, "ab;"}, {9, 10, "c"}, {0, 3, "8;"}}},
 		{"chosen", markChosen, "[a,b];k=v;?;%;a-b;c;1+2;;", []MarkEdit{{1, 2, "z"}, {0, 0, "%;"}, {16, 19, "d"}, {0, 1, "e=f"}}},
-		{"lines", markLines, "1.2+-3.4*(5.6)!;x,y+7.8;", []MarkEdit{{2, 3, "9"}, {0, 0, "1.1;"}, {24, 25, "0"}, {8, 9, ""}}},
+		{"lines", markLines, "1.2+-3.4*(5.6)!;x,y+7.8;6-7*8;", []MarkEdit{{2, 3, "9"}, {0, 0, "1.1;"}, {24, 25, "0"}, {8, 9, ""}}},
 	}
 }
 
@@ -137,12 +137,13 @@ rule pair = l:word "-" r:word / word
 rule sum = (l:[0-9] "+" r:[0-9])?
 rule word = [a-z]+`
 
-// markLines has operand lines that make a tuple, with captures and without, and operators whose actions return
-// an operand or a struct.
+// markLines has operand lines that make a tuple, with captures and without, one of them in the sequence of a choice,
+// and operators whose actions return an operand or a struct.
 const markLines = `type Bin = { L _; R _ }
 rule main = (e:expr -";")* $$
 rule expr = #operators {
     operand num "." num
+    operand l:num "-" r:num / num
     operand x:name "," y:name
     operand "(" e:expr ")" => $e
     level { infix left "+" => Bin{L: $lhs, R: $rhs} }

@@ -195,9 +195,16 @@ body, sets no flag: the body of a lookahead starts with none, and a negative loo
 ### Scope Values
 
 The value of a rule, of an operand line and of a repetition's element is the scope value of its body. Where the shape of
-the body makes the scope value the value of the body, a body that is one element, or a tuple of its elements that is not
-the shared result of a hidden rule, the lowering takes that value as it is. Any other shape takes `flow.scopeValue`, or in
-a rule end the tuple that the shape asks for.
+the body makes the scope value the value of the body, the lowering takes that value as it is:
+
+- A body that is one element without captures.
+- A tuple of the elements of the body that is not the shared result of a hidden rule.
+- A choice, an option or a recovery with captures whose parts give the tuple of the scope (`scope-own`,
+  [Core IR modules](../core-ir/modules.md)): the tuple of the sequence that matched, or the tuple of one element that a
+  part puts around any other value.
+
+Any other shape takes `flow.scopeValue`, or in a rule end the tuple that the shape asks for. So a body of one element
+with captures whose parts do not give the tuple is wrapped in a tuple of one element, which carries the captures.
 
 ### Repetitions
 

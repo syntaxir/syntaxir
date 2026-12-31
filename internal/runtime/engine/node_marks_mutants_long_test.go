@@ -17,8 +17,8 @@ import (
 const closureNodes = "internal/backend/closure/builder.go"
 
 // nodeMarkMutants give the nodes of one kind that the closures make no mark, or a mark also where their rule does not
-// own them. The empty tuple of captureMatcher has only the second: captures alone make it, which own nothing, since a
-// recovered expression without a value builds none.
+// own them. The empty tuple of captureMatcher has only the second: captures alone make it, which own nothing. A
+// recovery does not: it builds no value for a body without one, except for a body of type _|_, which never matches.
 var nodeMarkMutants = []struct {
 	name string
 	edit mutanttest.Edit
