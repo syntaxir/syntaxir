@@ -84,10 +84,11 @@ var storageRuleEnd = regexp.MustCompile(`(?m)^func \w+\(p \*rt\.Parser, r \*rt\.
 // input (record 091, Memory Accounting).
 //
 // The generated parsers with budget controls count the same as the engine without rule-ends. With it, as by
-// default, they count at most as many side records, fewer on some input of the corpus, and the rest the same:
-// the function of a line of an Operators Rule does not build the value of an operator that the action of the
-// line does not read, and that value takes a side record where the operator has captures. The negative control
-// is a parser whose rule ends take a side record more.
+// default, those of a grammar with an Operators Rule count at most as many side records, fewer on some input of
+// the corpus, and the rest the same: the function of a line of the rule does not build the value of an operator
+// that the action of the line does not read, and that value takes a side record where the operator has captures.
+// Those of any other grammar count the same. The negative control is a parser whose rule ends take a side record
+// more.
 //
 // It reads the counts through the process-wide report hooks of the parser state and the library,
 // so it runs no parse beside it: it is not parallel.
@@ -190,7 +191,8 @@ func TestStorageCountsCorpus(t *testing.T) {
 			if bytes.Equal(code, without) {
 				continue
 			}
-			add(storageParser{corpusCase: k, form: "generated Go", fewer: true}, code)
+			// Only the lines of an Operators Rule leave a side record out.
+			add(storageParser{corpusCase: k, form: "generated Go", fewer: strings.Contains(k.src, "#operators {")}, code)
 			if k.name == "json" {
 				if !storageRuleEnd.Match(code) {
 					t.Fatal("json: no function ends a rule")

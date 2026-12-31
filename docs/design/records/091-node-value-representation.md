@@ -282,8 +282,9 @@ the engines and of generated Go with budget controls pin these counts for each i
 
 - Every engine backend counts the same, and so does generated Go without `rule-ends`.
 - Generated Go with `rule-ends`, the default, counts the same box cells, grown field lists, conversions and bytes of
-  those lists, and at most as many side records. Its function for a line of an Operators Rule does not build the value
-  of an operator that the action of the line does not read
+  those lists, and the same side records for a grammar without an Operators Rule. For one with such a rule it counts at
+  most as many: its function for a line of the rule does not build the value of an operator that the action of the line
+  does not read
   ([record 101](101-per-rule-printed-node-constructors.md#operator-lines)). The engine builds that value and attaches
   the captures of the operator to it, which takes a side record.
 
