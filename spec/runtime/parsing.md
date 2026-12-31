@@ -515,10 +515,10 @@ not the keys are spread.
 A store under a key that already has an entry at the position replaces that
 entry. Where the entry lies beyond the first 32 of the position, the store may
 walk the entries before it, one step for each, whatever the hashes of the keys.
-No unit counts these steps, and spread keys do not bound them. An ordinary parse
-replaces an entry when it evaluates a call again outside a lookahead after an
-evaluation inside one. Where it evaluates the calls of q keys at one position in
-this way, the walks take up to about q²/2 steps in all.
+No unit counts these steps, and spread keys do not bound them. For example, an
+ordinary parse replaces an entry when it evaluates a call again outside a
+lookahead after an evaluation inside one. Where it evaluates the calls of q keys
+at one position in this way, the walks take up to about q²/2 steps in all.
 
 ### Compute Units
 

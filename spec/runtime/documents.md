@@ -300,8 +300,8 @@ limit is zero.
 
 Reuse never changes a result: every parse that completes returns what a parse
 of the current text from scratch returns, run with no compute, memory or
-nesting limit. The limits bound the work of the Document parse itself, not that
-of the parse from scratch: a result that a parse reuses counts fewer units than
+nesting limit. The limits apply to the Document parse itself, not to the parse
+from scratch: a result that a parse reuses counts fewer units than
 its evaluation, and a call that a reuse answers does not nest, so a Document
 parse can complete where a parse of its text from scratch is stopped by the
 compute limit or the [nesting limit](parsing.md#limits). Its tree can then nest

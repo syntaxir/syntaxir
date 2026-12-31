@@ -606,10 +606,14 @@ the strings are not compared, the key is not looked up, the suffix is not
 copied and the text is not taken, and the counter at the check, which `Used`
 reports (E), holds the $n$ units. $\square$
 
-So a limit bounds the work of a parse although it counts after the fact: the
+So a limit bounds the units of a parse although it counts after the fact: the
 only events whose units no constant bounds are the sized ones, and each of
 them is checked before it is done. A sized event that the limit admits is
-done whole.
+done whole. With the units, the limit bounds the work under the condition and
+apart from the exceptions that the text after Lemma 7 names: the keys of the
+parse are [spread](../runtime/parsing.md#spread-keys), and the walks to
+[replaced entries](../runtime/parsing.md#replaced-entries) and the work of a
+Document stay outside the bound.
 
 ## Lemma 9 (Observing the Context and the Memory)
 
