@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math/rand/v2"
+	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -285,5 +288,181 @@ func TestDocumentResumedRunObservesCancellation(t *testing.T) {
 	}
 	if ctx.calls != cancelAt {
 		t.Fatalf("the parse went on after the cancellation: %d observations", ctx.calls)
+	}
+}
+
+// SummarizeAll gives a leaf the summary that combining those of its elements gives.
+func TestRunElemsSummary(t *testing.T) {
+	rng := rand.New(rand.NewPCG(21, 22))
+	for range 2000 {
+		elems := make([]runElem, 1+rng.IntN(32))
+		var want valueimpl.PartSummary[ExpID]
+		for i := range elems {
+			e := runElem{start: 10 * i, end: 10*i + 5, from: 10*i - rng.IntN(30), examined: 10*i + rng.IntN(40), far: rng.IntN(4)}
+			for range rng.IntN(3) {
+				e.exp = append(e.exp, ExpID(rng.IntN(5)))
+			}
+			if len(e.exp) == 2 && e.exp[0] == e.exp[1] {
+				e.exp = e.exp[:1] // a set holds an item once
+			}
+			elems[i] = e
+			want = want.Then(e.Summarize())
+		}
+		if got := elems[0].SummarizeAll(elems); !reflect.DeepEqual(got, want) {
+			t.Fatalf("the summary of %+v is %+v, want %+v", elems, got, want)
+		}
+	}
+}
+
+// A record takes the form that a run searches once: a run of more elements than a leaf holds is recorded in
+// it, and that of a shorter run gets it at the first search, not at the start of the run that takes it
+// over. Another run that takes the same record over makes nothing.
+func TestDocumentRecordTakenOverOnce(t *testing.T) {
+	for _, n := range []int{8, 32, 33, 64, 65, 5000} {
+		p := &Parser{runs: map[runKey]*runRecord{}}
+		first := &RunState{J: -1, Count: n, key: runKey{1, 0}}
+		for i := range n {
+			p.runAdd(first, false, 2*i, 2*i+2, 2*i, 2*i+2, 0, nil, nil)
+		}
+		p.runRecord(first)
+		rec := p.runs[first.key]
+		if inTree := rec.spans != nil; inTree != (n > 32) || rec.len() != n {
+			t.Fatalf("%d elements: recorded %d, in a tree %v", n, rec.len(), inTree)
+		}
+		take := func() *runSpans {
+			r := &RunState{J: -1, key: first.key, spare: new(runOld)}
+			before := rec.spans
+			if started := testing.AllocsPerRun(1, func() { p.runTakeHere(r) }); started != 0 || rec.spans != before || r.oldLen() != n {
+				t.Fatalf("%d elements: taking the record over made %v objects", n, started)
+			}
+			if at := r.oldSeek(0, 2*(n-1)); at != n-1 {
+				t.Fatalf("%d elements: the last is found at %d", n, at)
+			}
+			return rec.spans
+		}
+		spans := take()
+		if made := testing.AllocsPerRun(1, func() { rec.taken() }); take() != spans || made != 0 {
+			t.Fatalf("%d elements: another run that takes the record over makes %v objects", n, made)
+		}
+	}
+}
+
+// A parse that is canceled after it took a run over keeps no record and no memo entry, so the next parse is
+// one of a new Document.
+func TestDocumentCanceledTakeOverKeepsNoRecord(t *testing.T) {
+	var ctx *countingContext
+	main := runTestRules(func() {
+		if ctx != nil {
+			ctx.armed = true
+		}
+	})
+	n := 20 * int(budgetCheckInterval)
+	d := testDocumentState(main, strings.Repeat("a;", n), sxirinput.CodePoints)
+	o := parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth}
+	if _, err := d.parse(o); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.edit(2*n, 2*n, "b;"); err != nil {
+		t.Fatal(err)
+	}
+	ctx = &countingContext{Context: context.Background(), cancelAt: 1}
+	canceled := o
+	canceled.context, canceled.controls = ctx, true
+	if _, err := d.parse(canceled); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled parse = %v", err)
+	}
+	if len(d.runs) != 0 || !d.memo.empty() {
+		t.Fatalf("a canceled parse kept %d records, no memo entry %v", len(d.runs), d.memo.empty())
+	}
+	ctx = nil
+	parseAsFromScratch(t, d, main, o)
+	if d.stats.Resumed != 0 {
+		t.Fatalf("the parse after a cancellation resumed %d elements", d.stats.Resumed)
+	}
+}
+
+// stretchContext measures the most bytes that a parse allocates between two observations of its context.
+type stretchContext struct {
+	context.Context
+	last, most uint64
+}
+
+func (c *stretchContext) Done() <-chan struct{} { return make(chan struct{}) }
+
+func (c *stretchContext) Err() error {
+	c.observe()
+	return nil
+}
+
+func (c *stretchContext) observe() {
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	if c.last != 0 {
+		c.most = max(c.most, m.TotalAlloc-c.last)
+	}
+	runtime.ReadMemStats(&m)
+	c.last = m.TotalAlloc
+}
+
+// The work on the record of a run between two observations of the context does not grow with the run: not while
+// a first parse gathers its elements, not at the end of the run, and not when the next parse takes the
+// record over. The bytes that the parse allocates show it, since each such step copies what it reads: a copy of
+// the run takes 64 bytes for each element, 3.5 MB more for the longer text, and one more level of the tree a few KB. The repetition
+// builds no list, since the end of a repetition that builds one copies its values at once, as in every parse.
+func TestDocumentRunWorkBetweenObservations(t *testing.T) {
+	if flatDocumentRuns {
+		t.Skip("the reference build copies the array of the elements")
+	}
+	item := &Rule{Id: 1, Name: "item", Seen: -1}
+	item.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
+		p.unitsSized(1)
+		_, ok := p.MatchLiteral([]rune("a;"), "a;", IdAny, true)
+		return nil, ok
+	}
+	main := &Rule{Id: 0, Name: "main", Memo: true, DocMemo: true, Seen: -1}
+	main.Body = func(p *Parser, _ int) (*valueimpl.Node, bool) {
+		start := p.Pos
+		for r := p.ResumeStart(1, 0, -1, true, false, false); ; {
+			if _, ok := p.ResumeTake(r); ok {
+				continue
+			}
+			m := p.Mark()
+			p.ResumeBegin(r)
+			_, ok := p.Call(item, 0)
+			p.ResumeEnd(r, ok, nil)
+			if !ok {
+				p.Reset(m)
+				p.ResumeFinish(r)
+				break
+			}
+		}
+		return p.buildNode(valueimpl.NewData(valueimpl.SeqKind, int32(start), int32(p.Pos), 0)), p.AtEnd()
+	}
+	measure := func(n int) (first, next uint64) {
+		d := testDocumentState(main, strings.Repeat("a;", n), sxirinput.CodePoints)
+		parse := func() uint64 {
+			ctx := &stretchContext{Context: context.Background()}
+			if _, err := d.parse(parseOptions{unit: sxirinput.CodePoints, maxDepth: defaultMaxDepth, context: ctx, controls: true}); err != nil {
+				t.Fatal(err)
+			}
+			ctx.observe()
+			return ctx.most
+		}
+		first = parse()
+		if err := d.edit(n, n+2, "a;"); err != nil {
+			t.Fatal(err)
+		}
+		next = parse()
+		if d.stats.Resumed < n-3 {
+			t.Fatalf("resumed %d of %d elements", d.stats.Resumed, n)
+		}
+		return first, next
+	}
+	first, next := measure(8000)
+	longFirst, longNext := measure(64000)
+	t.Logf("bytes between two observations: %d and %d in a first parse, %d and %d in the next", first, longFirst, next, longNext)
+	const level = 64 << 10
+	if longFirst > first+level || longNext > next+level {
+		t.Fatalf("bytes between two observations grow with the run: %d to %d in a first parse, %d to %d in the next", first, longFirst, next, longNext)
 	}
 }

@@ -18,6 +18,7 @@ var runMutants = []goMutant{
 	{"the reused tail does not move", "call_exec.go", "runTail", "p.runReplay(r, i, n, r.EditDelta,", "p.runReplay(r, i, n, 0,"},
 	{"a run resyncs at an old element that starts elsewhere", "call_exec.go", "runResync", "r.Seek == n || r.oldAt(r.Seek).start != at", "r.Seek == n"},
 	{"the elements after the edit are recorded before the old ones", "document_runs.go", "runAdd", "if after {", "if false {"},
+	{"a run cuts no leaf while it gathers its elements", "document_runs.go", "runAdd", "if len(to.Last) == valueimpl.PartsFull {", "if false {"},
 	{"the list drops the reused prefix", "run_list.go", "runListOf", "old.Before(r.K, kids", "old.Before(0, kids"},
 	{"the list drops the span taken after the edit", "run_list.go", "runListOf", "l = valueimpl.Join(l, p.shiftedList(tail, r.EditShift), p.placeAt)", "_ = tail"},
 	{"the span taken after the edit keeps the positions of its values", "run_list.go", "shiftedList", "return l.Shifted(int32(d))", "return l"},
@@ -31,7 +32,7 @@ func TestDocumentRunMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the tests on mutated sources")
 	}
-	tests := checkedLibTests(t, "TestDocument(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder|ShiftIsOneStep)")
+	tests := checkedLibTests(t, "TestDocument(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder|ShiftIsOneStep|RunWorkBetweenObservations|RecordTakenOverOnce|CanceledTakeOverKeepsNoRecord)")
 	for _, m := range runMutants {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()

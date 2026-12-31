@@ -773,13 +773,13 @@ func TestRunOperationsChargeNoEvent(t *testing.T) {
 		if got := events(p, func() { p.RunEnd(&r, true, nil) }); got != 0 {
 			t.Fatalf("charged %d", got)
 		}
-		if len(r.Mid) != 1 || !slices.Equal(r.Mid[0].exp, []ExpID{1, 2, 3}) || r.Count != 1 {
+		if r.Mid.Len() != 1 || !slices.Equal(r.Mid.Last[0].exp, []ExpID{1, 2, 3}) || r.Count != 1 {
 			t.Fatalf("recorded %+v, count %d", r.Mid, r.Count)
 		}
 	})
 	t.Run("run.finish", func(t *testing.T) {
 		p := docParser()
-		r := RunState{K: 40, J: 60, T: 30, Mid: oldRun(5, nil), Post: oldRun(7, nil), Count: 82}
+		r := RunState{K: 40, J: 60, T: 30, Mid: RunBuilder{Last: oldRun(5, nil)}, Post: RunBuilder{Last: oldRun(7, nil)}, Count: 82}
 		r.SetOld(oldRun(100, nil), nil)
 		if got := events(p, func() { p.RunFinish(&r) }); got != 0 || p.Runs[r.Key].Len() != 40+5+30+7 {
 			t.Fatalf("charged %d", got)

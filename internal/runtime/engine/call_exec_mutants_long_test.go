@@ -700,6 +700,10 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"shift outside the Document's work", []printedEdit{{"\tdefer p.FreeEnd(p.FreeBegin(true))\n\tp.Spend()", "\tp.Spend()"}}, "^TestBudgetDocumentShiftIsOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"shifted result not kept", []printedEdit{{"\te.place(p.shiftStep(e.value(), e.shift()))\n", "\tp.shiftStep(e.value(), e.shift())\n"}}, "^TestShiftResultCharge$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
+	// The leaves that a run cuts while it gathers its elements.
+	runPrintedMutants(t, "internal/runtime/state/resume.go", []printedMutant{
+		{"run cuts no leaf", []printedEdit{{"if len(to.Last) == valueimpl.PartsFull {", "if false {"}}, "^TestDocumentRunWorkBetweenObservations$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
+	})
 	// The list of a resumed run, which shares the spans of the old run's list (runListOf).
 	runPrintedMutants(t, "internal/runtime/state/run_list.go", []printedMutant{
 		{"span after the edit dropped", []printedEdit{{"\t\tl = valueimpl.Join(l, p.shiftedList(tail, r.EditShift), p.placeAt)\n", "\t\t_ = tail\n"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
@@ -726,7 +730,7 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"resync scans nothing", []printedEdit{{"\tif q >= 0 {\n\t\tr.Barred = q + 1\n", "\tif false {\n\t\tr.Barred = q + 1\n"}}, "^TestBudgetDocumentResyncSearchAndTailCountNothing$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"resync rescans", []printedEdit{{"\tif r.Seek < r.Barred {\n\t\treturn false\n\t}\n", ""}}, "^TestRunResyncTakesAtMostTwoSteps$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"resync searches below k", []printedEdit{{"\tif r.Seek < r.K {\n\t\tr.Seek = r.K\n\t}\n", ""}}, "^TestBudgetDocumentResyncSearchAndTailCountNothing$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"take of the parse before kept", []printedEdit{{"\tp.runTakeLast(r, at, last)", "\tp.runTakeLast(r, at, last)\n\tif r.OldLen() > 0 {\n\t\tp.LastRuns[RunKey{r.Key.Site, at}] = &RunRecord{gen: uint32(last), Spans: &RunSpans{Parts: r.old.Parts, List: r.old.List}}\n\t}"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"take of the parse before kept", []printedEdit{{"\tp.runTakeLast(r, at, last)", "\tp.runTakeLast(r, at, last)\n\tif r.OldLen() > 0 {\n\t\tp.LastRuns[RunKey{r.Key.Site, at}] = r.old.rec\n\t}"}}, "^TestRunOperationsChargeNoEvent$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 	runPrintedMutants(t, "internal/runtime/state/call_exec.go", []printedMutant{
 		{"lookup no advance", []printedEdit{{"if found && e.vgen() != p.Gen && !p.AdvanceEntry(e, start, p.Edits[:p.Gen]) {", "if false {"}}, "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},

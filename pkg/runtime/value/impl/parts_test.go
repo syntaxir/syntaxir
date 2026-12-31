@@ -24,6 +24,14 @@ func (e pelem) Summarize() PartSummary[int] {
 	return s
 }
 
+func (pelem) SummarizeAll(elems []pelem) PartSummary[int] {
+	var s PartSummary[int]
+	for _, e := range elems {
+		s = s.Then(e.Summarize())
+	}
+	return s
+}
+
 func (e pelem) Shifted(d int) pelem {
 	e.start += d
 	e.end += d
@@ -135,6 +143,55 @@ func TestPartsBuild(t *testing.T) {
 			want := randElems(rng, 0, 10, n)
 			checkParts(t, NewParts[pelem, int](want), want)
 		})
+	}
+}
+
+// gather returns a builder that holds the elements elems, added one by one as a run adds them.
+func gather(elems []pelem) *PartsBuilder[pelem, int] {
+	b := new(PartsBuilder[pelem, int])
+	for _, e := range elems {
+		if len(b.Last) == PartsFull {
+			b.Cut()
+		}
+		b.Last = append(b.Last, e)
+	}
+	return b
+}
+
+// TestPartsBuilder checks that the elements added one by one make the tree of the same elements, with the
+// fill of every node, at the lengths around those at which a leaf or an inner node is cut, that Leaf gives them
+// just when one leaf holds them, and that a builder that was reset holds none of them.
+func TestPartsBuilder(t *testing.T) {
+	rng := rand.New(rand.NewPCG(11, 12))
+	lengths := []int{1023, 1024, 1025, 2047, 2048, 2049, 2079, 2080, 2081, 2111, 2112, 2113, 3105, 5000, 66000, 70000}
+	for n := range 200 {
+		lengths = append(lengths, n)
+	}
+	for _, n := range lengths {
+		want := randElems(rng, 0, 10, n)
+		b := gather(want)
+		if b.Len() != n {
+			t.Fatalf("%d elements: Len %d", n, b.Len())
+		}
+		elems, ok := b.Leaf()
+		if ok != (n <= chunkMax) || ok && len(elems) != n {
+			t.Fatalf("%d elements: Leaf gives %d, %v", n, len(elems), ok)
+		}
+		if n <= 5000 {
+			checkParts(t, b.Finish(), want)
+		} else {
+			checkShape(t, b.Finish(), want)
+		}
+		clear(b.Last)
+		b.Reset()
+		if b.Len() != 0 || b.Finish().Len() != 0 {
+			t.Fatalf("%d elements: a builder that was reset holds %d", n, b.Len())
+		}
+		for _, e := range b.Last[:cap(b.Last)] {
+			if e.exp != nil {
+				t.Fatalf("%d elements: the storage of a builder that was reset refers to an element", n)
+			}
+		}
 	}
 }
 

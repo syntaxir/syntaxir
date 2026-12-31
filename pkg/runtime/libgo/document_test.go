@@ -502,14 +502,14 @@ func TestDocumentShiftIsOneStep(t *testing.T) {
 	// A span of run elements is taken whole: its list shares the span under one shift, so taking it
 	// takes no step beyond the one of its replay (runReplay), and the reference build of R190 one for
 	// each element after the first.
-	r := &RunState{old: &runOld{parts: valueimpl.NewParts[runElem, ExpID]([]runElem{{start: 4, end: 5}, {start: 5, end: 6}, {start: 6, end: 8}})}}
+	r := &RunState{old: &runOld{rec: &runRecord{elems: []runElem{{start: 4, end: 5}, {start: 5, end: 6}, {start: 6, end: 8}}}}}
 	p.runTakeSpan(r, 0, 3, 2, 2, 0)
 	want := uint64(1)
 	if flatDocumentRuns {
 		want += 2
 	}
-	if p.units.polls != want || p.Units != 0 || r.old.parts.At(2).start != 6 {
-		t.Fatalf("a span of 3 run elements took %d steps and %d units, its last element starts at %d", p.units.polls-1, p.Units, r.old.parts.At(2).start)
+	if p.units.polls != want || p.Units != 0 || r.oldParts().At(2).start != 6 {
+		t.Fatalf("a span of 3 run elements took %d steps and %d units, its last element starts at %d", p.units.polls-1, p.Units, r.oldParts().At(2).start)
 	}
 	// The replay of the span (runReplay) is the step that the span takes, at which a cancellation is
 	// observed, whatever the span's length.

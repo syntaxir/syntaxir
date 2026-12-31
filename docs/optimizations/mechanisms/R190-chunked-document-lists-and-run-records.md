@@ -16,17 +16,21 @@ No control reaches it yet on: TypeScript.
 A Document resumes a repetition run by spans: the record of a resumed run is a
 persistent tree of parts with summaries, and the list of its values is a
 chunked list whose spans the record and the lists of later parses share. A run
-that no old run supplied is recorded flat until a later run takes it over.
+cuts the leaves of its record while it evaluates its elements, so no parse
+converts a record of any length.
 
 ## Mechanism and Invariants
 
-A run that evaluated all its elements is recorded as the array of the elements,
-and its list is a flat list whose values the record shares. The first run that
-takes the record over puts the elements into a tree of parts and the values into
-a chunked list, by copying them, and the record keeps both from then on. So a
-parse that no edit follows builds no tree.
+A run gathers the elements that it evaluates in an array of at most 64. When
+another one comes, the first 32 become a leaf with its summary, and a row of 64
+leaves or nodes gives its first 32 to a node above in the same way. The end of
+the run puts what the rows hold into the tree, in work logarithmic in the run.
+A record of at most 32 elements stays an array until the first search in it,
+which makes its one leaf. A run that evaluated all its elements returns a flat
+list, and its record keeps a chunked list of the values, copied at the end of the
+run; a record of at most 32 elements shares the flat list.
 
-In that form, the elements are a balanced tree of parts. Each part
+The elements are a balanced tree of parts. Each part
 holds the summary of its elements: the farthest examined input, the earliest
 position read before them, the farthest failure and the expectations kept
 there. A reparse finds the reused prefix, the element where the run comes back

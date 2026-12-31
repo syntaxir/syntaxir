@@ -143,9 +143,9 @@ func interruptAt(c *state.BudgetControl, k uint64) {
 // completes and releases the reference to the run without changing the run's lists of new elements.
 func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
 	const marker = 7
-	r := &state.RunState{Mid: make([]state.RunElem, 129), Post: []state.RunElem{{Start: marker}}}
-	for i := range r.Mid {
-		r.Mid[i].Start = marker
+	r := &state.RunState{Mid: state.RunBuilder{Last: make([]state.RunElem, 129)}, Post: state.RunBuilder{Last: []state.RunElem{{Start: marker}}}}
+	for i := range r.Mid.Last {
+		r.Mid.Last[i].Start = marker
 	}
 	p := stateBudgetParser(runtime.Limits{Compute: 1})
 	interruptAt(p.Control, 1)
@@ -162,7 +162,7 @@ func TestBudgetDocumentRunStateClearCountsNothing(t *testing.T) {
 			held = held || v == r
 		}
 	}
-	if p.Control.Used != 0 || held || r.Mid[128].Start != marker || r.Post[0].Start != marker {
+	if p.Control.Used != 0 || held || r.Mid.Last[128].Start != marker || r.Post.Last[0].Start != marker {
 		t.Fatalf("clear used %d units, kept the run %t or changed its lists", p.Control.Used, held)
 	}
 }

@@ -25,21 +25,21 @@ func (p *Parser) runListOf(r *RunState) runList {
 		return r.list
 	}
 	kids := p.KidStack[r.base:]
-	if len(kids) != len(r.mid)+len(r.post) {
+	if len(kids) != r.mid.Len()+r.post.Len() {
 		panic("internal error: libgo: a run's evaluated values are not its new elements")
 	}
-	old := r.old.list
-	if len(old) != r.old.parts.Len() {
+	old := r.old.rec.taken().list
+	if len(old) != r.old.rec.len() {
 		panic("internal error: libgo: an old run of a list has no list of its values")
 	}
 	l := make(runList, 0, r.Count)
 	l = append(l, old[:r.K]...)
-	l = append(l, kids[:len(r.mid)]...)
+	l = append(l, kids[:r.mid.Len()]...)
 	if r.J >= 0 {
 		for _, v := range old[r.J : r.J+r.T] {
 			l = append(l, p.placeAt(v, int32(r.EditShift)))
 		}
-		l = append(l, kids[len(r.mid):]...)
+		l = append(l, kids[r.mid.Len():]...)
 	}
 	r.list, r.listMade = l, true
 	return l

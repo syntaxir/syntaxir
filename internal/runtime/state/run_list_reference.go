@@ -25,21 +25,21 @@ func (p *Parser) runListOf(r *RunState) runList {
 		return r.list
 	}
 	kids := p.KidStack[r.base:]
-	if len(kids) != len(r.Mid)+len(r.Post) {
+	if len(kids) != r.Mid.Len()+r.Post.Len() {
 		panic("internal error: state: a run's evaluated values are not its new elements")
 	}
-	old := r.old.List
-	if len(old) != r.old.Parts.Len() {
+	old := r.old.rec.taken().List
+	if len(old) != r.old.rec.Len() {
 		panic("internal error: state: an old run of a list has no list of its values")
 	}
 	l := make(runList, 0, r.Count)
 	l = append(l, old[:r.K]...)
-	l = append(l, kids[:len(r.Mid)]...)
+	l = append(l, kids[:r.Mid.Len()]...)
 	if r.J >= 0 {
 		for _, v := range old[r.J : r.J+r.T] {
 			l = append(l, p.placeAt(v, int32(r.EditShift)))
 		}
-		l = append(l, kids[len(r.Mid):]...)
+		l = append(l, kids[r.Mid.Len():]...)
 	}
 	r.list, r.listMade = l, true
 	return l
@@ -58,7 +58,7 @@ func (p *Parser) RunList(r *RunState, start int, own bool) *valueimpl.Node {
 	} else {
 		vals := p.Kids(r.base)
 		if r.rec != nil {
-			r.rec.Vals = vals
+			r.rec.setValues(vals)
 		}
 		nd.InitElems(vals)
 	}
