@@ -23002,8 +23002,7 @@ has a constant number of keys.
 The corollary does not cover the work that follows the outcome in the same
 Control: the capture and sharing of `SnapshotWith`, the comparison of change
 notifications, and the publication of diagnostics. Nor does it cover the
-generated Document runtimes, of which the `ParseValue`
-of generated Go and the TypeScript runtime copy reused values, nor a build of
+generated Document runtimes, of which the TypeScript one copies reused values, nor a build of
 the engine that copies reused values for comparison. Nor does it cover the
 reads of the elements of a shifted list or of the children of a shifted node by
 an action, which build every element at its distance: work that no unit counts
