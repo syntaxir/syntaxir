@@ -1,12 +1,15 @@
 package print_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
@@ -43,16 +46,113 @@ rule why = "Y" #atomic`
 // typedMemoryReadGrammar reads struct fields at each of many places of an action, and keeps of what the
 // reads make only its number.
 const typedMemoryReadGrammar = `type S = { A int; B int; C int; D int; E int; F int; G int; H int }
-type R = { L []string; Unset S; Set S }
+type R = { L []string; Unset S; Set S; Name string; N int }
+rule name int = r:rec ys:why* => len(map($ys.Value, (y) => $r.Name))
+rule none _ = r:rec ys:why* => filter($ys.Value, (y) => "n" == "n")
+rule operand _ = r:rec ys:why* => filter($ys.Value, (y) => $r.Name == "n")
+rule operands _ = r:rec ys:why* => filter($ys.Value, (y) => $r.Name == $r.Name)
+rule number _ = r:rec ys:why* => filter($ys.Value, (y) => $r.N == 1)
 rule main int = r:rec ys:why* => len(map($ys.Value, (y) => $r.L))
 rule unset int = r:rec ys:why* => len(map($ys.Value, (y) => $r.Unset))
 rule set int = r:rec ys:why* => len(map($ys.Value, (y) => $r.Set))
 rule texts _ = x:word* => map($x.Value, (e) => text(e))
 rule joined _ = x:word* => map($x.Value, (e) => text(e) + "!")
 rule constants _ = x:word* => map($x.Value, (e) => "a")
-rule rec R = w:word* ";" => R{L: map($w.Value, (x) => text(x)), Set: S{A: 1}}
+rule rec R = w:word* ";" => R{L: map($w.Value, (x) => text(x)), Set: S{A: 1}, Name: "n", N: 1}
 rule word = [a-z] #atomic
 rule why = "Y" #atomic`
+
+// TestGeneratedTypedFieldReadSettings checks that a read of a field counts the same under every setting of
+// the optimizations of typed Go with which the parser builds the values itself, the one that reads the
+// operand of a comparison in another way included. Without typed-direct-rules the parser converts: its
+// actions read the fields of nodes, which hold the values, so that a read makes and counts nothing.
+func TestGeneratedTypedFieldReadSettings(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	if testing.Short() {
+		t.Skip("builds generated parsers")
+	}
+	settings := []common.GenOptions{{}}
+	names := []string{"default"}
+	for _, f := range pass.Flags() {
+		if f.ChangesOutput || !f.Backends.Has(pass.BackendTypedGo) {
+			continue
+		}
+		o := common.GenOptions{NoOpt: []string{f.Name}}
+		if f.Default == 0 {
+			o = common.GenOptions{Opt: map[string]int{f.Name: 1}}
+		}
+		settings, names = append(settings, o), append(names, f.Name)
+	}
+	if !slices.Contains(names, "field-compare") {
+		t.Fatalf("field-compare is not among the settings %v", names)
+	}
+	g, err := parseTest(typedMemoryReadGrammar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	files := map[string][]byte{"go.mod": []byte(codegentest.GoMod("mem"))}
+	var imports, parsers strings.Builder
+	for i, o := range settings {
+		pkg := fmt.Sprintf("s%d", i)
+		o.Package, o.Module, o.Start, o.Lib, o.Types = pkg, "mem/"+pkg, "main", common.LibImport, true
+		out, err := codegentest.Generate(t, g, o)
+		if err != nil {
+			t.Fatalf("%s: %v", names[i], err)
+		}
+		files[pkg+"/parser.go"] = codegentest.MergeGenerated(out)
+		fmt.Fprintf(&imports, "\t%s \"mem/%s\"\n", pkg, pkg)
+		fmt.Fprintf(&parsers, "\t{%q, func(rule, text string, mem uint64) error {\n\t\t_, err := %s.ParseRuleValue(rule, text, %[2]s.WithLimits(%[2]s.Limits{Compute: %[2]s.Unlimited, Memory: mem}))\n\t\treturn err\n\t}},\n", names[i], pkg)
+	}
+	files["settings_test.go"] = []byte("package mem\n\nimport (\n\t\"strings\"\n\t\"testing\"\n\n" + imports.String() + ")\n\n" +
+		"var parsers = []struct {\n\tname  string\n\tparse func(rule, text string, mem uint64) error\n}{\n" + parsers.String() + "}\n" + typedMemorySettings)
+	for name, data := range files {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := childexec.Command("go", "test", "-count=1", ".")
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+// typedMemorySettings compares, for each setting, what each of the reads of n repetitions counts beyond the
+// same parse without reads.
+const typedMemorySettings = `
+func TestSettings(t *testing.T) {
+	const n = 100
+	text := strings.Repeat("a", n) + ";" + strings.Repeat("Y", n)
+	for _, p := range parsers {
+		count := func(rule string) uint64 {
+			lo, hi := uint64(0), uint64(1<<40)
+			for hi-lo > 1 {
+				if mid := lo + (hi-lo)/2; p.parse(rule, text, mid) == nil {
+					hi = mid
+				} else {
+					lo = mid
+				}
+			}
+			return hi
+		}
+		none := count("none")
+		for rule, want := range map[string]uint64{"operand": 16 * n, "operands": 32 * n, "number": 8 * n} {
+			if p.name == "typed-direct-rules" {
+				want = 0
+			}
+			if got := count(rule) - none; got != want {
+				t.Errorf("%s: %s counts %d more than a parse without reads, want %d", p.name, rule, got, want)
+			}
+		}
+	}
+}
+`
 
 // typedMemoryNestGrammar builds nodes of a named node type that hold others of it, whose conversion
 // leaves pending work.
@@ -553,6 +653,13 @@ func TestActionStringMemory(t *testing.T) {
 			t.Errorf("%s: final count %d, that of constants %d; want %d more", rule, got, constants, want)
 		}
 	}
+}
+
+// The checks of a parse that builds typed values observe its context first, those at its end included.
+func TestFinalCheckObservesTheContext(t *testing.T) {
+	parse := func(o ...ParseOption) error { _, err := ParseRuleValue("constants", "aaaa", o...); return err }
+	count := minMemory(t, func(mem uint64) error { return parse(memory(mem)...) })
+	checkContextFirst(t, "constants", parse, count-1)
 }
 
 // What an action makes each time it reads a field of a struct is counted: the value of a list field, and

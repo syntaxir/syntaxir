@@ -1304,9 +1304,9 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	if v == nil {
 		return res, err
 	}
-	o.control.Check()
+	o.control.Observe()
 	res = conv(v)
-	o.control.Check()
+	o.control.Observe()
 	return res, err
 }
 
@@ -1359,12 +1359,12 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 	}
 	// Normal completion polls even for a nil typed value. Fatal unwinding
 	// returns through the recovery above without replacing its established error.
-	p.Control.Check()
+	p.Control.Observe()
 	if atEnd {
 		if len(p.Recovered) > 0 {
 			errors := p.recoveredErrors()
 			p.chargeValues(len(errors))
-			p.Control.Check()
+			p.Control.Observe()
 			return v, sxirvalue.SyntaxErrors(errors)
 		}
 		return v, nil
@@ -1373,7 +1373,7 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 		p.Expect(p.Pos, IdEndInput)
 	}
 	e := p.MakeError(p.farthest, p.exp[p.expBase:])
-	p.Control.Check()
+	p.Control.Observe()
 	return nil, e
 }
 
@@ -2601,12 +2601,16 @@ type tstrFields interface {
 }
 
 // ActionFieldOperand reads x.name as ActionMember does, keeping a string field of a struct unboxed, and
-// returns the failure of the read.
+// returns the failure of the read. It counts the box that ActionMember makes of such a field, so that the
+// count of a parse is the same without the optimization that reads operands here (field-compare).
 //
 // ActionFieldOperand is for generated parsers; not a stable API.
 func (c *TActCtx) ActionFieldOperand(x any, name string) (TOperand, any) {
 	if n, ok := x.(tstrFields); ok {
 		if s, ok := n.TStrField(name); ok {
+			if c.P.countsMemory() {
+				c.P.countMade(stringBoxBytes)
+			}
 			return TOperand{Str: s, IsStr: true}, nil
 		}
 	}

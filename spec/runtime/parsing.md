@@ -4124,65 +4124,65 @@ counts differently has a defect, not a permitted variation.
 
 ### Memory Limit
 
-`Memory` bounds the storage a parse takes into use, in bytes. The count is
-the element count of each buffer the parser takes into use times the size of
-its element type, and for a map the size of its keys and values: node, list,
-field and capture-frame storage, memo entries, slots, first-call sets and hash
-indexes, typed values (below), the input a parser decodes or the index that converts
-offsets in the input to positions, the line table, the read buffer of a stream
-or a reader parse at its fixed size and the window of its input (below), the
-held anchors of a reader parse (below), the working stacks at the most elements
-each has held at once, whatever room its storage has (stacks that do the work of
-one stack, one for each type of element, together at the most bytes that all of
-them have held at one moment), the
-records of left recursion,
-context memoization, skipped runs, missing-token insertion and Document
-reuse, the variable environments and syntax errors the parse builds, and the
-strings that actions concatenate and the text they copy out of the input. Not
-counted are the caller's input string, which `Input` bounds; the compiled
-grammar and other state shared by every parse of it; values handed to the
-caller, such as the elements a stream delivers, after they are handed over;
-trace and observation output, which goes to the caller's sink; storage that a
-parser keeps for reuse after its last use, beyond the peak of its working
-stack, if a constant that depends on neither the grammar nor the input bounds
-it, as for the closed capture frames of a TypeScript parser; and what the
+`Memory` bounds the storage a parse takes into use, in bytes. The count is the
+element count of each buffer the parser takes into use times the size of its
+element type, and for a map the size of its keys and values: node, list, field
+and capture-frame storage, memo entries, slots, first-call sets and hash
+indexes, typed values (below), the input a parser decodes or the index that
+converts offsets in the input to positions, the line table, the read buffer of a
+stream or a reader parse at its fixed size and the window of its input (below),
+the held anchors of a reader parse (below), the working stacks at the most
+elements each has held at once, whatever room its storage has (stacks that do
+the work of one stack, one for each type of element, together at the most bytes
+that all of them have held at one moment), the records of left recursion,
+context memoization, skipped runs, missing-token insertion and Document reuse,
+the variable environments and syntax errors the parse builds, and the strings
+that actions concatenate and the text they copy out of the input. Not counted
+are the caller's input string, which `Input` bounds; the compiled grammar and
+other state shared by every parse of it; values handed to the caller, such as
+the elements a stream delivers, after they are handed over; trace and
+observation output, which goes to the caller's sink; storage that a parser keeps
+for reuse after its last use, beyond the peak of its working stack, if a
+constant that depends on neither the grammar nor the input bounds it, as for the
+closed capture frames of a TypeScript parser; the boxes of the ints that actions
+compute, each of at most 8 bytes beside a counted slot of 16; and what the
 allocator adds beyond the logical size, such as size-class rounding and map
 overhead, except in the chunks of the engine's memo table: the engine counts
-each chunk of memo entries, of their records of edits and of their rare parts
-at the bytes the Go allocator takes for it, the size class of the request with
-the header of an object that holds pointers and is larger than 512 bytes, or
-the whole pages of a request larger than 32 KiB. Storage abandoned by backtracking is not returned. Capture frames
-that a parser keeps on a stack, to which each call gives back the frames it
-took when it ends, form a working stack, counted at its peak, so a reused
-frame is counted once. A stream returns the storage of the elements it has
-delivered, so the count of a stream bounds its window, not its length.
-Recovered errors are the exception: a stream retains them for its result
-unless a diagnostic limit keeps only the latest ones, so without one they grow
-the count of a stream
-([Streaming](streaming.md#memory)). Counts depend on the backend, the position
-unit and the generated artifact, and for a given artifact, input and options
-they are the same on every run, whatever an earlier parse left in a reused
-parser.
+each chunk of memo entries, of their records of edits and of their rare parts at
+the bytes the Go allocator takes for it, the size class of the request with the
+header of an object that holds pointers and is larger than 512 bytes, or the
+whole pages of a request larger than 32 KiB. Storage abandoned by backtracking
+is not returned. Capture frames that a parser keeps on a stack, to which each
+call gives back the frames it took when it ends, form a working stack, counted
+at its peak, so a reused frame is counted once. A stream returns the storage of
+the elements it has delivered, so the count of a stream bounds its window, not
+its length. Recovered errors are the exception: a stream retains them for its
+result unless a diagnostic limit keeps only the latest ones, so without one they
+grow the count of a stream ([Streaming](streaming.md#memory)). Counts depend on
+the backend, the position unit and the generated artifact, and for a given
+artifact, input and options they are the same on every run, whatever an earlier
+parse left in a reused parser.
 
 Generated Go counts the typed values of a result whether it builds them while it
 parses or converts them from the nodes of that result: their structs and lists,
 the strings behind pointers, the boxes of the strings and lists that an
 interface holds, and the lists and nodes of the values that have no static type,
 with every setting of the optimizations. A string that an action makes counts
-its box once, where it is made. Each read of a struct field by an action is
-counted too: the lists, tuples and nodes that the read makes of the field's
-value, with the boxes in them, the box of the value of an `int` or `string`
-field (8 or 16 bytes), and the zero struct of an unset struct field. A `string`
-field read as the operand of a comparison makes no box and counts none. A parser
-that builds the values itself also observes the context and then the limit while
-it publishes values without a static type and while its actions make strings and
-read struct fields, after each 4 KiB of what they make. Where the parser
-converts, its maps from nodes to the values made of them are counted, by their
-keys and values, as are the storage of the parse, which stays counted during the
-conversion, and, as working stacks, the lists of the conversions left pending
-where values nest deeply. A stream that converts its elements counts the typed
-value of an element while it converts it and no longer once it has handed the
-element over. Generated TypeScript does not count the storage of its typed
+its box once, where it is made. Where the parser builds the values itself, each
+read of a struct field by an action is counted too: the lists, tuples and nodes
+that the read makes of the field's value, with the boxes in them, the box of the
+value of an `int` or `string` field (8 or 16 bytes), wherever the read is, the
+operand of a comparison included, and the zero struct of an unset struct field.
+Such a parser also observes the context and then the limit while it publishes
+values without a static type and while its actions make strings and read struct
+fields, after each 4 KiB of what they make. Where the parser converts, its
+actions read the fields of nodes, which hold the values, so that a read makes
+and counts nothing; its maps from nodes to the values made of them are counted,
+by their keys and values, as are the storage of the parse, which stays counted
+during the conversion, and, as working stacks, the lists of the conversions left
+pending where values nest deeply. A stream that converts its elements counts the
+typed value of an element while it converts it and no longer once it has handed
+the element over. Generated TypeScript does not count the storage of its typed
 conversion ([Generated Parsers](generated-parsers.md#generated-typescript-api));
 its conversion observes the limit on the storage of the parse.
 
