@@ -122,7 +122,7 @@ rule m = &[a-z] [^>0-9] !["] [0-9]? [^<>]*
 			strings.Repeat("7", 40) + "." + strings.Repeat("8", 16), strings.Repeat("a", 40) + "é", "<b" + strings.Repeat("é", 40) + ">"}}},
 		{Case: Case{Name: "stretches of scan loops", Src: `@start
 rule main = ("=" s ";" / "=" s ":" / "=" s "." / "<" t ";" / "<" t ":" / "<" t "." / "(" u ";" / "(" u ":" / "(" u "."
-	/ "#" v ";" / "#" v ":" / "#" v "." / "'" q "'" / "\"" r "\"")* $$
+	/ "#" v ";" / "#" v ":" / "#" v "." / "'" q "'" / "\"" r "\"" / "+" w ";" / "+" w ".")* $$
 rule s = [^;:.<>]*
 rule t = [a-zé]*
 rule u = [a-zA-Z]*
@@ -130,6 +130,7 @@ rule v = [0-9]*
 rule q = ([^'!]+ / "!" e)*
 rule r = ([a-zé]+ / "!" e)*
 rule e = [a-z'"] / "(" e ")"
+rule w = [0-9é]*
 `, Inputs: []string{"", "=;", "=ab.", "=aéb.", "=\xff.", "<ab.", "<aéb.", "<aöb.", "<é\x80.", "(ab.", "(aéb.", "#12.", "#1é.", "'ab!'é!xc'", "'a\xffb", "'é",
 			"=" + strings.Repeat("a", 14) + ".=" + strings.Repeat("a", 15) + ".=" + strings.Repeat("a", 16) + ".=" + strings.Repeat("a", 17) + ".",
 			strings.Repeat("="+strings.Repeat("a", 40)+".", 4), strings.Repeat("="+strings.Repeat("aé", 12)+".", 4), strings.Repeat("="+strings.Repeat("é", 20)+".", 4),
@@ -137,7 +138,8 @@ rule e = [a-z'"] / "(" e ")"
 			strings.Repeat("("+strings.Repeat("c", 40)+".", 4), "(" + strings.Repeat("c", 20) + "é.",
 			strings.Repeat("#"+strings.Repeat("7", 40)+".", 4), "#" + strings.Repeat("7", 16) + ".#" + strings.Repeat("7", 17) + ".", "#" + strings.Repeat("7", 20) + "é.",
 			"'" + strings.Repeat("d", 300) + "!'" + strings.Repeat("é", 30) + strings.Repeat("d", 30) + "'",
-			"\"abéc!xd\"", "\"aöb\"", "\"é\xffb\"", "\"" + strings.Repeat("d", 300) + "!(a)" + strings.Repeat("é", 30) + "\""}}},
+			"\"abéc!xd\"", "\"aöb\"", "\"é\xffb\"", "+12é3.", strings.Repeat("+"+strings.Repeat("7", 20)+"é"+strings.Repeat("8", 20)+".", 3), "+" + strings.Repeat("7", 20) + "ö.",
+			"\"" + strings.Repeat("d", 300) + "!(a)" + strings.Repeat("é", 30) + "\""}}},
 		{Case: Case{Name: "rules called once", Src: `@start
 rule main = (a "!" / "-" !b "x" / "[" c "]" / "<" l ">" / n)* $$
 rule a = "a" d? "b"*

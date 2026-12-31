@@ -29,6 +29,8 @@ import (
 //   - A loop of a scan site looks at the records of the site when it has taken as many characters as the hot span
 //     (prim.ScanHotSpan). A run that starts below ends one character before that, so an iteration takes the
 //     character that reaches the span. At or past the span there is no such event.
+//   - Where all members are ASCII, a character that ends the run before its bound is no member, so the loop ends
+//     there. The check that the next iteration would make first has nothing to do, as above.
 //
 // Where the stretch goes is a matter of speed alone. A class of many ASCII members, as that of the text of a
 // string, takes runs from the first character. The runs of a small class, as the digits of a number, are mostly
@@ -193,6 +195,9 @@ func (fp *fastPrinter) stretch(x scanStretch, dst []string) string {
 	cond := fmt.Sprintf("pos < len(src) && %s[src[pos]] %s", table, member)
 	if x.late && fp.g.Logical && fastLowerings["stretchLate"] {
 		cond = "p.Units <= p.UnitsCheck && " + cond
+	}
+	if asciiMembers(grammarClass(fp.exact.class(x.class))) || !fastLowerings["stretchEnd"] {
+		take += "if n < len(run) {\nbreak\n}\n"
 	}
 	return "if " + cond + " {\n" + run + take + "}"
 }
