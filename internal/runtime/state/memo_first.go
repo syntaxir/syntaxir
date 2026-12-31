@@ -2,7 +2,10 @@
 
 package state
 
-import "unsafe"
+import (
+	"math"
+	"unsafe"
+)
 
 // firstCalls is the record of the calls of memoized rules that a parse defers (seen.first): the
 // (position, rule) pairs called once, and per rule how often its calls repeat at a position. A rule
@@ -77,6 +80,37 @@ func (f *firstCalls) first(pos, r int) bool {
 		c.eager = true
 	}
 	return false
+}
+
+// firstNew is the part of first for a call that is the first at its position where the record has the
+// storage for it: it records the call and reports true. Otherwise it changes nothing that first would
+// not find or make again, and reports false; first then decides the call. The storage is there when the
+// counters are (their length is 0 or the number of the rules), when the counter is below the value that
+// first rescales, and when the bit set or, in a sparse record, the last visited page of the rule holds
+// the position.
+func (f *firstCalls) firstNew(pos, r int) bool {
+	if r >= len(f.calls) {
+		return false
+	}
+	c := &f.calls[r]
+	if c.eager || c.calls == math.MaxInt32 {
+		return false
+	}
+	if sparseMemo && f.sparse {
+		page := f.cachedSeenPage(pos, r)
+		if page == nil || !markSeenPage(page, pos) {
+			return false
+		}
+	} else {
+		i := pos*f.stride + r
+		w, b := i>>6, uint64(1)<<(i&63)
+		if w >= len(f.seen) || f.seen[w]&b != 0 {
+			return false
+		}
+		f.seen[w] |= b
+	}
+	c.calls++
+	return true
 }
 
 // startCalls gives every rule a call counter, reusing the storage of an earlier parse.
