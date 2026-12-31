@@ -164,6 +164,44 @@ function takes the context that the action expression is applied to as its one p
 place of an action, which assigns the value as its last statement to a local of the function that the target
 declares, has no results and is never a `Action` handle.
 
+### Rooms
+
+An action expression that knows the number of the elements of a list or a tuple before it makes the value can put
+the elements into the places of the value directly, instead of on the elements gathered, from which
+`action.elemsAbove` copies them. A **room** (the handle type `Room`) is these places. `action.room` makes a room of a
+number of places, `action.put` fills the next place with one element, `action.putItems` fills the next places with
+the elements that `items` returned, and `action.filled` gives the elements of the full room to `hull`. The places are filled
+in order, so each is written exactly once. The type of what a place holds is the target's: a target whose lists hold
+values of a static type makes a room of that type with the same operations.
+
+- **Compute units.** No operation of a room counts a unit. `hull` counts the elements of the value it makes, as it
+  does for elements gathered, and `units.add` and `units.items` count those of a list that a fused `concat` does not
+  make, after its last element is in the room.
+- **Memory.** `action.room` takes the memory of the elements of the value, all of it before the first place is
+  filled, and `hull` takes the room over without taking more. The elements are never on the stack of the elements
+  gathered, so that they do not count in its peak. The memory of a room counts as that of every value that a parse makes
+  and may abandon.
+- **Length.** A number of places over the maximum length of a list ends the parse, before any memory is taken, with
+  the error of `hull` for so many elements.
+
+The size of a room is a sum of constants, of `seq.len` of the elements that `items` returned, and of `action.count` of a
+list, which gives the number of its elements before `items` reads it: `items` still fails in its own place for a value that is not a
+list, and `action.count` gives 0 for it. The verifier of the Action module checks each room of a function:
+
+- the room is the value of a local that is assigned once;
+- the statements after it in its block fill it: `action.put` fills one place, `action.putItems` one for each element that it is
+  given, and a loop over the elements of a list whose body has one `action.put`, reached on every way to the end
+  of the body, one for each element of the list. An evaluation that fails returns, or ends the parse, and leaves
+  the room;
+- the places filled are the size, as the same sum of the same constants and lists, where `action.filled` takes the
+  elements;
+- one `hull` takes over the elements, and nothing else reads them or the room.
+
+So a value never has an unfilled place, and a target need not check it. The lowering of action expressions does not make
+rooms yet: it gathers the elements of every list and tuple, as described above.
+
+### Leaves
+
 The operations of the leaves are primitive operations of the Action dialect, of the component `runtime`, each with an
 immediate operand of the type that the table names:
 
@@ -185,6 +223,11 @@ immediate operand of the type that the table names:
 | `action.fromObj` | none | Returns a struct, list value or tuple value as a value. |
 | `action.copyList` | none | Returns a new list value of the elements that `items` returned, as they are; a target that bounds the work charges for copying them. |
 | `action.shareList` | none | Returns a new list value of the elements that `items` returned, with the range that `hull` gives them, counting nothing: the list and the value that `items` read can hold the elements in one place, since no operation changes them there. |
+| `action.count` | none | Returns the number of the elements that `items` returns of a value, and 0 for a value for which `items` fails. |
+| `action.room` | none | Returns a new [room](#rooms) with the number of places it is given, none of them filled, and takes their memory. |
+| `action.put` | none | Fills the next place of a room with an element. |
+| `action.putItems` | none | Fills the next places of a room with the elements that `items` returned, in order and as they are; a target that bounds the work otherwise than by compute units charges for copying them, as `act.pushAll` does. |
+| `action.filled` | none | Returns the elements in a room whose places are all filled, for `hull` to take over. |
 | `action.new`*N* | the struct literal | Returns the struct that the constructor of its type makes of the values of its N declared fields. |
 | `action.new`*N*`e`*M* | the struct literal | `action.new`*N* for a final struct whose fields of the mask *M* are given as the elements of a list value that only the constructor reads: the target converts the elements to the field, or makes the list value of them as `hull` does but charging nothing. |
 | `action.fieldOperand` | the name of the member | Reads the field of a value as `member` does and returns it as an operand of `action.compare`, with the failure of the read; a string field stays a string. |

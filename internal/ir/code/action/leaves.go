@@ -17,6 +17,10 @@ const Runtime = "runtime"
 // Operand is the handle type of an operand of action.compare.
 const Operand = "Operand"
 
+// Room is the handle type of the places of the elements of a list or a tuple whose number the action
+// expression knows before it makes the value (verifyRooms).
+const Room = "Room"
+
 // Names of the leaves of action expressions: the operations that the lowering of an action expression calls besides
 // the compositions of the abstract machine. Each is a primitive operation that a target prints in place.
 const (
@@ -39,6 +43,11 @@ const (
 	OpActionElemsAbove   = "action.elemsAbove"
 	OpActionKeep         = "action.keep"
 	OpActionKids         = "action.kids"
+	OpActionCount        = "action.count"
+	OpActionRoom         = "action.room"
+	OpActionPut          = "action.put"
+	OpActionPutItems     = "action.putItems"
+	OpActionFilled       = "action.filled"
 	OpActionFieldOperand = "action.fieldOperand"
 	OpActionOperand      = "action.operand"
 	OpActionCompare      = "action.compare"
@@ -184,6 +193,18 @@ func DeclareLeaves(m *code.Module) {
 		Contract: "Returns a new list value of the elements items, which items returned, as they are; a target that bounds the work charges for copying them."})
 	op(&code.Op{Name: OpActionShareList, ImmType: immTypes[OpActionShareList], Params: []code.Param{code.P("items", seq)}, Results: []code.Type{datum}, Reads: reads, Writes: reads,
 		Contract: "Returns a new list value of the elements items, which items returned, as hull does, without counting them: the list and the value that items read can hold the elements in one place, since no operation changes them there."})
+	m.AddHandle(Room, Runtime, "The places of the elements of a list or a tuple that an action expression makes with a number of elements it knows before. Only the operations that fill it and action.filled take it; what a place holds is the target's.")
+	room := code.THandle(Room)
+	op(&code.Op{Name: OpActionCount, ImmType: immTypes[OpActionCount], Params: []code.Param{code.P("v", datum)}, Results: []code.Type{code.TInt}, Reads: reads,
+		Contract: "Returns the number of the elements that items returns of v, and 0 where items fails. It counts no compute unit."})
+	op(&code.Op{Name: OpActionRoom, ImmType: immTypes[OpActionRoom], Params: []code.Param{code.P("n", code.TInt)}, Results: []code.Type{room}, Reads: reads, Writes: reads, NoReturn: true,
+		Contract: "Returns a new room of n places, none of them filled. It takes the memory of the elements of a list of n elements, which hull takes no more, and counts no compute unit. An n over the maximum length of a list ends the parse as hull does for a list of so many elements, before the memory is taken."})
+	op(&code.Op{Name: OpActionPut, ImmType: immTypes[OpActionPut], Params: []code.Param{code.P("r", room), code.P("e", code.THandle(Elem))}, Reads: reads, Writes: reads,
+		Contract: "Fills the next place of r with e. It takes no memory and counts no compute unit."})
+	op(&code.Op{Name: OpActionPutItems, ImmType: immTypes[OpActionPutItems], Params: []code.Param{code.P("r", room), code.P("items", seq)}, Reads: reads, Writes: reads, NoReturn: true,
+		Contract: "Fills the next places of r with the elements items, which items returned, in order and as they are. It takes no memory and counts no compute unit; a target that otherwise bounds the work charges for copying them, as act.pushAll does."})
+	op(&code.Op{Name: OpActionFilled, ImmType: immTypes[OpActionFilled], Params: []code.Param{code.P("r", room)}, Results: []code.Type{seq}, Reads: reads,
+		Contract: "Returns the elements in r, every place of which is filled, for hull to take over."})
 	m.AddHandle(Operand, Runtime, "An operand of a comparison: a value, or a string field read without making a value of it.")
 	operand := code.THandle(Operand)
 	op(&code.Op{Name: OpActionFieldOperand, ImmType: immTypes[OpActionFieldOperand], Params: []code.Param{code.P("x", datum)}, Results: []code.Type{operand, failT}, Reads: reads, Writes: []string{Runtime, Made},

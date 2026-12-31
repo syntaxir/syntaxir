@@ -141,8 +141,8 @@ func ListFuncs(m *code.Module) map[int]*code.Func {
 func init() { code.RegisterStageCheck[code.Action](verifySites) }
 
 // verifySites checks the functions of an Action module beyond Verify: every function with attributes
-// has those of Site, with the signature that its form needs, and no site has two functions of one
-// form.
+// has those of Site, with the signature that its form needs, no site has two functions of one form,
+// and every function fills its rooms (verifyRooms).
 func verifySites(m *code.Module) error {
 	type form struct {
 		site                  int
@@ -151,6 +151,9 @@ func verifySites(m *code.Module) error {
 	seen := map[form]string{}
 	act := m.HandleType(Action)
 	for _, f := range m.Funcs {
+		if err := verifyRooms(f); err != nil {
+			return fmt.Errorf("function %s: %w", f.Name, err)
+		}
 		if f.Attrs == nil {
 			continue
 		}
