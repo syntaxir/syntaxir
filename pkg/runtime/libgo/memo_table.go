@@ -214,11 +214,10 @@ func unpackExp(n uint64) ExpID {
 type memoSlab[T any] struct {
 	// blocks holds the chunks in use, block by block.
 	blocks []*[memoBlockLen]T
-	n      uint64 // the highest reference given
-	cur    []T    // the chunk in use
-	place  int    // the place in cur of the next record
+	next   memoRef // the reference of the next record, in cur unless it starts a block; 0 before the first
+	cur    *[memoBlockLen]T
 	// chunks holds the chunks, of which the first inUse are in use and the others are left from an earlier
-	// parse (keep).
+	// parse (reset).
 	chunks [][]T
 	inUse  int
 }
@@ -236,46 +235,48 @@ func memoChunkLen(i int) int { return 1 << min(max(i-1, 0)+memoBlockLog, memoChu
 func (s *memoSlab[T]) at(r memoRef) *T { return &s.blocks[r>>memoBlockLog][r&(memoBlockLen-1)] }
 
 // take returns a new record and its reference. The record holds what an earlier parse left there if the
-// table keeps its chunks uncleared (keep).
+// table keeps its chunks uncleared (reset).
 func (s *memoSlab[T]) take() (memoRef, *T) {
-	x := s.next()
+	x := s.takeInBlock()
 	if x == nil {
-		x = s.grow()
+		x = s.takeBlock()
 	}
-	return memoRef(s.n), x
+	return s.next - 1, x
 }
 
-// next returns a new record, whose reference is n then, or nil if the chunk in use is full.
-func (s *memoSlab[T]) next() *T {
-	i, c := s.place, s.cur
-	if uint(i) >= uint(len(c)) {
+// takeInBlock returns a new record of the block in use, whose reference is next-1 then, or nil if the next
+// record starts a block. It is small enough to be inlined.
+func (s *memoSlab[T]) takeInBlock() *T {
+	r := s.next
+	if r&(memoBlockLen-1) == 0 {
 		return nil
 	}
-	x := &c[i]
-	s.place = i + 1
-	s.n++
-	return x
+	s.next = r + 1
+	return &s.cur[r&(memoBlockLen-1)]
 }
 
-// grow takes the next chunk into use and returns its first record, as next does.
+// takeBlock is takeInBlock for a record that starts a block. It goes on to the next block, that of the next chunk
+// if the blocks in use are full.
 //
 //go:noinline
-func (s *memoSlab[T]) grow() *T {
-	if len(s.blocks) > memoRefMask>>memoBlockLog {
-		panic("internal error: the memo has more entries than a reference names")
+func (s *memoSlab[T]) takeBlock() *T {
+	r := s.next
+	if int(r>>memoBlockLog) == len(s.blocks) {
+		if len(s.blocks) > memoRefMask>>memoBlockLog {
+			panic("internal error: the memo has more entries than a reference names")
+		}
+		if s.inUse == len(s.chunks) {
+			s.chunks = append(s.chunks, make([]T, memoChunkLen(s.inUse)))
+		}
+		for c := s.chunks[s.inUse]; len(c) != 0; c = c[memoBlockLen:] {
+			s.blocks = append(s.blocks, (*[memoBlockLen]T)(c))
+		}
+		s.inUse++
 	}
-	if s.inUse == len(s.chunks) {
-		s.chunks = append(s.chunks, make([]T, memoChunkLen(s.inUse)))
-	}
-	s.cur, s.place = s.chunks[s.inUse], 0
-	if s.inUse == 0 {
-		s.place = 1 // no record has reference 0
-	}
-	s.inUse++
-	for c := s.cur; len(c) != 0; c = c[memoBlockLen:] {
-		s.blocks = append(s.blocks, (*[memoBlockLen]T)(c))
-	}
-	return s.next()
+	s.cur = s.blocks[r>>memoBlockLog]
+	r = max(r, 1) // no record has reference 0
+	s.next = r + 1
+	return &s.cur[r&(memoBlockLen-1)]
 }
 
 // bytes returns the bytes of the chunks in use, whether kept from an earlier parse or new.
@@ -285,7 +286,7 @@ func (s *memoSlab[T]) bytes() uint64 {
 
 // directory returns the bytes of the lists of the blocks and the chunks.
 func (s *memoSlab[T]) directory() uint64 {
-	return uint64(cap(s.blocks))*uint64(unsafe.Sizeof(s.blocks[0])) + uint64(cap(s.chunks))*uint64(unsafe.Sizeof(s.cur))
+	return uint64(cap(s.blocks))*uint64(unsafe.Sizeof(s.blocks[0])) + uint64(cap(s.chunks))*uint64(unsafe.Sizeof(s.chunks[0]))
 }
 
 // reserved returns the bytes of the chunks, in use or not, and of their lists.
@@ -297,11 +298,15 @@ func (s *memoSlab[T]) reserved() uint64 {
 	return n
 }
 
-// keep returns the empty slab that the next parse starts with: the leading chunks that fit the budget
-// b after their lists, cleared, if clears says so, where this parse used them.
-func (s *memoSlab[T]) keep(b *keepBudget, clears bool) memoSlab[T] {
+// reset empties the slab for the next parse. It keeps the leading chunks that fit the budget b after their
+// lists, cleared, if clears says so, where this parse used them.
+func (s *memoSlab[T]) reset(b *keepBudget, clears bool) {
+	if len(s.chunks) == 0 {
+		return // no parse has taken a record
+	}
 	if !b.keep(s.directory()) {
-		return memoSlab[T]{}
+		*s = memoSlab[T]{}
+		return
 	}
 	size := uint64(unsafe.Sizeof(*new(T)))
 	k := 0
@@ -312,22 +317,27 @@ func (s *memoSlab[T]) keep(b *keepBudget, clears bool) memoSlab[T] {
 	}
 	clear(s.chunks[k:])
 	clear(s.blocks)
-	return memoSlab[T]{chunks: s.chunks[:k], blocks: s.blocks[:0]}
+	s.chunks, s.blocks = s.chunks[:k], s.blocks[:0]
+	s.next, s.cur, s.inUse = 0, nil, 0
 }
 
-// keep returns the empty table that the next parse starts with: the slots and the chunks that fit the
-// budget b, cleared only where this parse used them. What does not fit is dropped uncleared.
-func (t *memoTable[V]) keep(b *keepBudget) memoTable[V] {
-	slots := t.slots
-	if b.keep(uint64(cap(slots)) * memoSlotBytes) {
-		clear(slots) // the positions this parse reached; the rest is clear already
-		slots = slots[:0]
+// reset empties the table for the next parse, which is of no Document. It keeps the slots and the chunks that
+// fit the budget b, cleared only where this parse used them. What does not fit is dropped uncleared. It works in
+// place, since a parse of a short text would pay more for copies of the table than for its entries.
+func (t *memoTable[V]) reset(b *keepBudget) {
+	if b.keep(uint64(cap(t.slots)) * memoSlotBytes) {
+		clear(t.slots) // the positions this parse reached; the rest is clear already
+		t.slots = t.slots[:0]
 	} else {
-		slots = nil
+		t.slots = nil
 	}
-	// A new entry writes all of its cell, and a cell refers to nothing.
-	return memoTable[V]{slots: slots, cells: t.cells.keep(b, false), vals: t.vals.keep(b, true),
-		exts: t.exts.keep(b, true), rares: t.rares.keep(b, true)}
+	t.cells.reset(b, false) // a new entry writes all of its cell, and a cell refers to nothing
+	t.vals.reset(b, true)
+	t.exts.reset(b, true)
+	t.rares.reset(b, true)
+	t.base, t.doc, t.free, t.freeExt = 0, nil, [2]memoRef{}, 0
+	t.index, t.indexBytes, t.slotBytes, t.reach = nil, 0, 0, 0
+	t.one = [1]ExpID{}
 }
 
 const memoSlotBytes = uint64(unsafe.Sizeof(uint64(0)))
@@ -437,6 +447,14 @@ func (e memoHit[V]) valRef() memoRef {
 
 // value returns the value of the entry.
 func (e memoHit[V]) value() V {
+	if e.c.ref&(memoFormMask|memoRefMask) == 0 {
+		return *new(V)
+	}
+	return e.held()
+}
+
+// held is value for an entry with a slot of vals or an extension.
+func (e memoHit[V]) held() V {
 	r := e.valRef()
 	if r == 0 {
 		return *new(V)
@@ -532,8 +550,16 @@ func (e memoHit[V]) present() uint32 {
 
 // recs returns the errors recovered in the call.
 func (e memoHit[V]) recs() recEntry {
+	if e.c.ref&memoFormMask != memoExtended {
+		return recEntry{}
+	}
+	return e.extRecs()
+}
+
+// extRecs is recs for an entry with an extension.
+func (e memoHit[V]) extRecs() recEntry {
 	x := e.ext()
-	if x == nil || x.rare == 0 {
+	if x.rare == 0 {
 		return recEntry{}
 	}
 	r := e.t.rareOf(x)
@@ -819,6 +845,16 @@ func (t *memoTable[V]) plainSlot(i int) *uint64 {
 	return nil
 }
 
+// vacant reports that a table without chunks holds no entry at the position pos, so that a lookup there finds
+// none: most that miss are past the last position with an entry. It answers them without a key and without a
+// call; false says nothing.
+func (t *memoTable[V]) vacant(pos int) bool {
+	if i := pos - t.base; uint(i) < uint(len(t.slots)) {
+		return t.slots[i] == 0
+	}
+	return t.doc == nil
+}
+
 // heldSlot is needSlot for a slot in the plain chunk found last, and nil for any other.
 func (t *memoTable[V]) heldSlot(i int) *uint64 {
 	d := t.doc
@@ -840,8 +876,12 @@ func (t *memoTable[V]) needSlot(i, positions int) *uint64 {
 	if t.doc != nil {
 		return t.doc.need(i, positions)
 	}
-	if head := t.plainSlot(i); head != nil {
-		return head
+	if n := len(t.slots); i < cap(t.slots) {
+		if i >= n {
+			t.slots = t.slots[:i+1]
+			t.slotBytes += uint64(i+1-n) * memoSlotBytes
+		}
+		return &t.slots[i]
 	}
 	var added int
 	t.slots, added = growSlots(t.slots, i, positions)
@@ -967,6 +1007,14 @@ func (t *memoTable[V]) get(pos int, k *memoKey, gen uint32) memoHit[V] {
 		return memoHit[V]{}
 	}
 	packed := k.packed()
+	if first := *head; len(k.env) == 0 {
+		// Most hits are the first entry of the list, without an extension: its cell alone has the whole key
+		// (a wide one needs an extension), and only an entry with one can be out of reach.
+		c := t.cellOf(first)
+		if c.key>>memoRefBits == packed && c.ref&memoFormMask != memoExtended && !memoLagged(c, gen) {
+			return memoHit[V]{t, c, memoRef(first & memoRefMask), pos}
+		}
+	}
 	link, c := t.find(head, k, packed, gen)
 	if c != nil {
 		return memoHit[V]{t, c, memoRef(*link & memoRefMask), pos}
@@ -1162,17 +1210,17 @@ func (t *memoTable[V]) write(c *memoCell, next uint64, d *memoDraft[V], k *memoK
 				ref |= val | memoValued
 			}
 		} else {
-			if c = t.cells.next(); c == nil {
-				c = t.cells.grow()
+			if c = t.cells.takeInBlock(); c == nil {
+				c = t.cells.takeBlock()
 			}
-			r = memoRef(t.cells.n)
+			r = t.cells.next - 1
 			if list == 1 {
-				x := t.vals.next()
+				x := t.vals.takeInBlock()
 				if x == nil {
-					x = t.vals.grow()
+					x = t.vals.takeBlock()
 				}
 				*x = d.v
-				ref |= t.vals.n | memoValued
+				ref |= uint64(t.vals.next-1) | memoValued
 			}
 		}
 	}

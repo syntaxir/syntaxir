@@ -71,9 +71,9 @@ func (t *MemoTable) Counts() (live, retired int) { return t.counts() }
 // Reset empties the memo for another parse, keeping of its storage what fits the budget b: that of the
 // table, then the record of first calls.
 func (t *MemoTable) Reset(b *KeepBudget) {
-	kept := t.keep(b)
+	t.memoTable.reset(b)
 	t.firstCalls.reset(b)
-	*t = MemoTable{memoTable: kept, firstCalls: t.firstCalls}
+	t.assignments = 0
 }
 
 // Prune discards the entries at positions before pos.

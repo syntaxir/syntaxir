@@ -93,7 +93,7 @@ func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 			t.Fatalf("entries that reuse retired ones took new records: %d bytes, %d before", tab.tableBytes(), bytes)
 		}
 	}
-	if n := tab.cells.n + tab.exts.n + tab.rares.n; n > 4 {
+	if n := max(tab.cells.next, 1) + max(tab.exts.next, 1) + max(tab.rares.next, 1) - 3; n > 4 {
 		t.Fatalf("one entry at a time took %d records", n)
 	}
 }

@@ -37,6 +37,11 @@ A distance does not change when an edit moves the entry, so an edit costs an ent
 for a value until the value is reused. A lookup applies the pending edits from the last back to the first, because it
 knows where the entry is after all of them.
 
+A parse from scratch must not pay for what only a Document needs, and most of its lookups find nothing. So a parser
+asks first, without a call and before it builds a key, whether the position has an entry, and only a table with chunks
+looks for one there. A lookup then reads the first entry of the list, and takes it if its cell has the whole key. An
+empty table keeps its storage in place for the next parse instead of being copied.
+
 The engine and the Node and typed parsers of generated Go share the table. The heads of the chains are in the slots of
 the Document. Where at most a quarter of the positions of a chunk have entries, it keeps slots for these positions
 only; elsewhere it keeps one of 8 bytes for each position.
@@ -88,6 +93,26 @@ one digit and parses; the last three columns are its change.
 | JSON | generated Go | 173.4 M | 169.8 M | −2.1% | −0.3% | −0.6% | −0.6% |
 | JSON | closures | 280.0 M | 262.9 M | −6.1% | −19.7% | −18.2% | −17.9% |
 | JSON | bytecode | 356.8 M | 339.8 M | −4.8% | −16.1% | −14.8% | −14.7% |
+
+Parses from scratch of 15,000 to 84,000 characters, and of the examples of the two calculators, counted in the same way
+against the entries and slots before:
+
+| Text | Recognize | Nodes | Typed values | Closures | Bytecode |
+|:--|--:|--:|--:|--:|--:|
+| Left-recursive calculator | −4.2% | −1.5% | **+2.9%** | −2.4% | −1.6% |
+| Its examples | −5.5% | −2.0% | −1.5% | −1.7% | −1.1% |
+| Calculator | −0.8% | +0.2% | +0.1% | 0.0% | +0.1% |
+| Its examples | −0.2% | 0.0% | +0.7% | −0.2% | +0.1% |
+| Minilang | −3.4% | −1.8% | −0.1% | −1.4% | −0.8% |
+| CSV | −0.2% | 0.0% | −0.1% | −0.1% | 0.0% |
+| JSON | 0.0% | +0.1% | −0.8% | +0.1% | 0.0% |
+| XML | +0.3% | −0.1% | −0.2% | 0.0% | 0.0% |
+| Outline | −0.5% | +0.1% | −0.3% | +0.3% | 0.0% |
+
+Two counts of one build differ by up to 0.4%. The rise for typed values of the left-recursive calculator is about 70
+instructions for each of its 15,390 stores. A parse allocates as much as before, so the likely reason is the store: a
+typed value is an interface of 16 bytes, which goes through the draft to the slot for values, where the call filled
+its entry in place before.
 
 The time of the first parse of a Document of 10,000 lines on an Apple M5 Max, over 20 builds with the functions in other
 places: the median of the paired changes and its 95% interval. The third column compares with the same slots and the

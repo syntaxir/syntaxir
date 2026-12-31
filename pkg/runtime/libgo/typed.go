@@ -1331,7 +1331,7 @@ func (p *TParser) recycle() {
 	q := p.Parser
 	q.Observation.release()
 	b := newKeepBudget()
-	tmemo := p.tmemo.keep(&b)
+	p.tmemo.reset(&b)
 	p.nodes.reset(&b)
 	p.vals.reset(&b)
 	p.cframes.reset(&b)
@@ -1353,7 +1353,7 @@ func (p *TParser) recycle() {
 	cold := keepRunCold(&b, q.runCold)
 	*q = Parser{idx: idx, exp: exp, arena: arena, runCold: cold}
 	q.memo = memo
-	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, tmemo: tmemo,
+	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, tmemo: p.tmemo,
 		nodes: p.nodes, vals: p.vals, cframes: p.cframes, fields: p.fields, matches: p.matches, matchesV: p.matchesV, stacks: stacks}
 }
 
@@ -1655,6 +1655,9 @@ func (p *TParser) slotFrame(n int) *TCaptureFrame { return p.cframes.open(n) }
 // memoGet is Parser.memoGet for the memo of typed results.
 func (p *TParser) memoGet(rule, pos, min int, key []any, ident bool) memoHit[any] {
 	p.use(featureMemo)
+	if p.tmemo.vacant(pos) {
+		return memoHit[any]{}
+	}
 	return p.tmemo.get(pos, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen)
 }
 

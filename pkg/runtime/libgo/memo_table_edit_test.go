@@ -90,6 +90,9 @@ func TestMemoTableFollowsEdits(t *testing.T) {
 		lookup := func(r int, w *editModel) {
 			// The model says where the entry would be; one that an edit removed is nowhere.
 			e := m.get(w.pos, &memoKey{rule: int32(r)}, uint32(len(log)))
+			if e.found() && m.vacant(w.pos) {
+				t.Fatalf("seed %d, %d edits: position %d has rule %d and reports no entry", seed, len(log), w.pos, r)
+			}
 			found := e.found() && advanceEntry(e, e.pos, log)
 			late := len(log)-w.applied > pendingEditLimit
 			if want := w.valid && !late; found != want {

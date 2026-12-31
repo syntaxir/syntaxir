@@ -71,10 +71,12 @@ var memoTableMutants = []struct {
 	{goMutant{"a join keeps a result of a lookahead", "memo_table.go", "joinCopies", "&& !hit(*drop).silent()", "&& false"}, "TestSpliceKeepsOneEntryOfEachKey"},
 	{goMutant{"a join drops a cell", "memo_table.go", "joinCopies", "t.retire(*drop, memoRef((*drop).key&memoRefMask))", ""}, "TestSpliceKeepsOneEntryOfEachKey"},
 	{goMutant{"an entry hashes its key again", "memo_table.go", "hash", "x.hash = k.hash()", "return k.hash()"}, "TestDeletionsKeepOneHashedEntryOfEachKey"},
-	{goMutant{"a kept list names the blocks of dropped chunks", "memo_table.go", "keep", "clear(s.blocks)", ""}, "TestMemoTableKeepBudget"},
+	{goMutant{"a kept list names the blocks of dropped chunks", "memo_table.go", "reset", "clear(s.blocks)", ""}, "TestMemoTableKeepBudget"},
 	{goMutant{"the list of the blocks is not counted", "memo_table.go", "directory", "uint64(cap(s.blocks))*uint64(unsafe.Sizeof(s.blocks[0])) + ", ""}, "TestMemoTableKeepBudget"},
 	{goMutant{"a Document leaves its chunks open", "memo_table.go", "endParse", "t.doc.close()", ""}, "TestDocumentKeepsNoIndex"},
 	{goMutant{"a store takes the slot of a lookup", "memo_table.go", "store", "head = t.heldSlot(i); head", "head = t.slot(i); head"}, "TestMemoTableMarksEveryStore"},
+	{goMutant{"a table with chunks reports no entry", "memo_table.go", "vacant", "return t.doc == nil", "return true"}, "TestMemoTableFollowsEdits"},
+	{goMutant{"a lookup takes the first entry past the limit of edits", "memo_table.go", "get", "&& !memoLagged(c, gen)", ""}, "TestMemoTableMarksEveryStore"},
 	{goMutant{"a store does not mark its position", "memo_table.go", "heldSlot", "d.marks[w].mask |= 1 << (j & 63)", ""}, "TestMemoTableMarksEveryStore"},
 	{goMutant{"a lookup leaves the slot of a chain that it empties", "memo_table.go", "get", "t.dropSlot(i)", ""}, "TestMemoTableMarksEveryStore"},
 	{goMutant{"an entry that an edit moves takes the slot of a lookup", "memo_table.go", "splice", "head := t.doc.need(pos, t.doc.n)", "head := t.doc.at(pos)"}, "TestMemoTableMarksEveryStore"},
@@ -112,9 +114,9 @@ func (m goMutant) memoLib(t *testing.T) string {
 	t.Helper()
 	head := "func (e memoHit[V]) "
 	switch m.fn {
-	case "write", "store", "retire", "heldSlot", "get", "splice", "outOfReach", "dropIndexes", "endParse", "joinCopies", "hash":
+	case "write", "store", "retire", "heldSlot", "vacant", "get", "splice", "outOfReach", "dropIndexes", "endParse", "joinCopies", "hash":
 		head = "func (t *memoTable[V]) "
-	case "keep", "directory":
+	case "reset", "directory":
 		head = "func (s *memoSlab[T]) "
 	case "take":
 		head = "func (d *docSlots[S]) "

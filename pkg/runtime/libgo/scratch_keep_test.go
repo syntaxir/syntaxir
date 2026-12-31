@@ -1,6 +1,7 @@
 package libgo
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 	"unsafe"
@@ -69,8 +70,7 @@ func TestMemoTableKeepBudget(t *testing.T) {
 	}
 	cells := uint64(64+64+128+256+512+1024) * uint64(unsafe.Sizeof(memoCell{}))
 	b := keepBudget{left: uint64(cap(m.slots))*memoSlotBytes + m.cells.directory() + cells + m.vals.directory() + 1024*ptrBytes}
-	kept := m.keep(&b)
-	m = &kept
+	m.reset(&b)
 	if len(m.cells.chunks) != 6 || len(m.vals.chunks) != 5 || m.slots == nil || len(m.slots) != 0 {
 		t.Fatalf("kept %d chunks of cells and %d of values, slots %v", len(m.cells.chunks), len(m.vals.chunks), m.slots)
 	}
@@ -105,11 +105,33 @@ func TestMemoTableKeepBudget(t *testing.T) {
 	m, node = memoTableOf(entries)
 	chunks = slices.Clone(m.vals.chunks)
 	b = keepBudget{left: uint64(cap(m.slots)) * memoSlotBytes}
-	if kept := m.keep(&b); kept.cells.chunks != nil || kept.vals.chunks != nil {
+	if m.reset(&b); m.cells.chunks != nil || m.vals.chunks != nil {
 		t.Fatal("chunks kept without their directory")
 	}
 	if chunks[0][1] != node || chunks[1][0] != node {
 		t.Fatal("a dropped chunk was cleared")
+	}
+}
+
+// TestMemoTableResetsEveryField checks that a table that a parse of a Document used is, after its reset, a new one
+// but for the slots and chunks that it keeps: reset names each field, and must name one that is added.
+func TestMemoTableResetsEveryField(t *testing.T) {
+	m, _ := memoTableOf(100)
+	m.base, m.doc, m.free, m.freeExt = 1, &docSlots[uint64]{}, [2]memoRef{1, 2}, 3
+	m.index, m.indexBytes, m.slotBytes, m.reach = map[int]memoIndex[memoCell]{}, 4, 5, 6
+	m.one = [1]ExpID{7}
+	v := reflect.ValueOf(m).Elem()
+	for i := range v.NumField() {
+		if v.Field(i).Kind() != reflect.Struct && v.Field(i).IsZero() {
+			t.Fatalf("the test leaves the field %s zero", v.Type().Field(i).Name)
+		}
+	}
+	b := newKeepBudget()
+	m.reset(&b)
+	m.slots = nil
+	m.cells.chunks, m.cells.blocks, m.vals.chunks, m.vals.blocks = nil, nil, nil, nil
+	if !v.IsZero() {
+		t.Fatalf("the reset table keeps more than its storage: %+v", *m)
 	}
 }
 
