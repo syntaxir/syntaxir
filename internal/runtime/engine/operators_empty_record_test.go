@@ -3,6 +3,7 @@ package engine
 import (
 	"testing"
 
+	"syntaxir.dev/sxir/internal/runtime/state"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -11,14 +12,19 @@ import (
 // (codegentest.EmptyRecordPair): the results after an Operators Rule whose last level took a recorded
 // failure are those after another rule that matches the same text. The compute units of each parse and
 // recognition are the same on every backend; those of generated parsers are compared with the engine's by
-// the tests of the generators.
+// the tests of the generators. The reference build without budget controls counts no units, so there the
+// test compares the results only.
 func TestOperatorsEmptyRecordEnds(t *testing.T) {
 	t.Parallel()
 	// parse returns the result of a parse and the units of the parse and of the recognition.
 	parse := func(prog *Program, in string, b Backend) (string, [2]uint64) {
 		var units [2]uint64
-		n, err := prog.ParseWith("", in, ParseOptions{Backend: b, ComputeReport: &units[0]})
-		_, rerr := prog.ParseWith("", in, ParseOptions{Backend: b, Recognize: true, ComputeReport: &units[1]})
+		opts, ropts := ParseOptions{Backend: b}, ParseOptions{Backend: b, Recognize: true}
+		if state.BudgetControlsEnabled {
+			opts.ComputeReport, ropts.ComputeReport = &units[0], &units[1]
+		}
+		n, err := prog.ParseWith("", in, opts)
+		_, rerr := prog.ParseWith("", in, ropts)
 		if (err == nil) != (rerr == nil) {
 			t.Errorf("%q with %v: the parse gives %v, the recognition %v", in, b, err, rerr)
 		}
