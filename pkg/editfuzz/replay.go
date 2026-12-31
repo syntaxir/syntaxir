@@ -417,8 +417,9 @@ func (r *replayer) check(event int) *Mismatch {
 		}
 		return r.mismatch(event, text, path, docPanic, freshPanic)
 	}
-	// A Document reuses earlier work and spends less budget than a fresh parse, so an exhausted
-	// budget on either side says nothing about the results: only parses that both complete compare.
+	// A Document reuses earlier work and mostly spends less budget than a fresh parse, though it can
+	// spend more, so an exhausted budget on either side says nothing about the results: only parses
+	// that both complete compare.
 	if budgetExhausted(docErr) || budgetExhausted(freshErr) {
 		r.checks.Skipped++
 		return nil

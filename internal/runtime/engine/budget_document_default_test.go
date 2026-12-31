@@ -53,8 +53,8 @@ func insertEvery(count, stride int) func(*testing.T, *document.Document) {
 	}
 }
 
-// A Document parse under the default limits succeeds whenever a parse of the same text from scratch
-// does, whatever edits are pending, and returns what that parse returns.
+// A Document parse of this grammar under the default limits succeeds where a parse of the same text
+// from scratch does, whatever edits are pending, and returns what that parse returns.
 func TestBudgetDocumentDefaultSucceedsWhereFreshDoes(t *testing.T) {
 	t.Parallel()
 	prog := mustCompile(t, docLines)
