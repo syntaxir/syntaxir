@@ -1124,7 +1124,9 @@ type Parser struct {
 	skipBytes  uint64
 	// scanTables are the records of the walks of scan sites by site, scanCold whether each site is hot,
 	// by 2*site, plus 1 in a lookahead, and scanWalk the walk that ScanReach reached (scan_sites.go).
+	// scanRoom is the room of each table (roomAtPrune).
 	scanTables []map[int]scanRecord
+	scanRoom   []int
 	scanCold   []scanCold
 	scanWalk   scanWalk
 	// Stream is set only by ParseStream: positions then index its buffer.

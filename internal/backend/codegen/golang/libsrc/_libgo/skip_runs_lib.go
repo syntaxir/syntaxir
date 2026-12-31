@@ -26,11 +26,10 @@ type recVals struct {
 	tvals valSuffix[any]
 }
 
-// valBytes returns the bytes of the buffers of the elements of r that seen does not have, and adds
-// them to seen (recountSkipBytes).
-func (r *skipRecord) valBytes(seen map[any]struct{}) uint64 {
-	return r.vals.nodes.bufBytes(seen) + r.vals.tvals.bufBytes(seen)
-}
+// holdVals adds r to the records that share the buffers of its elements, and dropVals removes it. They return
+// the bytes of the buffers that r is the first and the last one to hold (holdings).
+func (r *skipRecord) holdVals() uint64 { return r.vals.nodes.hold() + r.vals.tvals.hold() }
+func (r *skipRecord) dropVals() uint64 { return r.vals.nodes.drop() + r.vals.tvals.drop() }
 
 // skipVals are the elements of a walk: nodes in a Node parse, tvals in a typed one (typed).
 type skipVals struct {

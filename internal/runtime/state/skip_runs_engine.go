@@ -28,9 +28,10 @@ func (p *Parser) PruneSkipRecords(pos int) { p.pruneSkipRecords(pos) }
 // recVals are the elements of a record: the nodes of the engine's values.
 type recVals = valSuffix[*valueimpl.Node]
 
-// valBytes returns the bytes of the buffer of the elements of r unless seen has it, and adds it to
-// seen (recountSkipBytes).
-func (r *skipRecord) valBytes(seen map[any]struct{}) uint64 { return r.vals.bufBytes(seen) }
+// holdVals adds r to the records that share the buffer of its elements, and dropVals removes it. They return the
+// bytes of the buffer if r is the first and the last one to hold it (holdings).
+func (r *skipRecord) holdVals() uint64 { return r.vals.hold() }
+func (r *skipRecord) dropVals() uint64 { return r.vals.drop() }
 
 // skipVals are the elements of a walk: the nodes of the engine's values.
 type skipVals = walkVals[*valueimpl.Node]

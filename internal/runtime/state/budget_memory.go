@@ -176,6 +176,9 @@ func (c *BudgetControl) memoryLimit() uint64 { return c.Limits.Memory }
 // (DiagnosticTail), so that the memo holds the errors themselves.
 func (p *Parser) diagnosticLimited() bool { return p.DiagnosticTail.Limit > 0 }
 
+// holdMemo makes the entries of the memo tell h what they hold.
+func (p *Parser) holdMemo(h *holdings) { p.Memo.holds = h }
+
 // eachMemoHolder calls f with the recovered errors and the key values of each memo entry.
 func (p *Parser) eachMemoHolder(f func(errs recEntry, env []any)) {
 	p.Memo.each(func(e memoHit[*valueimpl.Node]) { f(e.recs(), e.key().env) })

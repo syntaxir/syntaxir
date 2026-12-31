@@ -91,7 +91,7 @@ func (p *Parser) ScanStore(site, start, examined, count int, kids []*valueimpl.N
 		if i >= len(p.skipTables) {
 			p.skipTables = append(p.skipTables, make([]*skipSlots, i+1-len(p.skipTables))...)
 		}
-		s = &skipSlots{}
+		s = p.newSkipSlots()
 		p.skipTables[i] = s
 	}
 	rec := skipRecord{end: p.Pos, far: count, from: start, examined: examined, state: skipRecorded}

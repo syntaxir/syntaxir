@@ -170,7 +170,7 @@ func (p *Parser) skipTable() *skipSlots {
 		if w.table >= len(p.skipTables) {
 			p.skipTables = append(p.skipTables, make([]*skipSlots, w.table+1-len(p.skipTables))...)
 		}
-		w.slots = &skipSlots{}
+		w.slots = p.newSkipSlots()
 		p.skipTables[w.table] = w.slots
 	}
 	return w.slots
@@ -416,42 +416,13 @@ func (p *Parser) walkBind() []any {
 }
 
 // pruneSkipRecords drops the records of the positions before pos, where a stream that committed at
-// pos never parses again, and recounts what the records that remain hold (recountSkipBytes).
-func (p *Parser) pruneSkipRecords(pos int) {
+// pos never parses again, and recounts what the records that remain hold (recountSkipBytes). It returns
+// its steps, which skipSlots.drop bounds for each site.
+func (p *Parser) pruneSkipRecords(pos int) (steps int) {
 	for _, s := range p.skipTables {
 		if s != nil {
-			s.drop(pos)
+			steps += s.drop(pos)
 		}
 	}
-	p.recountSkipBytes()
-}
-
-// recountSkipBytes replaces skipBytes, under a memory limit, with what the records of the skip tables
-// hold: the buffers of elements that they share, each once, and the error entries that each made.
-// skipBytes counts each buffer and entry where a walk makes it, and nothing takes them off when the
-// records that hold them are dropped or stored over; a stream prunes its records with no walk in
-// progress, so the records hold all that skipBytes counts that is still held.
-func (p *Parser) recountSkipBytes() {
-	if !p.countsMemory() {
-		return
-	}
-	var n uint64
-	bufs := make(map[any]struct{})
-	count := func(r *skipRecord) {
-		n += uint64(r.errBytes) + r.valBytes(bufs)
-	}
-	for _, s := range p.skipTables {
-		if s == nil {
-			continue
-		}
-		for _, r := range s.recs {
-			count(&r)
-		}
-		for _, rs := range s.more {
-			for i := range rs {
-				count(&rs[i])
-			}
-		}
-	}
-	p.skipBytes = n
+	return steps + p.recountSkipBytes()
 }

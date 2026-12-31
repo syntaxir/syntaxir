@@ -37,3 +37,15 @@ func (b *keepBudget) chunks(n int, size uint64) int {
 	b.left -= k * size
 	return int(k)
 }
+
+// clearSpare clears the room of the stack s that it does not use, so that a stream keeps none of what it
+// delivered, and returns s and its steps. A room of more than mapRoomKept elements and four times what s uses goes
+// instead, so that a stack that was once deep costs one prune and not each later one: the elements that made the
+// room pay for the copy of those in use.
+func clearSpare[T any](s []T) ([]T, int) {
+	if cap(s) > mapRoomKept && cap(s) > 4*len(s) {
+		return append(make([]T, 0, len(s)), s...), len(s)
+	}
+	clear(s[len(s):cap(s)])
+	return s, cap(s) - len(s)
+}

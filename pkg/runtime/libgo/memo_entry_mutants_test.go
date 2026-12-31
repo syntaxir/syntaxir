@@ -65,7 +65,7 @@ var memoTableMutants = []struct {
 	{goMutant{"an entry that read before its position moves", "memo_table.go", "splice", "&& !e.before()", ""}, "TestMemoTableFollowsEdits"},
 	{goMutant{"an entry with errors moves", "memo_table.go", "movable", "&& e.recs().None()", ""}, "TestMemoTableFollowsEdits"},
 	{goMutant{"an entry of an assignment of an earlier parse stays", "memo_table.go", "outOfReach", "a.stamp <= t.reach", "a.stamp < 0"}, "TestEntriesOutOfReach"},
-	{goMutant{"a Document keeps its indexes", "memo_table.go", "dropIndexes", "t.index, t.indexBytes = nil, 0", ""}, "TestDocumentKeepsNoIndex"},
+	{goMutant{"a Document keeps its indexes", "memo_table.go", "dropIndexes", "t.index, t.indexBytes, t.indexRoom = nil, 0, 0", ""}, "TestDocumentKeepsNoIndex"},
 	{goMutant{"a deletion keeps two entries of one key", "memo_table.go", "splice", "ed.end+ed.delta == ed.start", "ed.end+ed.delta < 0"}, "TestSpliceKeepsOneEntryOfEachKey"},
 	{goMutant{"a joined entry keeps its present set only", "memo_table.go", "joinCopies", "hit(keep).present() | hit(*drop).present()", "hit(keep).present()"}, "TestSpliceKeepsOneEntryOfEachKey"},
 	{goMutant{"a join keeps a result of a lookahead", "memo_table.go", "joinCopies", "&& !hit(*drop).silent()", "&& false"}, "TestSpliceKeepsOneEntryOfEachKey"},

@@ -1,6 +1,9 @@
 package libgo
 
-import "unsafe"
+import (
+	"math/bits"
+	"unsafe"
+)
 
 // The records of the walks of skip-run sites (skip_walks.go; see "Skip Runs" in spec/runtime/parsing.md
 // and the proofs in spec/proofs/skip-runs.md). The slot of a position in the table of a site is fresh,
@@ -89,9 +92,28 @@ type skipSlots struct {
 	// more holds the records whose key shares the hash of the one in recs but not its values.
 	more  map[skipKey][]skipRecord
 	floor int
+	// keyed reports that the records are keyed by the variables. hashes then lists the hash of the key of each
+	// record at each position, from the first drop on, which finds the records of a position by it: a parse
+	// that drops nothing makes no list. Keys that share a hash list it once each, so that the memory count does
+	// not depend on the hashes.
+	keyed  bool
+	hashes map[int]skipHashes
 	// expBytes counts the expectations of the records stored, the values of their keys and bindings,
-	// and the records in more (skipRecordBytes), for the memory limit.
+	// the records in more (skipRecordBytes) and the hashes, for the memory limit.
 	expBytes uint64
+	// holds are the holdings of the parse, nil before a prune makes them.
+	holds *holdings
+}
+
+// skipHashes are the hashes of the keys of the records at a position, nearly always one.
+type skipHashes struct {
+	first uint64
+	more  []uint64
+}
+
+// bytes returns what the memory limit counts for the hashes and their position.
+func (h skipHashes) bytes() uint64 {
+	return uint64(unsafe.Sizeof(0)+unsafe.Sizeof(skipHashes{})) + uint64(len(h.more))*8
 }
 
 // marked reports whether the slot of pos is not fresh. s may be nil, with every slot fresh.
@@ -170,8 +192,15 @@ func (p *Parser) putSkip(s *skipSlots, pos int, k walkKey, r skipRecord) {
 			// record without values only until a walk with values records it, and never after.
 			return
 		}
+		s.hold(&r)
 		if ok {
 			s.expBytes -= old.countedBytes()
+			s.release(&old)
+		} else if len(k.vals) > 0 {
+			s.keyed = true
+			if s.hashes != nil {
+				s.addHash(sk)
+			}
 		}
 		s.recs[sk] = r
 		s.expBytes += r.countedBytes()
@@ -195,39 +224,141 @@ func (p *Parser) putMore(s *skipSlots, sk skipKey, r skipRecord) {
 		if p.memoKeyEqual(old.key, r.key) {
 			if !old.list || r.list {
 				s.expBytes += r.countedBytes() - old.countedBytes()
+				s.hold(&r)
+				s.release(&old)
 				rs[i] = r
 			}
 			return
 		}
 	}
+	s.hold(&r)
 	s.more[sk] = append(rs, r)
+	if s.hashes != nil {
+		s.addHash(sk)
+	}
 	s.expBytes += r.countedBytes() + skipRecordBytes
 }
 
-// drop drops the slots of the positions before pos: the words of bits wholly before it and every
-// record of a position before it, so after a drop all records held are at or after its floor. Its
-// cost is that of the records held, which a stream pays once a window, when it prunes its memo.
-// expBytes forgets what the removed records held.
-func (s *skipSlots) drop(pos int) {
+// drop drops the slots of the positions before pos and every record of a position before it, so after a drop
+// all records held are at or after its floor. expBytes forgets what the removed records held.
+//
+// It returns its steps: one for each word of bits up to pos, and one for each slot and record dropped, however
+// many stay. The first drop of a site keyed by the variables walks the records once besides, to list their
+// hashes by position (hashes); their stores pay for it.
+func (s *skipSlots) drop(pos int) (steps int) {
 	if pos <= s.floor {
-		return
+		return 0
 	}
 	s.floor = pos
+	if s.keyed && s.hashes == nil {
+		s.hashes = make(map[int]skipHashes)
+		for k := range s.recs {
+			for range 1 + len(s.more[k]) {
+				steps++
+				s.addHash(k)
+			}
+		}
+	}
+	end := min(pos-s.base, 64*len(s.marks))
+	for w := 0; 64*w < end; w++ {
+		steps++
+		in := ^uint64(0)
+		if n := end - 64*w; n < 64 {
+			in = 1<<n - 1
+		}
+		for word := s.marks[w] & in; word != 0; word &= word - 1 {
+			steps += 1 + s.dropAt(s.base+64*w+bits.TrailingZeros64(word))
+		}
+		s.marks[w] &^= in
+	}
 	if k := min((pos-s.base)>>6, len(s.marks)); k > 0 {
 		s.marks, s.base = s.marks[k:], s.base+64*k
 	}
-	for k, r := range s.recs {
-		if k.pos < pos {
-			s.expBytes -= r.countedBytes()
-			delete(s.recs, k)
+	return steps
+}
+
+// dropAt drops the records of the position pos and returns their number.
+func (s *skipSlots) dropAt(pos int) (n int) {
+	if len(s.recs) == 0 {
+		return 0
+	}
+	if !s.keyed {
+		return s.dropKey(skipKey{pos: pos})
+	}
+	hs, ok := s.hashes[pos]
+	if !ok {
+		return 0
+	}
+	n = s.dropKey(skipKey{pos, hs.first})
+	for _, h := range hs.more {
+		n += s.dropKey(skipKey{pos, h})
+	}
+	delete(s.hashes, pos)
+	s.expBytes -= hs.bytes()
+	return n
+}
+
+// dropKey drops the records stored under k and returns their number, 0 if they went already.
+func (s *skipSlots) dropKey(k skipKey) (n int) {
+	r, ok := s.recs[k]
+	if !ok {
+		return 0
+	}
+	s.expBytes -= r.countedBytes()
+	s.release(&r)
+	delete(s.recs, k)
+	if len(s.more) == 0 {
+		return 1
+	}
+	rs := s.more[k]
+	for i := range rs {
+		s.expBytes -= rs[i].countedBytes() + skipRecordBytes
+		s.release(&rs[i])
+	}
+	delete(s.more, k)
+	return 1 + len(rs)
+}
+
+// addHash lists the hash of k among those of its position.
+func (s *skipSlots) addHash(k skipKey) {
+	hs, ok := s.hashes[k.pos]
+	if ok {
+		s.expBytes -= hs.bytes()
+		hs.more = append(hs.more, k.h)
+	} else {
+		hs.first = k.h
+	}
+	s.hashes[k.pos] = hs
+	s.expBytes += hs.bytes()
+}
+
+// hold and release tell the holdings of the parse, if a prune made them, of a record stored and of one dropped.
+func (s *skipSlots) hold(r *skipRecord) {
+	if s.holds != nil {
+		s.holds.holdSkip(r)
+	}
+}
+
+func (s *skipSlots) release(r *skipRecord) {
+	if s.holds != nil {
+		s.holds.dropSkip(r)
+	}
+}
+
+// each calls f with every record of s, which may be nil, and returns their number.
+func (s *skipSlots) each(f func(r *skipRecord)) (n int) {
+	if s == nil {
+		return 0
+	}
+	for _, r := range s.recs {
+		n++
+		f(&r)
+	}
+	for _, rs := range s.more {
+		for i := range rs {
+			n++
+			f(&rs[i])
 		}
 	}
-	for k, rs := range s.more {
-		if k.pos < pos {
-			for i := range rs {
-				s.expBytes -= rs[i].countedBytes() + skipRecordBytes
-			}
-			delete(s.more, k)
-		}
-	}
+	return n
 }

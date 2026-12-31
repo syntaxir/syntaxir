@@ -34,7 +34,7 @@ func (p *Parser) streamRelease() {
 // do not survive indefinitely in a small stream.
 func (p *Parser) streamDropRecords(pos int) {
 	if StreamUndoCleanup {
-		clear(p.Trail[:cap(p.Trail)])
+		p.Trail, _ = clearSpare(p.Trail)
 	}
 	if StreamStackCleanup && p.Backend != nil {
 		p.Backend.ClearInactive()

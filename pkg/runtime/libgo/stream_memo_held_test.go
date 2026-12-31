@@ -66,7 +66,7 @@ func TestStreamMemoHeldAcrossCommit(t *testing.T) {
 		p.Recovered = p.Recovered[:2]
 		s := &skipSlots{}
 		p.skipTables = []*skipSlots{s}
-		s.recs = map[skipKey]skipRecord{{pos: 1700}: {state: skipRecorded, errs: &skipOnly}}
+		p.putSkip(s, 1700, walkKey{}, skipRecord{state: skipRecorded, errs: &skipOnly})
 		keys := 3 * anyBytes // the keys of the entries at 1500 and 1600
 		lists := listBytes(kept) + listBytes(recordOnly) + listBytes(skipOnly)
 		all := lists + listBytes(gone) + keys + 3*anyBytes

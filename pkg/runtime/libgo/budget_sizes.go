@@ -60,6 +60,8 @@ type memoryCounts struct {
 	// retired lists them by commit, oldest first, with the highest position of any memo entry or
 	// skip record stored by then (memoHigh).
 	retired []retiredBytes
+	// released is the number of the commits at the front of retired whose bytes a prune returned.
+	released int
 	// memoHigh is the highest position at which a memo entry or skip record has been stored.
 	memoHigh int
 }
@@ -102,13 +104,23 @@ func (m *memoryCounts) noteStored(pos int) {
 // entry or skip record stored before that commit and starting at pos or later, and no such holder
 // exists if the highest position stored by then is below pos. Commits are in order and the highest
 // position never falls, so the commits to return are the oldest ones.
-func (m *memoryCounts) releaseRetired(pos int) {
-	n := 0
+//
+// The commits returned stay in front of the list until at least as many of them wait there as commits are
+// left, which then move to its start, so each commit returned pays for the move of at most one. releaseRetired
+// returns its steps.
+func (m *memoryCounts) releaseRetired(pos int) (steps int) {
+	n := m.released
 	for n < len(m.retired) && m.retired[n].high < pos {
 		m.pending -= min(m.pending, m.retired[n].bytes)
 		n++
+		steps++
 	}
-	m.retired = m.retired[:copy(m.retired, m.retired[n:])]
+	if rest := m.retired[n:]; n >= len(rest) {
+		steps += len(rest)
+		m.retired, n = m.retired[:copy(m.retired, rest)], 0
+	}
+	m.released = n
+	return steps
 }
 
 // chargeMemoHeld charges n bytes that memo entries or the record of recovered errors keep: a list

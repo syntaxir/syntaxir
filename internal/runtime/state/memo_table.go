@@ -27,6 +27,9 @@ import (
 type memoTable[V comparable] struct {
 	// slots holds the first entry of the chain of each position from base on, as a link (memoCell.key).
 	slots []uint64
+	// front holds the empty slots of the same array before those of slots, which the prunes of a stream left
+	// there (prune). Its capacity is the whole array.
+	front []uint64
 	// base is the position of the first slot: the floor of a stream's memo (prune), below which lookups
 	// find nothing and stores keep nothing, and 0 otherwise.
 	base int
@@ -40,16 +43,21 @@ type memoTable[V comparable] struct {
 	free [2]memoRef
 	// freeExt links the extensions that no entry uses through memoExt.valEnv.
 	freeExt memoRef
-	// index holds the hash index of each slot whose chain is longer than a lookup walks (memoScan).
+	// index holds the hash index of each position whose chain is longer than a lookup walks (memoScan).
 	// An index belongs to one parse (dropIndexes) and holds no stale entry (indexed).
 	index map[int]memoIndex[memoCell]
 	// indexBytes counts the bytes of index, for the memory limit (tableBytes).
 	indexBytes uint64
+	// indexRoom is the largest number of indexes that index had at a prune since it was made (roomAtPrune).
+	indexRoom int
 	// slotBytes counts the bytes of slots that the table has taken into use (tableBytes).
 	slotBytes uint64
 	// reach is the number of assignments that the Document had stamped when the parse started, 0 outside
 	// a Document and in its first parse: an entry whose key holds one of them is out of reach (outOfReach).
 	reach uint64
+	// holds are the holdings of the parse, which count the errors and keys that the entries hold, nil unless a
+	// prune under a memory limit made them.
+	holds *holdings
 	// one holds the expectation that memoHit.exps returns for an entry that keeps one in place.
 	one [1]ExpID
 }
@@ -327,18 +335,20 @@ func (s *memoSlab[T]) reset(b *keepBudget, clears bool) {
 // fit the budget b, cleared only where this parse used them. What does not fit is dropped uncleared. It works in
 // place, since a parse of a short text would pay more for copies of the table than for its entries.
 func (t *memoTable[V]) reset(b *keepBudget) {
-	if b.keep(uint64(cap(t.slots)) * memoSlotBytes) {
+	if b.keep(uint64(cap(t.front)) * memoSlotBytes) {
 		clear(t.slots) // the positions this parse reached; the rest is clear already
-		t.slots = t.slots[:0]
+		t.front = t.front[:0]
 	} else {
-		t.slots = nil
+		t.front = nil
 	}
+	t.slots = t.front
 	t.cells.reset(b, false) // a new entry writes all of its cell, and a cell refers to nothing
 	t.vals.reset(b, true)
 	t.exts.reset(b, true)
 	t.rares.reset(b, true)
 	t.base, t.doc, t.free, t.freeExt = 0, nil, [2]memoRef{}, 0
-	t.index, t.indexBytes, t.slotBytes, t.reach = nil, 0, 0, 0
+	t.index, t.indexBytes, t.indexRoom, t.slotBytes, t.reach = nil, 0, 0, 0, 0
+	t.holds = nil
 	t.one = [1]ExpID{}
 }
 
@@ -352,7 +362,7 @@ func (t *memoTable[V]) tableBytes() uint64 {
 
 // reserved returns the bytes of the storage of the table, in use or not (Document.CacheStats).
 func (t *memoTable[V]) reserved() uint64 {
-	return uint64(cap(t.slots))*memoSlotBytes + t.doc.bytes() + t.indexBytes +
+	return uint64(cap(t.front))*memoSlotBytes + t.doc.bytes() + t.indexBytes +
 		t.cells.reserved() + t.vals.reserved() + t.exts.reserved() + t.rares.reserved()
 }
 
@@ -411,6 +421,10 @@ func (e memoHit[V]) newExt() *memoExt {
 func (e memoHit[V]) dropExt(x *memoExt) {
 	t, c := e.t, e.c
 	r, val := c.ref&memoRefMask, x.valEnv&memoRefMask
+	if t.holds != nil {
+		t.holds.drop(e.extRecs())
+		t.holds.dropKey(x.env())
+	}
 	if x.rare != 0 {
 		*t.rareOf(x) = memoRare{}
 	}
@@ -887,6 +901,7 @@ func (t *memoTable[V]) needSlot(i, positions int) *uint64 {
 	}
 	var added int
 	t.slots, added = growSlots(t.slots, i, positions)
+	t.front = t.slots[:0]
 	t.slotBytes += uint64(added) * memoSlotBytes
 	return &t.slots[i]
 }
@@ -913,7 +928,7 @@ func (t *memoTable[V]) unlink(link *uint64, c *memoCell) {
 // dropIndexes drops the hash indexes of the table: a Document parse that ends drops its own (endParse), so that the
 // index of a position tells that this parse removed the stale entries of the chain (indexed), and a
 // Document retains none between its parses.
-func (t *memoTable[V]) dropIndexes() { t.index, t.indexBytes = nil, 0 }
+func (t *memoTable[V]) dropIndexes() { t.index, t.indexBytes, t.indexRoom = nil, 0, 0 }
 
 // endParse ends a parse of the Document of the table: it drops the indexes, and the slots take the form
 // that they keep until the next parse (docSlots.close).
@@ -959,7 +974,7 @@ func (t *memoTable[V]) indexed(i int, head, link *uint64, gen uint32) memoIndex[
 	if t.cellOf(*link) == nil {
 		return nil
 	}
-	if ix := t.index[i]; ix != nil {
+	if ix := t.index[t.base+i]; ix != nil {
 		return ix
 	}
 	for rest := link; ; {
@@ -976,7 +991,7 @@ func (t *memoTable[V]) indexed(i int, head, link *uint64, gen uint32) memoIndex[
 	if t.cellOf(*link) == nil {
 		return nil
 	}
-	return indexAt(&t.index, &t.indexBytes, i, t.cellOf(*head), func(c *memoCell) *memoCell { return t.cellOf(c.key) }, t.hash)
+	return indexAt(&t.index, &t.indexBytes, t.base+i, t.cellOf(*head), func(c *memoCell) *memoCell { return t.cellOf(c.key) }, t.hash)
 }
 
 // hash returns the hash of the key of c for the index of its chain and for a join of two chains
@@ -1173,7 +1188,7 @@ func (t *memoTable[V]) update(i int, head *uint64, c *memoCell, d *memoDraft[V],
 		t.write(c, c.key, d, k, packed, gen)
 		return
 	}
-	ix := t.index[i]
+	ix := t.index[t.base+i]
 	var slot uint32
 	if ix != nil {
 		slot, _ = ix.probe(t.hash(c), func(y *memoCell) bool { return y == c })
@@ -1272,6 +1287,10 @@ func (t *memoTable[V]) writeExt(c *memoCell, d *memoDraft[V], k *memoKey, packed
 	if len(k.env) != 0 || packed == memoWideKey {
 		e.setKeyExt(k, packed)
 	}
+	if t.holds != nil {
+		t.holds.hold(d.recs)
+		t.holds.holdKey(k.env)
+	}
 }
 
 // growSlots returns the slot array slots grown to hold slot i, and the number of slots it added, by
@@ -1294,34 +1313,40 @@ func growSlots(slots []uint64, i, positions int) ([]uint64, int) {
 	return grown, added
 }
 
-// prune discards the entries of the first k slots of a table of no Document, and moves the others
-// forward by k, with base. The bytes of the slots are returned; the entries go to the free lists, whose
-// reuse is not charged again.
-func (t *memoTable[V]) prune(k int) {
+// prune discards the entries of the first k slots of a table of no Document, and raises base by k. The bytes of
+// the slots are returned; the entries go to the free lists, whose reuse is not charged again.
+//
+// The slots that stay are not moved: slots begins after those dropped, which are cleared and wait in front. Once
+// at least as many wait there as stay, the ones that stay move to the start of the array, so that the storage is
+// used again. Each slot dropped pays for the move of at most one. All prunes together so take at most a constant
+// times the positions and the entries that they drop. prune returns its steps, the slots and entries that it
+// went over, for the tests of that bound.
+func (t *memoTable[V]) prune(k int) (steps int) {
 	n := min(k, len(t.slots))
-	for _, link := range t.slots[:n] {
+	for i, link := range t.slots[:n] {
+		steps++
 		for c := t.cellOf(link); c != nil; c = t.cellOf(link) {
 			r := memoRef(link & memoRefMask)
 			link = c.key
 			t.retire(c, r)
+			steps++
 		}
+		t.slots[i] = 0
 	}
 	t.slotBytes -= min(t.slotBytes, uint64(n)*memoSlotBytes)
-	m := copy(t.slots, t.slots[n:])
-	clear(t.slots[m:])
-	t.slots = t.slots[:m]
-	t.base += k
-	if t.index != nil {
-		moved := make(map[int]memoIndex[memoCell], len(t.index))
-		t.indexBytes = 0
-		for at, ix := range t.index {
-			if at >= k {
-				moved[at-k] = ix
-				t.indexBytes += indexBytes(ix)
-			}
-		}
-		t.index = moved
+	front, rest := len(t.front)+n, t.slots[n:]
+	if front >= len(rest) {
+		steps += len(rest)
+		all := t.front[:cap(t.front)]
+		copy(all, rest)
+		clear(rest)
+		t.front, t.slots = all[:0], all[:len(rest)]
+	} else {
+		t.front, t.slots = t.front[:front], rest
 	}
+	steps += pruneIndexes(&t.index, &t.indexBytes, &t.indexRoom, t.base, t.base+k)
+	t.base += k
+	return steps
 }
 
 // memoEdit is an edit as the table sees it: the positions [start, end) are replaced by end-start+delta

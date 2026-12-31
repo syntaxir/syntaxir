@@ -95,9 +95,9 @@ func (t *MemoTable) Splice(edits []DocEdit) {
 
 // dropIndex drops the index of the slot i, if there is one.
 func (t *MemoTable) dropIndex(i int) {
-	if ix := t.index[i]; ix != nil {
+	if ix := t.index[t.base+i]; ix != nil {
 		t.indexBytes -= min(t.indexBytes, indexBytes(ix))
-		delete(t.index, i)
+		delete(t.index, t.base+i)
 	}
 }
 

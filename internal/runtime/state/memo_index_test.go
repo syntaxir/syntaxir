@@ -92,13 +92,13 @@ func TestMemoIndexMatchesChain(t *testing.T) {
 					t.Fatalf("after the prune: get %+v = %p want %p", k, got.c, want[wk])
 				}
 			}
-			for i, ix := range table.index {
+			for pos, ix := range table.index {
 				n := 0
-				for c := table.cellOf(*table.slot(i)); c != nil; c = table.cellOf(c.key) {
+				for c := table.cellOf(*table.slot(pos - table.Floor())); c != nil; c = table.cellOf(c.key) {
 					n++
 				}
 				if len(ix) != n {
-					t.Fatalf("the index of position %d holds %d entries, its chain %d", table.Floor()+i, len(ix), n)
+					t.Fatalf("the index of position %d holds %d entries, its chain %d", pos, len(ix), n)
 				}
 			}
 			documentMemo(&table.memoTable)

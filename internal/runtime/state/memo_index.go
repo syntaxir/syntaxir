@@ -3,6 +3,7 @@
 package state
 
 import (
+	"maps"
 	"math"
 	"math/bits"
 	"math/rand/v2"
@@ -180,6 +181,69 @@ func indexAt[E any](all *map[int]memoIndex[E], bytes *uint64, pos int, head *E, 
 	(*all)[pos] = ix
 	*bytes += indexBytes(ix)
 	return ix
+}
+
+// mapRoomKept is the number of entries for which a map that a prune empties keeps its room in any case
+// (roomAtPrune): the number of position units that a parse commits, at the least, between two prunes.
+const mapRoomKept = 1024
+
+// roomAtPrune bounds the room of a map from positions, which held held entries before a prune. A map keeps the
+// room of the most entries that it ever held. room is the largest number of entries that the map had at the
+// prunes since it was made; roomAtPrune returns that number with this prune, and whether the prune is to go on
+// with a new map, to which it copies the entries that stay.
+//
+// It is to do so if the room is more than four times what the map held and more than mapRoomKept. The copy is
+// paid by the entries that the prunes dropped: at least three of four of the room went since the map
+// held them, and less than one of four is copied, so each entry dropped pays for less than a third of one
+// copied, and pays once. A stream allocates no map in its prunes unless an element stored more than mapRoomKept entries.
+func roomAtPrune(room, held int) (int, bool) {
+	room = max(room, held)
+	return room, room > mapRoomKept && room > 4*held
+}
+
+// pruneIndexes drops the indexes in all of the positions from floor to before pos, the new floor of the memo, for
+// a prune of the memo; there are none before floor. room is that of prunePositions, whose steps it returns.
+func pruneIndexes[E any](all *map[int]memoIndex[E], bytes *uint64, room *int, floor, pos int) (steps int) {
+	return prunePositions(all, room, floor, pos, func(ix memoIndex[E]) { *bytes -= min(*bytes, indexBytes(ix)) })
+}
+
+// prunePositions drops the entries in all of the positions from floor to before pos and passes each to drop;
+// there are none before floor. room is the largest number of entries that all had at a prune since it was made
+// (roomAtPrune).
+//
+// It looks at the positions one by one, or walks the map if its room is less, so its steps, which it returns, are
+// at most the input committed since the last prune, however many entries stay. The new map that roomAtPrune may
+// ask for is paid by the entries dropped.
+func prunePositions[E any](all *map[int]E, room *int, floor, pos int, drop func(E)) (steps int) {
+	if *all == nil {
+		return 0
+	}
+	var anew bool
+	*room, anew = roomAtPrune(*room, len(*all))
+	if pos-floor < *room {
+		for at := floor; at < pos && len(*all) > 0; at++ {
+			steps++
+			if x, ok := (*all)[at]; ok {
+				drop(x)
+				delete(*all, at)
+			}
+		}
+	} else {
+		steps += *room
+		for at, x := range *all {
+			if at < pos {
+				drop(x)
+				delete(*all, at)
+			}
+		}
+	}
+	if anew {
+		kept := make(map[int]E, len(*all))
+		maps.Copy(kept, *all)
+		steps += len(kept)
+		*all, *room = kept, 0
+	}
+	return steps
 }
 
 // indexBytes returns the bytes that the index ix and its place in the map of a table's indexes take.

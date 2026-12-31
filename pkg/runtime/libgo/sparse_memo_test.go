@@ -211,7 +211,7 @@ func TestSparseMemoTypedAbsoluteRetentionBound(t *testing.T) {
 func TestSparseMemoDenseReleasePolicy(t *testing.T) {
 	needsScratchPools(t)
 	slots := []uint64{1}
-	p := &Parser{memo: nodeMemo{memoTable: memoTable[*valueimpl.Node]{slots: slots}, firstCalls: firstCalls{seen: make([]uint64, 0, scratchKeepBytes/8+1)}}}
+	p := &Parser{memo: nodeMemo{memoTable: memoTable[*valueimpl.Node]{slots: slots, front: slots[:0]}, firstCalls: firstCalls{seen: make([]uint64, 0, scratchKeepBytes/8+1)}}}
 	p.release()
 	if p.memo.seen != nil {
 		t.Fatal("oversized dense bit set retained")

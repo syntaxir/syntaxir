@@ -562,12 +562,12 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 		{"a recursive rule streams outside its first entry", []printedEdit{{"p.Depth == 1)", "p.Depth == 0)"}}, start, here},
 	})
 	runPrintedMutants(t, "internal/runtime/state/skip_records.go", []printedMutant{
-		{"dropped records stay counted", []printedEdit{{"\t\t\ts.expBytes -= r.countedBytes()\n", "\t\t\t_ = r\n"}}, held, here},
-		{"an overwritten record stays counted", []printedEdit{{"\t\tif ok {\n\t\t\ts.expBytes -= old.countedBytes()\n\t\t}\n", ""}}, "^TestSkipRecordOverwriteCountsTheNewRecord$", inCore},
+		{"dropped records stay counted", []printedEdit{{"\ts.expBytes -= r.countedBytes()\n", ""}}, held, here},
+		{"an overwritten record stays counted", []printedEdit{{"\t\t\ts.expBytes -= old.countedBytes()\n", ""}}, "^TestSkipRecordOverwriteCountsTheNewRecord$", inCore},
 		{"a few records before the commit stay", []printedEdit{{"\ts.floor = pos\n", "\ts.floor = pos\n\tif len(s.recs) < 64 {\n\t\treturn\n\t}\n"}}, every, inCore},
 	})
 	runPrintedMutants(t, "internal/runtime/state/skip_walks.go", []printedMutant{
-		{"what run-site records held stays counted", []printedEdit{{"\tp.recountSkipBytes()\n", ""}}, held, here},
+		{"what run-site records held stays counted", []printedEdit{{"\treturn steps + p.recountSkipBytes()\n", "\treturn steps\n"}}, held, here},
 	})
 	runPrintedMutants(t, "internal/runtime/state/stream_ops.go", []printedMutant{
 		{"an error of the diagnostic callback is ignored",
@@ -577,7 +577,7 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 		{"the frames stay", []printedEdit{{"\tif StreamFrameScratch {\n\t\t// Only the frames taken before the repetition began are live at an element boundary.\n\t\tp.RewindFrames(p.streamFrames)\n\t}\n", ""}}, "^TestStreamCommitDiscardsAndReleasesUnderAnyLimit$", inCore},
 		{"the chunks stay", []printedEdit{{"\tp.splitChunks()\n", ""}}, held, here},
 		{"the inactive trail stays",
-			[]printedEdit{{"\tif StreamUndoCleanup {\n\t\tclear(p.Trail[:cap(p.Trail)])\n\t}\n", ""}}, storage, vm},
+			[]printedEdit{{"\tif StreamUndoCleanup {\n\t\tp.Trail, _ = clearSpare(p.Trail)\n\t}\n", ""}}, storage, vm},
 		{"the inactive stack stays",
 			[]printedEdit{{"\tif StreamStackCleanup && p.Backend != nil {\n\t\tp.Backend.ClearInactive()\n\t}\n", ""}}, storage, vm},
 		{"the skip records stay", []printedEdit{{"\tp.PruneSkipRecords(pos)\n", ""}}, records, inCore},
@@ -689,7 +689,7 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"edit splice wrong end", printedEdits(mutanttest.Edit{File: "internal/runtime/state/memo_table.go", Old: "t.doc.take(ed.start, ed.end, func(", New: "t.doc.take(ed.start, ed.start, func("}), "^TestMemoChargesMatchTheModel$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"edit decides none", []printedEdit{{"case e.examined() <= ed.start:", "case false:"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"edit keeps all", []printedEdit{{"case e.examined() <= ed.start:", "case true:"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"kept entry not moved", []printedEdit{{"\t\t\t\te.pos += ed.delta\n", ""}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"moved entry linked at its old place", []printedEdit{{"link(ed.end+ed.delta, moved)", "link(ed.end, moved)"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"moved result keeps its place", []printedEdit{{"e.advance(gen, ed.shift)", "e.advance(gen, 0)"}}, "^TestDocumentMovesReusedTrees$", []string{"."}},
 		{"entry keeps its shift", []printedEdit{{"\tx.shift = 0\n", ""}}, "^TestShiftResultCharge$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"empty result takes a shift", []printedEdit{{"shift != 0 && e.valRef() != 0", "shift != 0"}}, "^TestDocMoveChargesOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},

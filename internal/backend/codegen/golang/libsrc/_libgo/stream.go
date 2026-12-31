@@ -310,7 +310,7 @@ func (p *Parser) streamRelease() {
 func (p *Parser) streamDropRecords(pos int) {
 	// Completed calls may have shortened the trail before the commit;
 	// its inactive capacity can still refer to committed elements.
-	clear(p.Trail[:cap(p.Trail)])
+	p.Trail, _ = clearSpare(p.Trail)
 	p.pruneSkipRecords(pos)
 	p.pruneScanRecords(pos)
 	p.Observation.dropDiscarded(pos)

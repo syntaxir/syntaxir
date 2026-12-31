@@ -118,8 +118,8 @@ func TestMemoTableKeepBudget(t *testing.T) {
 func TestMemoTableResetsEveryField(t *testing.T) {
 	m, _ := memoTableOf(100)
 	m.base, m.doc, m.free, m.freeExt = 1, &docSlots[uint64]{}, [2]memoRef{1, 2}, 3
-	m.index, m.indexBytes, m.slotBytes, m.reach = map[int]memoIndex[memoCell]{}, 4, 5, 6
-	m.one = [1]ExpID{7}
+	m.index, m.indexBytes, m.slotBytes, m.reach, m.indexRoom = map[int]memoIndex[memoCell]{}, 4, 5, 6, 8
+	m.one, m.holds = [1]ExpID{7}, &holdings{}
 	v := reflect.ValueOf(m).Elem()
 	for i := range v.NumField() {
 		if v.Field(i).Kind() != reflect.Struct && v.Field(i).IsZero() {
@@ -128,7 +128,7 @@ func TestMemoTableResetsEveryField(t *testing.T) {
 	}
 	b := newKeepBudget()
 	m.reset(&b)
-	m.slots = nil
+	m.slots, m.front = nil, nil
 	m.cells.chunks, m.cells.blocks, m.vals.chunks, m.vals.blocks = nil, nil, nil, nil
 	if !v.IsZero() {
 		t.Fatalf("the reset table keeps more than its storage: %+v", *m)

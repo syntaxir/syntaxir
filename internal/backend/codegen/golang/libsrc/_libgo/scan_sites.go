@@ -203,15 +203,16 @@ func (p *Parser) scanWalked(site, start int) {
 }
 
 // pruneScanRecords drops the records of the starts before pos, where a stream that committed at
-// pos never parses again.
-func (p *Parser) pruneScanRecords(pos int) {
-	for _, t := range p.scanTables {
-		for start := range t {
-			if start < pos {
-				delete(t, start)
-			}
-		}
+// pos never parses again, and returns its steps: at most the input committed since the last prune for each
+// site, however many records stay (prunePositions).
+func (p *Parser) pruneScanRecords(pos int) (steps int) {
+	if n := len(p.scanTables); len(p.scanRoom) < n {
+		p.scanRoom = append(p.scanRoom, make([]int, n-len(p.scanRoom))...)
 	}
+	for i := range p.scanTables {
+		steps += prunePositions(&p.scanTables[i], &p.scanRoom[i], p.memo.base, pos, func(scanRecord) {})
+	}
+	return steps
 }
 
 // scanBytes returns the bytes that the records of scan sites take, for the memory limit.

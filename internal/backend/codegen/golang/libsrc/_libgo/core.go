@@ -24,4 +24,7 @@ type core struct {
 	// peaks are the high-water marks of the parser's working stacks, by which the memory count holds
 	// them (budget_peaks.go).
 	peaks stackPeaks
+	// holds count what the holders of the memo hold in a parse with a memory limit, from its first prune on
+	// (budget_recount.go).
+	holds *holdings
 }

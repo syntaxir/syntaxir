@@ -10,6 +10,8 @@ package libgo
 type valBuf[T any] struct {
 	a  []T
 	lo int
+	// refs is the number of the records that share the buffer, once the parse counts them (holdings).
+	refs int
 }
 
 // valSuffix is the elements buf.a[i:], none if buf is nil.
@@ -26,16 +28,26 @@ func (s valSuffix[T]) slice() []T {
 	return s.buf.a[s.i:len(s.buf.a):len(s.buf.a)]
 }
 
-// bufBytes returns the bytes that skipBytes counts for the buffer of s, unless seen has it, and adds
-// it to seen; none for no buffer.
-func (s valSuffix[T]) bufBytes(seen map[any]struct{}) uint64 {
+// hold adds a record that shares the buffer of s (holdings), and returns the bytes that skipBytes counts for
+// the buffer if it is the first one; none for no buffer.
+func (s valSuffix[T]) hold() uint64 {
 	if s.buf == nil {
 		return 0
 	}
-	if _, met := seen[s.buf]; met {
+	if s.buf.refs++; s.buf.refs > 1 {
 		return 0
 	}
-	seen[s.buf] = struct{}{}
+	return uint64(len(s.buf.a)) * ptrBytes
+}
+
+// drop removes a record that hold added, and returns the bytes of the buffer if it was the last one.
+func (s valSuffix[T]) drop() uint64 {
+	if s.buf == nil {
+		return 0
+	}
+	if s.buf.refs--; s.buf.refs > 0 {
+		return 0
+	}
 	return uint64(len(s.buf.a)) * ptrBytes
 }
 
