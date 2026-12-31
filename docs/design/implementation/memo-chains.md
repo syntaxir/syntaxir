@@ -2,8 +2,9 @@
 
 <!-- former-mechanism R010: The memo structure that the complexity bounds rely on; every backend's memo, its keys and the Document reuse are built on it -->
 
-The memo is indexed by the input position directly, so a lookup hashes no composite key and an entry needs no heap
-allocation of its own. Rules that read variables still need keys that tell the values they read apart.
+The memo is indexed by the input position directly, so a lookup among the first 32 entries of a position hashes no key,
+and an entry needs no heap allocation of its own. Rules that read variables still need keys that tell the values they
+read apart.
 
 ## Design and Invariants
 
@@ -22,11 +23,10 @@ ordinary memoization; left recursion and Documents have policies of their own.
 
 The bounds on the work of a parse ([Conditions for Linear Cost](../../../spec/runtime/parsing.md#conditions-for-linear-cost))
 rely on memo lookups and stores that cost a constant of the grammar for each event. Past the first 32 entries of a
-chain a lookup goes through an index by the hash of the key, so its work is such a constant only while few of the keys
-at the position have equal or neighboring hashes. A text can be written so that many of them do, and then a lookup
-passes up to as many entries as the chain holds. The compute units are the same either way. Moreover, the deferred memoization,
-the retirement of entries, the member memo of left recursion and the reuse of Documents are built on this structure. A
-parser without it would need another memo, not a slower form of this one.
+chain a lookup goes through an index by the hash of the key, so this needs keys that are
+[spread](../../../spec/runtime/parsing.md#spread-keys). Moreover, the deferred memoization, the retirement of entries,
+the member memo of left recursion and the reuse of Documents are built on this structure. A parser without it would need
+another memo, not a slower form of this one.
 
 ## Evidence
 

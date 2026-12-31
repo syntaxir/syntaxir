@@ -1,6 +1,6 @@
 # Termination
 
-Arata Furukawa · Last revised 2026-12-29
+Arata Furukawa · Last revised 2026-12-31
 
 This proof shows that every parse of a grammar that passes the checks
 terminates on every finite input, as
@@ -521,14 +521,16 @@ if each of those calls returns.
 
 ## Corollary (Work Under a Compute Limit)
 
-A parse under a finite compute limit $B$ does at most $c\,(B + 1)$ work before
-it ends, for a constant $c$ of the grammar and the backend, whether or not the
-grammar passes the checks of the left calls.
+A parse under a finite compute limit $B$ whose keys are
+[spread](../runtime/parsing.md#spread-keys) does at most $c\,(B + 1)$ work
+before it ends, for a constant $c$ of the grammar and the backend, whether or
+not the grammar passes the checks of the left calls.
 
 *Proof.* Every unit of a parse is reserved before the work it covers, and the
 parse is interrupted when a reservation would exceed $B$
 ([Checks and Interruptions](../runtime/parsing.md#checks-and-interruptions)).
-Every other piece of work is at most a constant of the grammar for each event
+Every other piece of work is at most a constant of the grammar for each event,
+since the keys are spread
 ([Compute Units](../runtime/parsing.md#compute-units)): every call is an event,
 so a recursion that never consumes input is stopped by the limit like any other
 work. The parse ends after at most $B + 1$ events and a constant of work for

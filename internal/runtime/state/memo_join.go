@@ -7,9 +7,8 @@ package state
 // those of b; join may set the two elements to nil. hash returns the hash of the key of an entry, and same
 // reports whether two entries have the same key, which joinPairs asks only where the hashes are equal.
 // Where one side has at most memoScan entries, it compares at most memoScan hashes for each entry of the
-// other. Longer sides meet by their hashes in a map, at a few steps for each entry while few of the keys
-// have equal or neighboring hashes. A text can be written so that many of them do, and then an entry of
-// the longer side passes up to every entry of the shorter one.
+// other. Longer sides meet by their hashes in a map, at a few steps for each entry where the keys of the
+// edit are spread (Spread Keys in spec/runtime/parsing.md).
 func joinPairs[E any](a, b []*E, hash func(*E) uint32, same func(x, y *E) bool, join func(i, j int)) {
 	small, large, swapped := a, b, false
 	if len(small) > len(large) {

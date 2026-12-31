@@ -56,7 +56,7 @@ it has premises, and the steps before and after it have a different standing.
 | The parsers keep the records that the proof needs of repetitions | Proved from the rules of the specification, for parses without missing-token insertion; that each backend follows the rules is checked by conformance tests |
 | The parsers store the results of long evaluations of **threshold rules** | An assumption that no parser meets yet |
 | The classifier reports the two classes only when the conditions hold | Checked by tests, which measure random grammars and controls; not proved |
-| The time of a parse is in proportion to its cost, and its memory to its cost plus the input | Required by the specification of every backend, outside a Document and missing-token insertion; the proof that the lowering meets the requirement is pending |
+| The time of a parse is in proportion to its cost, and its memory to its cost plus the input | Required by the specification of every backend, outside a Document and missing-token insertion, the time where the keys of the parse are [spread](../../spec/runtime/parsing.md#spread-keys); the proof that the lowering meets the requirement is pending |
 
 **Threshold rules.** These are rules that call no rule, have a scan without an upper bound, and are not covered by the
 records of repetitions, for example because of an action, a predicate or a variable; an Operators Rule without calls is

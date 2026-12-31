@@ -748,9 +748,10 @@ defines it. A **constant** depends only on the grammar and the backend.
 The proofs rest on these assumptions, each a rule of the specification that the
 lemmas take as given for the backend:
 
-- **(W1) Work per event.** Apart from the work of a Document, every piece of
-  work of a parse is at most a constant for each event, as the list that begins
-  "Every other piece of work" in
+- **(W1) Work per event.** The keys of $P$ are **spread**
+  ([Spread Keys](../runtime/parsing.md#spread-keys)). Apart from the work of a
+  Document, every piece of work of a parse is then at most a constant for each
+  event, as the list that begins "Every other piece of work" in
   [Compute Units](../runtime/parsing.md#compute-units) states. In particular a
   rule body is evaluated only after a call or a step of a growth, each of which
   is an event of one unit, and an evaluation of a body evaluates at most a
@@ -761,7 +762,9 @@ lemmas take as given for the backend:
 - **(W3) Copied text.** The work of making texts constant is $J$
   ([Cost](../runtime/parsing.md#cost)).
 
-(W1) and (W2) are the specification's; that the engine meets them is its
+That the keys are spread is an assumption on the texts and the edits. No statement
+on the units, on the calls that $P$ evaluates or on the errors that it publishes uses it.
+For the rest, (W1) and (W2) are the specification's; that the engine meets them is its
 conformance: it applies the pending edits of an entry and refuses an entry
 that lags, walks, indexes and probes the chains of the memo, shifts reused
 values and resumes recorded runs, keeps the edit log, drops it at 65,536
