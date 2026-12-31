@@ -583,6 +583,30 @@ the sum over a parse the walks cost at most such a constant times the entries th
 alone has no such bound: past a limit, one of these calls can still pass all
 the entries of its position.
 
+### Drops of a Stream
+
+After a commit a [stream](streaming.md) drops what it keeps about the input
+before the commit point: the input, and at commits at least 1,024 position units
+apart the memo entries and their slots, the slots and records of skip runs, run
+sites and scan sites, and the counts that a profile keeps for the positions
+([Memory](streaming.md#memory)). A drop does the following work, and at most a
+constant of the grammar besides:
+
+- at most a constant for each position unit committed since the last drop, for
+  each commit since then, and for each entry, slot, record, count and list of
+  recovered errors that it drops or that was stored since the last drop;
+- moving what stays in a structure to other storage, only if the elements
+  dropped from the structure since its storage was made or last moved are at
+  least a constant share of those that it moves;
+- going over everything that the stream holds, at most a constant of the
+  grammar times in a parse, to begin keeping a list or a count.
+
+What stays therefore costs a drop nothing for being there, but one drop has no
+bound for each event: it can drop everything that a lookahead over the whole
+input stored, or move what earlier drops have paid for. All drops of a stream
+together cost at most a constant of the grammar times the units of its parse
+([proof](../proofs/streaming.md#corollary-work-of-the-drops)).
+
 ### Compute Units
 
 A parser with limit controls counts **compute units** at the **logical
@@ -648,15 +672,18 @@ site binds no variable of the key, so that the key keeps its values for the
 whole walk; otherwise it is counted at each lookup of the walk.
 
 Every other piece of work, apart from the walks to [replaced
-entries](#replaced-entries) and the walks over [entries below a commit
-point](#entries-below-a-commit-point), is at most a constant of the grammar for
-each event, and for the [searches by hash](#searches-by-hash) in expectation at
-most a constant times the search factor for each event, in the sum over the
-events. One walk over entries below a commit point has no such bound, but all
-of them together cost at most a constant of the grammar times the units of the
-calls of the parse and their keys, since the call that stores an entry counts a
-unit and the size of its key. Every other piece of work, these walks included,
-counts nothing in any parse:
+entries](#replaced-entries), the walks over [entries below a commit
+point](#entries-below-a-commit-point) and the [drops of a
+stream](#drops-of-a-stream), is at most a constant of the grammar for each
+event, and for the [searches by hash](#searches-by-hash) in expectation at most
+a constant times the search factor for each event, in the sum over the events.
+One walk over entries below a commit point has no such bound, but all of them
+together cost at most a constant of the grammar times the units of the calls of
+the parse and their keys, since the call that stores an entry counts a unit and
+the size of its key. One drop of a stream has no such bound either, and all of
+them together cost at most a constant of the grammar times the units of the
+parse. Every other piece of work, these walks and drops included, counts nothing
+in any parse:
 
 - the evaluations of rule bodies, which follow calls and steps of growths;
 - the iterations of repetitions: each iteration but the last advances the
@@ -695,8 +722,8 @@ counts nothing in any parse:
 - the lines and columns of errors, which the parse does not resolve: they are
   resolved when the caller reads an error, outside the parse;
 - observing a parse, and the work of the caller's callbacks;
-- reading the input of a stream, delivering its elements and listing the
-  errors of the outcome.
+- reading the input of a stream, delivering its elements, dropping what it
+  keeps before a commit point and listing the errors of the outcome.
 
 Whether a call evaluates its rule or the memo answers it changes the total: an
 evaluation counts the events of the body, and a call that the memo answers
@@ -3825,7 +3852,9 @@ error.
   constant of the grammar times the [search factor](#searches-by-hash) for
   each of them, apart from the walks to [replaced entries](#replaced-entries),
   the walks over [entries below a commit point](#entries-below-a-commit-point),
-  each of which can pass all the entries of its position, and the work of a
+  each of which can pass all the entries of its position, the [drops of a
+  stream](#drops-of-a-stream), one of which can cost as much as the parse
+  before it, and the work of a
   `Document` itself ([Work of a Document
   Parse](documents.md#work-of-a-document-parse)). The work that a sized event
   covers is not done when the check after it stops the parse, although its

@@ -811,6 +811,68 @@ takes at most a constant times $C$. The errors that the memo entries and
 records hold are among what they reach, which the theorem bounds apart from
 $E$ (Lemma 6). What the callback keeps is the caller's. $\square$
 
+## Corollary (Work of the Drops)
+
+This corollary bounds the work that a stream does to drop what it keeps before
+its commit points. It rests on the rules of [Drops of a
+Stream](../runtime/parsing.md#drops-of-a-stream) and on the guarantee of
+[Compute Units](../runtime/parsing.md#compute-units) that the rest of the work
+which counts nothing is, in the sum over the events, at most a constant for each
+of them, apart from the walks and searches that it names. Neither the memory
+limit nor an interruption changes it: it holds up to every step of a stream.
+
+Let $N$ be the units that a stream has counted up to a step of its parse. The
+drops that it has made by then cost at most a constant of the grammar times $N +
+1$ in all.
+
+*Proof.* **Committed positions.** Let $c$ be the last commit point. Every unit
+of the input before $c$ was advanced over by a terminal of this parse, which
+counted a unit for it, so $c \le N$. The parse stands at $c$ at the commit, and
+it moved there from position $0$. A step moves the position forward in one of
+two ways. A terminal advances over the units that it matches. Or the parse takes
+a result that it stored: a memo entry, the result of a growth, a record of a
+walk or the outcome that an Operators Rule carries. This parse made each such
+result, since a stream starts with none, by an evaluation that went from the
+start of the result to its end before the result was stored. By induction on the
+order in which the results were stored, terminals advanced over every unit
+between the start and the end. A commit makes its position final, and the units
+before two commits are counted once in this sum: the commits divide $[0, c)$
+into disjoint parts.
+
+**Number of drops.** Two drops of the entries and records lie at least $W =
+1024$ units apart, and the first at least $W$ units past position $0$ (P). So
+there are at most $c / W \le N$ of them, and the constant of the grammar that
+each may cost besides adds up to at most a constant times $N$. A commit delivers
+an element, and only the last one can be empty
+([Grammar](../runtime/streaming.md#grammar), row *Empty elements*), so there are
+at most $c + 1 \le N + 1$ commits.
+
+**What is stored.** Storing an entry, a slot, a record, a count or a list of
+errors is work of the parse outside its drops, by one step at least for each,
+and a walk or a search that the guarantee excepts stores nothing. So the number
+of all that the parse has stored is at most a constant times $N + 1$. It
+includes what a list of errors holds, since a unit is counted for each entry
+taken into a list, and the values of a key, whose size is counted with it.
+
+**The sum.** The parts of the work of a drop are now bounded in turn. The units
+committed since the last drop add up to at most $c$, and the commits since then
+to at most $c + 1$. Each thing stored is dropped at most once, and lies between
+two drops at most once. The passes over everything that the stream holds are at
+most a constant number, each at most as long as what was stored. A move of what
+stays in a structure costs at most a constant times the elements dropped from
+the structure since its storage was made or last moved; no element dropped pays
+for two moves, since the storage is new after the first, so the moves of a
+structure cost at most a constant times the elements ever dropped from it. The
+input is dropped by the same rule: its units are dropped once, and the rest is
+moved only for a constant share of them. The structures are at most a constant
+of the grammar in number. Each sum is at most a constant times $N + 1$.
+$\square$
+
+One drop alone has no bound by the events since the last one: in a stream whose
+start rule looks ahead over the whole input before its first element, the drops
+that follow go through what the lookahead stored, and one of them can move all
+of it that is left.
+
 ## Diagnostics
 
 Let $\mathcal{S}$ run to its end, with or without a diagnostic callback and
@@ -1061,7 +1123,8 @@ during it is outside the scope, as one during the parse is.
   generator.
 - **Backends.** That each backend and each generated parser, including the
   push stream of a generated TypeScript parser, follows the rules cited is
-  its conformance.
+  its conformance. This includes the work that one drop may do
+  ([Drops of a Stream](../runtime/parsing.md#drops-of-a-stream)).
 - **Exact memory counts.** Lemma 6 and the memory theorem state what a stream holds,
   not the counts of the [memory limit](../runtime/parsing.md#memory-limit),
   which depend on the backend. That the count follows the same window is the
