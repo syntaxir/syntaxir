@@ -30,7 +30,12 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol123 is declared because the library implements protocol version 123. Version 123 bounds the goroutine stack
+// Protocol140 is declared because the library implements protocol version 140. Version 140 adds the field
+// Parser.Strict, flow.strict: whether the parse is the strict pass of a parse with recovery enabled, in which
+// every #recover is inert (spec/runtime/parsing.md#strict-first-recovery). Generated code of version 140 reads
+// it at each #recover whose recovery the analysis does not prove sure, so it does not build against the library
+// of an earlier version.
+// Version 123 bounds the goroutine stack
 // that the conversions between the typed values and their public forms take. It adds TWalk, the walk that the
 // converters of a parser whose nodes of a named type nest share with the library through TPubHooks.Walk, and TNest,
 // TBackIn and TPubHooks.BackNested, through which such a parser converts these nodes back. Generated code of version
@@ -221,7 +226,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol123 = 123
+const Protocol140 = 140
 
 // The node representation of protocol version 122, which value/impl must serve.
 const _ = valueimpl.Protocol122
