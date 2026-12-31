@@ -99,6 +99,8 @@ type BudgetControl struct {
 	// ctx is the context of the parse while its result is converted (conversionControl), nil
 	// otherwise.
 	ctx context.Context
+	// parseCtx is the context of a parse that builds typed values itself, which Observe observes.
+	parseCtx context.Context
 
 	// memoryCounts are the memory the control counts itself; retained is what a Document retains
 	// from earlier parses. The memory check adds the counters of the parser and the typed
@@ -182,6 +184,22 @@ func (c *BudgetControl) Check() {
 	if c.limits.Memory != 0 {
 		c.checkMemory()
 	}
+}
+
+// Observe observes, while a parse builds typed values, the context of the parse and then the memory
+// limit (Check). It is safe on a nil receiver.
+//
+// Observe is for generated parsers; not a stable API.
+func (c *BudgetControl) Observe() {
+	if c == nil {
+		return
+	}
+	if c.parseCtx != nil {
+		if err := contextErr(c.parseCtx); err != nil {
+			panic(fatal{err: err})
+		}
+	}
+	c.Check()
 }
 
 // conversionControl returns the control that a conversion to typed values passes to the converter,

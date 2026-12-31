@@ -47,6 +47,9 @@ type R = { L []string; Unset S; Set S }
 rule main int = r:rec ys:why* => len(map($ys.Value, (y) => $r.L))
 rule unset int = r:rec ys:why* => len(map($ys.Value, (y) => $r.Unset))
 rule set int = r:rec ys:why* => len(map($ys.Value, (y) => $r.Set))
+rule texts _ = x:word* => map($x.Value, (e) => text(e))
+rule joined _ = x:word* => map($x.Value, (e) => text(e) + "!")
+rule constants _ = x:word* => map($x.Value, (e) => "a")
 rule rec R = w:word* ";" => R{L: map($w.Value, (x) => text(x)), Set: S{A: 1}}
 rule word = [a-z] #atomic
 rule why = "Y" #atomic`
@@ -429,11 +432,13 @@ func TestStreamValueReleasedBeforeTheNextElement(t *testing.T) {
 
 const typedMemoryPublish = `
 import (
+	"context"
 	"errors"
+	"runtime"
 	"strings"
 	"testing"
 )
-
+` + typedMemoryCancel + `
 // Publication observes the limit while it goes, at the end of a parse and in its constructors: a parse
 // whose values would take far more than the limit fails soon after it passes it.
 func TestPublicationObservesTheLimit(t *testing.T) {
@@ -453,19 +458,103 @@ func TestPublicationObservesTheLimit(t *testing.T) {
 		if le.Used > limit+near {
 			t.Errorf("%s: the parse failed with %d bytes counted, limit %d: it was not checked while it published", rule, le.Used, limit)
 		}
+		checkContextFirst(t, rule, func(o ...ParseOption) error { _, err := ParseRuleValue(rule, text, o...); return err }, limit)
+	}
+}
+`
+
+// typedMemoryCancel is a context that is canceled at one of the checks that observe it while typed values
+// are built.
+const typedMemoryCancel = `
+type observedContext struct {
+	context.Context
+	calls, cancelAt int
+}
+
+func (c *observedContext) Err() error {
+	var pcs [32]uintptr
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(1, pcs[:])])
+	for {
+		f, more := frames.Next()
+		if strings.HasSuffix(f.Function, ".(*BudgetControl).Observe") {
+			c.calls++
+			break
+		}
+		if !more {
+			break
+		}
+	}
+	if c.cancelAt != 0 && c.calls >= c.cancelAt {
+		return context.Canceled
+	}
+	return nil
+}
+
+// checkContextFirst runs a parse that fails at its memory limit while it builds typed values, and then the
+// same parse with a context that is canceled at the check that failed it.
+func checkContextFirst(t *testing.T, name string, parse func(o ...ParseOption) error, limit uint64) {
+	t.Helper()
+	run := func(cancelAt int) (int, error) {
+		base, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		c := &observedContext{Context: base, cancelAt: cancelAt}
+		err := parse(WithContext(c), WithLimits(Limits{Compute: Unlimited, Memory: limit}))
+		return c.calls, err
+	}
+	calls, err := run(0)
+	var le *LimitError
+	if !errors.As(err, &le) || le.Kind != LimitMemory || calls == 0 {
+		t.Errorf("%s: error %v after %d observations, want LimitMemory", name, err, calls)
+		return
+	}
+	if _, err := run(calls); !errors.Is(err, context.Canceled) {
+		t.Errorf("%s: a parse canceled and over its limit: %v, want the context's error", name, err)
 	}
 }
 `
 
 const typedMemoryRead = `
 import (
+	"context"
 	"errors"
+	"runtime"
 	"fmt"
 	"strings"
 	"testing"
 	"unsafe"
 )
-` + memoryLimitHelpers + `
+` + memoryLimitHelpers + typedMemoryCancel + `
+// Reads in the loop of a built-in function observe the limit while they go.
+func TestFieldReadObservesTheLimit(t *testing.T) {
+	const n = 1000
+	text := strings.Repeat("a", n) + ";" + strings.Repeat("Y", n)
+	const limit, near = 4 << 20, 1 << 20
+	_, err := ParseRuleValue("main", text, WithLimits(Limits{Compute: Unlimited, Memory: limit}))
+	var le *LimitError
+	if !errors.As(err, &le) || le.Kind != LimitMemory || le.Used > limit+near {
+		t.Errorf("error %v, want LimitMemory soon after %d", err, limit)
+	}
+	checkContextFirst(t, "main", func(o ...ParseOption) error { _, err := ParseRuleValue("main", text, o...); return err }, limit)
+}
+
+// The box of a string that an action makes is counted.
+func TestActionStringMemory(t *testing.T) {
+	const n = 1000
+	count := func(rule string) uint64 {
+		return minMemory(t, func(mem uint64) error {
+			_, err := ParseRuleValue(rule, strings.Repeat("a", n), memory(mem)...)
+			return err
+		})
+	}
+	constants, box := count("constants"), uint64(unsafe.Sizeof(""))
+	// A concatenation boxes the string that it takes and the one that it makes, and counts its bytes.
+	for rule, want := range map[string]uint64{"texts": n * box, "joined": n * (2*box + 2)} {
+		if got := count(rule); got < constants+want {
+			t.Errorf("%s: final count %d, that of constants %d; want %d more", rule, got, constants, want)
+		}
+	}
+}
+
 // What an action makes each time it reads a field of a struct is counted: the value of a list field, and
 // the zero struct of an unset struct field.
 func TestFieldReadMemory(t *testing.T) {

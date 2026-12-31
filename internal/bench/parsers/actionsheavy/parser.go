@@ -186,7 +186,7 @@ func (a *tslabs) observe(n uint64) {
 	a.steps += n
 	if a.steps >= 256 {
 		a.steps = 0
-		a.control.Check()
+		a.control.Observe()
 	}
 }
 
@@ -1082,7 +1082,7 @@ func i1(p *rt.TParser) (any, bool) {
 				if tf9 != nil {
 					c.ActionRaise(tf9)
 				}
-				tv10, tf10 := c.P.ActionLength(any(ts9))
+				tv10, tf10 := c.P.ActionLength(rt.TBoxed(c.P, ts9))
 				if tf10 != nil {
 					c.ActionRaise(tf10)
 				}
@@ -1130,7 +1130,7 @@ func i1(p *rt.TParser) (any, bool) {
 				if tf30 != nil {
 					c.ActionRaise(tf30)
 				}
-				tv31, tf31 := c.P.ActionLength(any(ts30))
+				tv31, tf31 := c.P.ActionLength(rt.TBoxed(c.P, ts30))
 				if tf31 != nil {
 					c.ActionRaise(tf31)
 				}
@@ -1191,7 +1191,7 @@ func i1(p *rt.TParser) (any, bool) {
 				if tf55 != nil {
 					c.ActionRaise(tf55)
 				}
-				tv56 := any(ts55)
+				tv56 := rt.TBoxed(c.P, ts55)
 				tf57 := c.P.ActionPush(c, "map", tv56)
 				if tf57 != nil {
 					c.ActionRaise(tf57)
@@ -1235,7 +1235,7 @@ func i1(p *rt.TParser) (any, bool) {
 				if tf75 != nil {
 					c.ActionRaise(tf75)
 				}
-				tv76, tf76 := c.P.ActionLength(any(ts75))
+				tv76, tf76 := c.P.ActionLength(rt.TBoxed(c.P, ts75))
 				if tf76 != nil {
 					c.ActionRaise(tf76)
 				}

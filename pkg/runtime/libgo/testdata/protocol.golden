@@ -96,6 +96,7 @@ func StructKind(string, ...string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kin
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
 func TBackIn(any, TNest) any
+func TBoxed[T any](*TParser, T) any
 func TDeref[T any](*T) any
 func TExact[T any]([]T) []T
 func TFreshNode(any) any
@@ -145,6 +146,7 @@ method (*ActCtx) RuleFailed(*Rule, any)
 method (*ActCtx) Var(int) any
 method (*BudgetControl) Check()
 method (*BudgetControl) CountStorage(interface{MemoryBytes() uint64})
+method (*BudgetControl) Observe()
 method (*Chunk) MemoryBytes() uint64
 method (*Class) Has(rune) bool
 method (*Document) BeginParse() error

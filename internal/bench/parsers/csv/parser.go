@@ -232,7 +232,7 @@ func (a *tslabs) observe(n uint64) {
 	a.steps += n
 	if a.steps >= 256 {
 		a.steps = 0
-		a.control.Check()
+		a.control.Observe()
 	}
 }
 

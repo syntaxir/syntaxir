@@ -864,7 +864,7 @@ func tisNode(n TVal) bool {
 // tuple or list value sharing its elements otherwise (see parser.nodeValue).
 func (p *TParser) nodeValue(n TVal) any {
 	if text, ok := n.TText(); ok {
-		return text
+		return TBoxed(p, text)
 	}
 	s, e := n.TSpan()
 	typ := TypeTupleValue
@@ -1293,6 +1293,8 @@ func tparsePrepared[T any](r *TRule, input string, src *ReaderSource, o parseOpt
 	p.stacks = nil
 	p.Observation = newObservation(&o.observe, p.Parser, nil)
 	if c := o.control.memoryControl(); c != nil {
+		c.parseCtx = o.unitsCtx
+		defer func() { c.parseCtx = nil }()
 		if target, ok := ext.(budgetControlSetter); ok {
 			target.SetBudgetControl(c)
 			defer target.SetBudgetControl(nil)
@@ -1513,6 +1515,9 @@ type TParser struct {
 	// at one moment (noteHeld).
 	holder   THolder
 	heldPeak uint64
+	// unobserved counts the bytes of what actions have made since the limit was last observed for them
+	// (countMade).
+	unobserved uint64
 	// Scratch memory, kept for the next parse (recycle).
 	stacks   any // the scratch stacks of the generated parser (StackSet)
 	nodes    tarena[TSeq]
@@ -2869,9 +2874,47 @@ func (p *TParser) valueField(n TVal, name string) (any, bool) {
 	// A generated struct makes the value of a field that it holds anew for each read. Another node
 	// returns a value that it holds.
 	if ok && n.TStruct() && p.countsMemory() {
-		p.useMem(madeBytes(v))
+		p.countMade(madeBytes(v))
 	}
 	return v, ok
+}
+
+// observeBytes is how many bytes an action makes between two observations of the memory limit: those of
+// the 256 steps between two observations of a conversion, each of an element of a list.
+const observeBytes = 256 * uint64(unsafe.Sizeof(any(nil)))
+
+// countMade counts n bytes of a value that an action made and that no arena holds, and observes the
+// limit once enough of them were made: no loop of an action is a check of its own.
+func (p *TParser) countMade(n uint64) {
+	p.useMem(n)
+	p.unobserved += n
+	if p.unobserved >= observeBytes {
+		p.unobserved = 0
+		p.Control.Observe()
+	}
+}
+
+// TBoxed returns v, of a static type, as a value of the typed library, and counts the box that a string
+// takes there.
+//
+// TBoxed is for generated parsers; not a stable API.
+func TBoxed[T any](p *TParser, v T) any {
+	x := any(v)
+	if p.countsMemory() {
+		if _, ok := x.(string); ok {
+			p.countMade(stringBoxBytes)
+		}
+	}
+	return x
+}
+
+// strAdd is Parser.strAdd, counting the box of the string that it makes.
+func (p *TParser) strAdd(l, r any) any {
+	v := p.Parser.strAdd(l, r)
+	if p.countsMemory() {
+		p.countMade(stringBoxBytes)
+	}
+	return v
 }
 
 // madeBytes returns the bytes that a read of a field of a struct took to make v (TBack and the generated
@@ -2910,7 +2953,7 @@ func madeBytes(v any) (n uint64) {
 func TNewZero[T any](c *TActCtx) *T {
 	v := new(T)
 	if c.P.countsMemory() {
-		c.P.useMem(uint64(unsafe.Sizeof(*v)))
+		c.P.countMade(uint64(unsafe.Sizeof(*v)))
 	}
 	return v
 }

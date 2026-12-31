@@ -2426,7 +2426,7 @@ func (a *tslabs) observe(n uint64) {
 	a.steps += n
 	if a.steps >= 256 {
 		a.steps = 0
-		a.control.Check()
+		a.control.Observe()
 	}
 }
 
@@ -3279,7 +3279,7 @@ func init() {
 				if tf1 != nil {
 					return nil, tf1
 				}
-				tv2 := tmk_Lookahead(c, true, any(ts1), (c.Rhs))
+				tv2 := tmk_Lookahead(c, true, rt.TBoxed(c.P, ts1), (c.Rhs))
 				return tv2, nil
 			}, Value: sh11}, Skip: []rt.ExpID{158, 160}},
 			{Id: 4, Kind: "prefix", Assoc: "", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e470, Action: func(c *rt.TActCtx) (any, any) {
@@ -3371,7 +3371,7 @@ func init() {
 			if tf1 != nil {
 				return nil, tf1
 			}
-			tv2 := tmk_UnaryOp(c, true, any(ts1), (c.Rhs))
+			tv2 := tmk_UnaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Rhs))
 			return tv2, nil
 		}, Value: sh11}, Skip: []rt.ExpID{91, 160}}},
 		Led: []*rt.TOperatorsRuleOp{{Id: 0, Kind: "infix", Assoc: "left", Level: 1, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e491, Action: func(c *rt.TActCtx) (any, any) {
@@ -3379,7 +3379,7 @@ func init() {
 			if tf1 != nil {
 				return nil, tf1
 			}
-			tv2 := tmk_BinaryOp(c, true, any(ts1), (c.Lhs), (c.Rhs))
+			tv2 := tmk_BinaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Lhs), (c.Rhs))
 			return tv2, nil
 		}, Value: sh11}, Skip: []rt.ExpID{169}},
 			{Id: 1, Kind: "infix", Assoc: "left", Level: 2, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e493, Action: func(c *rt.TActCtx) (any, any) {
@@ -3387,7 +3387,7 @@ func init() {
 				if tf1 != nil {
 					return nil, tf1
 				}
-				tv2 := tmk_BinaryOp(c, true, any(ts1), (c.Lhs), (c.Rhs))
+				tv2 := tmk_BinaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Lhs), (c.Rhs))
 				return tv2, nil
 			}, Value: sh11}, Skip: []rt.ExpID{170}},
 			{Id: 2, Kind: "infix", Assoc: "none", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e500, Action: func(c *rt.TActCtx) (any, any) {
@@ -3395,7 +3395,7 @@ func init() {
 				if tf1 != nil {
 					return nil, tf1
 				}
-				tv2 := tmk_BinaryOp(c, true, any(ts1), (c.Lhs), (c.Rhs))
+				tv2 := tmk_BinaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Lhs), (c.Rhs))
 				return tv2, nil
 			}, Value: sh11}, Skip: []rt.ExpID{171, 172, 173, 174, 175, 176}},
 			{Id: 3, Kind: "infix", Assoc: "left", Level: 4, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e501, Action: func(c *rt.TActCtx) (any, any) {
@@ -3403,7 +3403,7 @@ func init() {
 				if tf1 != nil {
 					return nil, tf1
 				}
-				tv2 := tmk_BinaryOp(c, true, any(ts1), (c.Lhs), (c.Rhs))
+				tv2 := tmk_BinaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Lhs), (c.Rhs))
 				return tv2, nil
 			}, Value: sh11}, Skip: []rt.ExpID{162, 91}},
 			{Id: 4, Kind: "infix", Assoc: "left", Level: 5, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e503, Action: func(c *rt.TActCtx) (any, any) {
@@ -3411,7 +3411,7 @@ func init() {
 				if tf1 != nil {
 					return nil, tf1
 				}
-				tv2 := tmk_BinaryOp(c, true, any(ts1), (c.Lhs), (c.Rhs))
+				tv2 := tmk_BinaryOp(c, true, rt.TBoxed(c.P, ts1), (c.Lhs), (c.Rhs))
 				return tv2, nil
 			}, Value: sh11}, Skip: []rt.ExpID{153, 28, 177}},
 			{Id: 6, Kind: "postfix", Assoc: "", Level: 7, Line: &rt.TOperatorsRuleLine{Scope: []string{"c"}, M: e505, Action: func(c *rt.TActCtx) (any, any) {
@@ -4498,7 +4498,7 @@ L9:
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6 := tmk_File(c, true, tv1, tv2, k4, tv3, any(ts4), tv5, k10)
+			tv6 := tmk_File(c, true, tv1, tv2, k4, tv3, rt.TBoxed(c.P, ts4), tv5, k10)
 			tr30 = tv6
 		}
 		v = tr30
@@ -14222,7 +14222,7 @@ L41:
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := tmk_OperatorsOperatorBody(c, true, any(ts1), k27, k35)
+			tv2 := tmk_OperatorsOperatorBody(c, true, rt.TBoxed(c.P, ts1), k27, k35)
 			tr114 = tv2
 		}
 		v = tr114
@@ -22636,7 +22636,7 @@ L19:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionBinary(rt.OpAdd, any(ts1), any(ts2))
+			tv3, tf3 := c.P.ActionBinary(rt.OpAdd, rt.TBoxed(c.P, ts1), rt.TBoxed(c.P, ts2))
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -22790,7 +22790,7 @@ func i254(p *rt.TParser) (any, bool) {
 				if tf9 != nil {
 					c.ActionRaise(tf9)
 				}
-				tv10, tf10 := c.P.ActionBinary(rt.OpAdd, (tp6), any(ts9))
+				tv10, tf10 := c.P.ActionBinary(rt.OpAdd, (tp6), rt.TBoxed(c.P, ts9))
 				if tf10 != nil {
 					c.ActionRaise(tf10)
 				}
@@ -23125,7 +23125,7 @@ L6:
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := tmk_SourceComment(c, true, any(ts1))
+			tv2 := tmk_SourceComment(c, true, rt.TBoxed(c.P, ts1))
 			tr186 = tv2
 		}
 		v = tr186

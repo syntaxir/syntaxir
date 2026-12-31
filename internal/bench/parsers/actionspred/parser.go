@@ -178,7 +178,7 @@ func (a *tslabs) observe(n uint64) {
 	a.steps += n
 	if a.steps >= 256 {
 		a.steps = 0
-		a.control.Check()
+		a.control.Observe()
 	}
 }
 
@@ -971,7 +971,7 @@ func i1(p *rt.TParser) (any, bool) {
 		if tf1 != nil {
 			return nil, tf1
 		}
-		tv2, tf2 := c.P.ActionLength(any(ts1))
+		tv2, tf2 := c.P.ActionLength(rt.TBoxed(c.P, ts1))
 		if tf2 != nil {
 			return nil, tf2
 		}

@@ -34,7 +34,8 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // typed values that a generated parser converts from nodes toward the memory limit, the lists and
 // nodes that publication makes for values without a static type, and what an action makes when it reads
 // a field of a struct: BudgetControl gained CountStorage, through which a converter's storage is counted,
-// TPubStore gained TCount, TWalk gained MemoryBytes, and generated code calls TNewZero and TExact.
+// TPubStore gained TCount, TWalk gained MemoryBytes, BudgetControl gained Observe, and generated code
+// calls TBoxed, TNewZero and TExact.
 // Version 124 changes
 // the node representation: Copies, the copies of the reference build of relative positions, gains
 // Bytes, through which the library counts the map of the copies toward the memory limit, so the

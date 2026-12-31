@@ -4166,11 +4166,17 @@ parser.
 
 Generated Go counts the typed values of a result whether it builds them while it
 parses or converts them from the nodes of that result: their structs and lists,
-the strings behind pointers, the boxes of the strings and lists that an interface
-holds, and the lists and nodes of the values that have no static type, with every
-setting of the optimizations. Each read of a struct field by an action is counted
-too: the lists, tuples and nodes that the read makes of the field's value, with
-the boxes in them, and the zero struct of an unset struct field. Where the parser
+the strings behind pointers, the boxes of the strings and lists that an
+interface holds, and the lists and nodes of the values that have no static type,
+with every setting of the optimizations. A string that an action makes counts
+its box once, where it is made. Each read of a struct field by an action is
+counted too: the lists, tuples and nodes that the read makes of the field's
+value, with the boxes in them, the box of the value of an `int` or `string`
+field (8 or 16 bytes), and the zero struct of an unset struct field. A `string`
+field read as the operand of a comparison makes no box and counts none. A parser
+that builds the values itself also observes the context and then the limit while
+it publishes values without a static type and while its actions make strings and
+read struct fields, after each 4 KiB of what they make. Where the parser
 converts, its maps from nodes to the values made of them are counted, by their
 keys and values, as are the storage of the parse, which stays counted during the
 conversion, and, as working stacks, the lists of the conversions left pending

@@ -333,6 +333,10 @@ values without a static type, and observes the limit while it publishes them, on
 list of the parse is copied at each place that the result holds it. Every form of the chunks counts, the forms of an
 optimization turned off included. The boxes of strings and lists that an interface holds are counted.
 
+Publication and the values that actions make observe the context and then the limit after each 4 KiB of them: the
+loop of `map`, `filter` or a fold is no check of its own. A string that an action makes counts its box where it is
+made.
+
 A read of a struct field by an action makes the field's value anew, and the list that it makes may be the value of the
 action, so each read is counted, with the zero struct that a read of an unset struct field makes. Keeping one such
 value for each field was rejected: it would add a slot to every typed value and keep the library form alive in the
