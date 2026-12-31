@@ -27,15 +27,23 @@ var EmptyRecordSource = emptyRecordPair(0, 0, 0).Record
 
 const EmptyRecordInput = "b-bz"
 
-// emptyRecordFirst are the levels of w. Each of them parses the texts of emptyRecordTexts, juxtaposed
-// operands under prefix operators.
+// emptyRecordFirst are the operand and levels of w. Each of them parses the texts of EmptyRecordInputs,
+// juxtaposed operands under prefix operators. From emptyRecordLeaf on w calls no rule, so that it is a
+// threshold rule (spec/runtime/parsing.md): where it is called twice at one start and its text is long,
+// the entry of the first call answers the second, and v follows a call that evaluated nothing.
 var emptyRecordFirst = []string{
-	`level { prefix "-" }; level { infix left _ }`,
-	`level { prefix "-" }; level { infix right _ }`,
-	`level { prefix "-" }; level { infix left "" }; level { postfix "!" }`,
-	`level { prefix "-" }; level { infix left "*"? }`,
-	`level { prefix "-" }; level { infix right "^" }; level { infix left _ }`,
+	`operand o; level { prefix "-" }; level { infix left _ }`,
+	`operand o; level { prefix "-" }; level { infix right _ }`,
+	`operand o; level { prefix "-" }; level { infix left "" }; level { postfix "!" }`,
+	`operand o; level { prefix "-" }; level { infix left "*"? }`,
+	`operand o; level { prefix "-" }; level { infix right "^" }; level { infix left _ }`,
+	`operand "b"; level { prefix "-" }; level { infix left _ }`,
+	`operand "b"; level { prefix "-" }; level { infix right _ }`,
+	`operand "b"; level { prefix "-" }; level { infix left "" }; level { postfix "?" }`,
+	`operand "b"; level { prefix "-" }; level { infix right "^" }; level { infix left "*"? }`,
 }
+
+const emptyRecordLeaf = 5
 
 // emptyRecordThen are the operands and levels of v. The parts of the last call rules, so an operator that is
 // refused leaves out compute units too; the parts of the others count none where they match no input.
@@ -49,20 +57,24 @@ var emptyRecordThen = []string{
 	`operand as; level { infix right hats }`,
 }
 
-// emptyRecordMains are the ways from the end of w to the begin of v: at once, after a lookahead and
-// after an alternative that fails.
+// emptyRecordMains are the ways from the end of w to the begin of v: at once, after a lookahead, after
+// an alternative that fails, and after a second call of w at its start.
 var emptyRecordMains = []string{
 	`rule main = w x:v "z" $$ => $x`,
 	`rule main = &w plain x:v "z" $$ => $x`,
 	`rule main = (w "!" / plain) x:v "z" $$ => $x`,
+	`rule main = (w "!" / w) x:v "z" $$ => $x`,
 }
+
+// emptyRecordTwice is the way on which w is called twice.
+const emptyRecordTwice = 3
 
 func emptyRecordPair(first, then, main int) EmptyRecordPair {
 	src := func(call string) string {
-		return "@start\n" + strings.Replace(emptyRecordMains[main], "w", call, 1) + "\n" +
+		return "@start\n" + strings.ReplaceAll(emptyRecordMains[main], "w", call) + "\n" +
 			"rule plain = [b\\-]+\n" +
 			"rule o = \"b\"\n" +
-			"rule w = #operators { operand o; " + emptyRecordFirst[first] + " }\n" +
+			"rule w = #operators { " + emptyRecordFirst[first] + " }\n" +
 			"rule v = #operators { " + emptyRecordThen[then] + " }\n" +
 			"rule as = \"a\"*\n" +
 			"rule hats = \"^\"*\n"
@@ -87,10 +99,25 @@ func EmptyRecordPairs() []EmptyRecordPair {
 	return out
 }
 
+// EmptyRecordTakes returns the pairs in which an entry of w answers its second call, for an input that
+// begins with EmptyRecordLong.
+func EmptyRecordTakes() []EmptyRecordPair {
+	var out []EmptyRecordPair
+	for first := emptyRecordLeaf; first < len(emptyRecordFirst); first++ {
+		for then := range emptyRecordThen {
+			out = append(out, emptyRecordPair(first, then, emptyRecordTwice))
+		}
+	}
+	return out
+}
+
+// EmptyRecordLong is a text of w that is long for a threshold rule.
+const EmptyRecordLong = "b-bb--bb-b-bbb-bb-b"
+
 // EmptyRecordInputs returns the inputs of the pairs: every text of w before every text of v.
 func EmptyRecordInputs() []string {
 	var out []string
-	for _, w := range []string{"b-b", "b--b", "bb-b", "b"} {
+	for _, w := range []string{"b-b", "b--b", "bb-b", "b", EmptyRecordLong} {
 		for _, v := range []string{"", "a", "aa", "^", "a^a"} {
 			out = append(out, w+v+"z")
 		}
@@ -99,7 +126,7 @@ func EmptyRecordInputs() []string {
 }
 
 // EmptyRecordCases returns, for the generated parsers, the pairs in which at most one of w, v and the way
-// between them is not the first: the case 2i is the Record of a pair and the case 2i+1 its Plain.
+// between them is not the first, and those in which an entry of w answers its second call: the case 2i is the Record of a pair and the case 2i+1 its Plain.
 func EmptyRecordCases() []Case {
 	var out []Case
 	add := func(first, then, main int) {
@@ -115,6 +142,9 @@ func EmptyRecordCases() []Case {
 	}
 	for main := 1; main < len(emptyRecordMains); main++ {
 		add(0, 0, main)
+	}
+	for first := emptyRecordLeaf; first < len(emptyRecordFirst); first++ {
+		add(first, 0, emptyRecordTwice)
 	}
 	return out
 }
