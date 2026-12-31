@@ -15,7 +15,8 @@ import (
 // streamChunkCases are streams whose least memory limit must not depend on how the input is fed: the
 // records of the read-size tests, whose keys hold characters of two bytes, a growth whose tables make
 // the count the most inside an element, memoized rules, whose slots cover the window, and recovered
-// errors on many lines, whose line starts the stream finds.
+// errors on many lines, whose line starts the stream finds, and a last element of one long run, whose
+// window makes the count the most at the end of the input.
 var streamChunkCases = []struct{ name, src, in string }{
 	{"records", codegentest.ReadSizesStream, codegentest.ReadSizesInput(200)},
 	{"growth", codegentest.ReadSizesGrowth, codegentest.ReadSizesGrowthInput},
@@ -24,6 +25,10 @@ var streamChunkCases = []struct{ name, src, in string }{
 rule main = stmt* #stream !.
 rule stmt = ([a-z]+ "=" [0-9]+ ";" "\n") #recover(skip=[^;]* ";" "\n")
 `, strings.Repeat("a=1;\nb;\n", 200)},
+	{"run", `@start
+rule main = item* #stream !.
+rule item = [a-z]+ ";"
+`, strings.Repeat("ab;", 50) + strings.Repeat("x", 3000) + ";"},
 }
 
 // tsStreamChunks prints, for each position unit and for a stream that ends at the end of its input and
