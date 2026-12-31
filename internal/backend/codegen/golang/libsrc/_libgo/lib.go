@@ -1880,16 +1880,22 @@ func (t *memoTable) put(rule, pos, min int, env []any, e *memoEntry, p *Parser) 
 	return t.putAt(rule, t.slot(pos), min, env, e, p)
 }
 
-// putAt is put for the slot pos of the position, which the table grows to hold.
+// putAt is put for the slot pos of the position, which the table grows to hold. Only a store past the slots
+// asks whether the table is kept by entry, which that of a memoized rule makes dense (pastSlots); such a
+// table is always the memo of a parse p.
 func (t *memoTable) putAt(rule, pos, min int, env []any, e *memoEntry, p *Parser) *memoEntry {
 	if pos >= len(t.slots) {
-		positions := 0
-		if p != nil {
-			positions = p.memoPositions()
+		if pos >= pastSlots {
+			pos = p.memoDensify(pos)
+		} else {
+			positions := 0
+			if p != nil {
+				positions = p.memoPositions()
+			}
+			var added int
+			t.slots, added = growSlots(t.slots, pos, positions)
+			t.memBytes += uint64(added) * ptrBytes
 		}
-		var added int
-		t.slots, added = growSlots(t.slots, pos, positions)
-		t.memBytes += uint64(added) * ptrBytes
 	}
 	same := func(x *memoEntry) bool {
 		return x.rule == int32(rule) && x.min == int32(min) && sameValues(x.key(), env)

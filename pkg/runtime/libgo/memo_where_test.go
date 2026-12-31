@@ -392,12 +392,14 @@ func testMemoFormAcrossParses(t *testing.T, m formMemo, n int) {
 		}
 	}
 
-	// A parse stores threshold entries only, memoized entries only, or both, in any order.
-	reused := map[[2]bool]int{} // the parses by the form that the storage had and the form they reach
+	// A parse stores threshold entries only, memoized entries only, or both, in shares that lead from each form
+	// of the storage to each.
+	shares := []int{0, 0, 100, 50, 0, 10, 100} // the memoized rules among the stores, in percent
+	reused := map[[2]bool]int{}                // the parses by the form that the storage had and the form they reach
 	turned := 0
 	was := false
 	for parse := 0; parse < 60; parse++ {
-		share := []int{0, 100, 10, 50}[rng.Intn(4)] // the memoized rules among the stores, in percent
+		share := shares[parse%len(shares)]
 		for i := 0; i < 25; i++ {
 			pos := floor + rng.Intn(min(n-floor, 1<<(3+rng.Intn(10)))+1)
 			rule, chain, put, step := rng.Intn(4), 1, m.thrPut, "store of a threshold rule"

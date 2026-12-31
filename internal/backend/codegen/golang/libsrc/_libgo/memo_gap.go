@@ -5,8 +5,9 @@ package libgo
 // the gap sit gapLen slots further on. A table without edits has an empty gap at 0.
 type memoGap struct{ gap, gapLen int }
 
-// slot returns the index of the slot of position pos.
-func (g *memoGap) slot(pos int) int {
+// slot returns the index of the slot of position pos. The receiver is a value: the wrappers that look up and
+// store by position (TParser.memoGet, TParser.memoPut, memoTable.put) are inlined only with it.
+func (g memoGap) slot(pos int) int {
 	if pos >= g.gap {
 		pos += g.gapLen
 	}
