@@ -719,46 +719,53 @@ the `bench` module.
 
 | Parse | With the policy | Repeat |
 |:--|--:|--:|
-| JSON, nodes | +0.03% | -0.75% |
-| JSON, typed values | -0.32% | -0.31% |
-| JSON, recognition | -0.15% | -0.05% |
-| JSON with Japanese text, nodes | -0.17% | -0.13% |
-| JSON with Japanese text, typed values | -0.17% | -0.15% |
-| JSON with Japanese text, recognition | +0.03% | +0.15% |
-| CSV, nodes | -0.22% | -0.28% |
-| XML, nodes | -0.34% | -0.42% |
-| Arithmetic with an Operators Rule, nodes | -0.12% | -0.11% |
-| Minilang, nodes | +0.09% | -0.18% |
-| Actions, heavy: nodes | -0.11% | 0.00% |
-| Actions, heavy: typed values | +0.04% | +0.06% |
-| Actions, heavy: closures | +0.01% | -0.06% |
-| Actions, heavy: bytecode | +0.04% | +0.07% |
-| Actions, elements: nodes | -0.23% | -0.12% |
-| Actions, elements: typed values | +0.03% | -0.03% |
-| Actions, elements: closures | +0.19% | +0.04% |
-| Actions, elements: bytecode | +0.09% | +0.10% |
+| JSON, nodes | -0.14% | -0.81% |
+| JSON, typed values | -0.10% | +0.24% |
+| JSON, recognition | -0.01% | +0.05% |
+| JSON with Japanese text, nodes | +0.08% | +0.20% |
+| JSON with Japanese text, typed values | -0.09% | -0.02% |
+| JSON with Japanese text, recognition | -0.38% | -0.31% |
+| CSV, nodes | +0.07% | -0.05% |
+| XML, nodes | +0.07% | -0.01% |
+| Arithmetic with an Operators Rule, nodes | -0.25% | -0.38% |
+| Minilang, nodes | +0.08% | +0.01% |
+| Actions, heavy: nodes | -0.32% | -0.20% |
+| Actions, heavy: typed values | +0.02% | +0.00% |
+| Actions, heavy: closures | -0.28% | -0.19% |
+| Actions, heavy: bytecode | -0.13% | -0.14% |
+| Actions, elements: nodes | -0.37% | -0.29% |
+| Actions, elements: typed values | -0.09% | -0.11% |
+| Actions, elements: closures | -0.12% | -0.33% |
+| Actions, elements: bytecode | -0.25% | -0.07% |
 
-No row is above the parse without the policy by more than 0.2%, which two counts of one parse differ by as well. The
+No row is above the parse without the policy by more than 0.1%, and two counts of one parse differ by more. The
 typed parse and the recognition of the corpus grammars were counted three times each in generated Go, with code
 points and bytes as the unit and with and without limits. The rows give the lowest and the highest difference of the
 medians over these four forms.
 
 | Grammar | Typed parse | Recognition |
 |:--|--:|--:|
-| Python | +0.43% to +0.79% | +0.19% to +0.41% |
-| YAML | +0.25% to +0.50% | +0.21% to +0.42% |
-| Go | -11.54% to -10.05% | -7.20% to -6.54% |
-| DuckDB | +0.57% to +0.75% | +0.33% to +0.56% |
-| TypeScript | +0.29% to +0.74% | +0.02% to +0.41% |
-| Minilang | +0.29% to +0.47% | +0.33% to +0.49% |
-| JSON | -0.06% to -0.03% | -0.09% to +0.09% |
-| CSV | -0.14% to +0.16% | -0.01% to +0.22% |
-| XML | -0.10% to +0.07% | -0.05% to +0.05% |
+| Python | +0.04% to +0.16% | -0.02% to +0.22% |
+| YAML | -0.28% to +0.25% | -0.04% to +0.12% |
+| Go | -11.95% to -10.59% | -7.41% to -6.72% |
+| DuckDB | -0.08% to +0.12% | -0.05% to +0.10% |
+| TypeScript | -0.12% to +0.12% | -0.06% to +0.13% |
+| Minilang | -0.02% to +0.05% | +0.02% to +0.12% |
+| JSON | -0.08% to -0.02% | -0.04% to +0.03% |
+| CSV | -0.02% to +0.04% | -0.15% to +0.37% |
+| XML | +0.01% to +0.09% | -0.02% to +0.08% |
 
-Three counts of one parser differ by up to 0.7%, so the rows of JSON, CSV and XML show no cost. Python, YAML,
-DuckDB, Minilang and TypeScript are above in all four forms: the policy costs them up to 0.8% of the typed parse and
-up to 0.6% of the recognition. In the Go grammar the entries save more than the policy costs. The inputs of CUE and
-CEL are too short for a stable count.
+Three counts of one parser differ by up to 0.6%, and apart from the Go grammar no difference is larger. Python is above
+in seven of its eight counts, by up to 0.2%, so a cost of that size is possible there; the other grammars show none. In
+the Go grammar the entries save more than the policy costs. The inputs of CUE and CEL are too short for a stable count.
+
+The policy adds one test to a store of the memo in generated Go, whether the memo is kept by entry, and only a store
+past the slots makes it. With the test in every store, and a further call around it, the policy costs Python, YAML,
+DuckDB, Minilang and TypeScript 0.2% to 0.8% of the typed parse, because a parse stores often: 240,521 times for the
+Python input and 30,271 times for that of DuckDB. A store in a typed parser runs 110 instructions at a new position and 105 at an occupied one,
+against 108 and 107 without the policy; in a parser that builds nodes it runs 127 and 118 against 124 and 124. The
+loops of the Go library for Operators Rules ask at run time whether a rule is a threshold rule. The parsers of these
+five grammars do not call those loops, and what the question costs a parser that does is not counted.
 
 **Alternatives.** The entry "A wider scan-only class" of [Alternatives Considered](#alternatives-considered) was
 rejected because the trivia rules of the corpus have lookaheads, predicates or variables. Lookaheads do not keep a
