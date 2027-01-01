@@ -139,11 +139,10 @@ var fastLowerings = map[string]bool{
 // fastTypedLowerings are the lowerings that only the typed fast tier's printer makes (fast_tier_typed.go), a
 // test hook as fastLowerings is, for TestTypedFastTierMutants.
 //   - valueEnd off ends the values at the position of the host, not at that of the function.
-//   - storeBegin off stores the position that a body without captures left where it fails, not that of the call.
 //   - captureSync and scopeSync off make the value of a shape without the position stored in the host
 //     (fastShapeSyncs).
 var fastTypedLowerings = map[string]bool{
-	"valueEnd": true, "storeBegin": true, "captureSync": true, "scopeSync": true,
+	"valueEnd": true, "captureSync": true, "scopeSync": true,
 }
 
 // fastFn is the lowered function of a rule's body copied and rewritten for the fast tier
@@ -760,9 +759,6 @@ func (g *Generator) fastExits(r *common.Rule, fn *fastFn) *fastExits {
 	if d := fn.flat; d != nil {
 		x.value, x.zero, x.form = prim.AttrsOf(fn.l.Func).Result, d.failed(), g.memoForm(d)
 		x.lookup = fastAnswer("v, outcome := p.FastLookup(%s); outcome", "return "+x.form.hit+", p.Pos, true", "return "+x.zero+", pos, false")
-		// The exact tier's body of a rule without captures restores the position where it fails, before the call
-		// stores it.
-		x.restores = len(r.Scope.Names) == 0 && fastTypedLowerings["storeBegin"]
 	}
 	return x
 }
@@ -903,10 +899,9 @@ type fastExits struct {
 	lookup string
 	// Of a function that returns a value too: value is the local that holds it, zero what a failure returns, form
 	// how the memo holds it, and into the local of the caller that takes it, for a body that is printed in its
-	// caller. restores reports that a failure stores the position of the call. value is empty for a recognizer.
+	// caller. value is empty for a recognizer.
 	value, zero, into string
 	form              memoForm
-	restores          bool
 }
 
 // exit returns the statements that end the call with the outcome ok: they leave the nesting count that
@@ -932,7 +927,7 @@ func (x *fastExits) exit(ok bool) string {
 		switch {
 		case ok && fastLowerings["storeEnd"]:
 			end = "p.Pos = pos\n"
-		case ok || x.restores:
+		case ok:
 			end = "p.Pos = " + x.begin + "\n"
 		}
 		s += fmt.Sprintf("if %s {\n%s%sp.FastStore(%s, %s%s, %t)\n}\n", x.store, cell, end, x.row, x.begin, stored, ok)

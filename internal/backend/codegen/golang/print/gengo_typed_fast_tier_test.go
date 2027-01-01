@@ -135,8 +135,8 @@ rule w = [a-zé]+
 `
 
 // typedFastFails is a grammar of memoized rules with a capture that fail after a call that failed past its start, in
-// a parse that goes on: the memo holds the position where such a body ended, which is that of the failed call. One of
-// the two called rules is printed in its caller.
+// a parse that goes on, so that the next alternative must begin at its own position. One of the two called rules is
+// printed in its caller.
 const typedFastFails = `type W = node[string]
 type F = { V W }
 type Out = { Items []F }
@@ -260,11 +260,11 @@ func TestTypedFastTierParity(t *testing.T) {
 var typedFastMutants = map[string]string{
 	"sync": "sites", "readBack": "sites", "units": "sites", "nesting": "sites", "door": "sites",
 	"doorPoll": "sites", "doorIndex": "sites", "doorSync": "sites",
-	"storeEnd": "sites", "storeBegin": fastTierMutantCases["failBegin"], "silent": "sites", "wideRead": "sites", "fold": "sites",
+	"storeEnd": "sites", "silent": "sites", "wideRead": "sites", "fold": "sites",
 	"valueEnd":    "values",
 	"captureSync": "shapes", "scopeSync": "shapes",
 	"poll":      fastTierMutantCases["poll"],
-	"failBegin": "fails", "failDepth": fastTierMutantCases["failDepth"],
+	"failDepth": fastTierMutantCases["failDepth"],
 	"emptyUnit": "empty", "emptyPoll": "empty", "emptyWide": "empty",
 	"skipFirst": fastTierMutantCases["skipFirst"], "skipMemo": fastTierMutantCases["skipMemo"],
 	"byteMembers": "bytes",
