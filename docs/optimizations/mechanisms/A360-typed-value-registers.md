@@ -113,17 +113,18 @@ nodes, and Operators Rules whose value is a struct or such a join. These keep th
 
 ## Controls and Measurements
 
-The setting `typed-lowering` (backend, typed Go) is the control. Off, the parser is the same as without the steps, byte
-for byte. Its witness is the corpus case `typed list fields`. `sxir gen -stats` prints the functions added, the rules
-and registers of static types, the conversions between the two forms, the rules that gather lists, the rules that
-return ranges, the rules that return offsets, the held joins, and the Operators Rules held in registers
-(`operators-rules`).
+The setting `typed-lowering` (backend, typed Go) is the control, on in every profile; `-no-opt typed-lowering` turns it
+off. Off, the parser is the same as without the steps, byte for byte. Its witness is the corpus case `typed list
+fields`. `sxir gen -stats` prints the functions added, the rules and registers of static types, the conversions between
+the two forms, the rules that gather lists, the rules that return ranges, the rules that return offsets, the held joins,
+and the Operators Rules held in registers (`operators-rules`).
 
 ## Evidence and Implementation
 
 Evidence records: [227](../logs/227-typed-value-registers.md) for structs and
 [228](../logs/228-lists-on-scratch-stacks.md) for lists, and [229](../logs/229-string-nodes-built-at-the-store.md) for
-string nodes. The design is [design record 102](../../design/records/102-typed-lowering.md).
+string nodes, and [256](../logs/256-typed-value-registers-by-default.md) for the times, the costs and the default. The
+design is [design record 102](../../design/records/102-typed-lowering.md).
 
 Source owners: the package `typedlower` of the Go backend, which holds both steps; the dialect `tval`, which declares
 the operations and their typing rules; and the Go printer, which writes the constructors and the adapters.

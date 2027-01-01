@@ -1599,14 +1599,14 @@ patterns.
 
 ## Typed Lowering
 
-*Open.* With `typed-lowering` on, which is an experiment that no profile
-turns on, `typed-actions` gives an action of the typed table a second
-function that returns the value in a register of its static Go type, and
-`typed-rules` makes the rules of that table return their values in such
-registers, gather the elements of lists on scratch stacks of their element
-type, pass a list between rules as a range of such a stack, and box or unbox
-a value where it meets the runtime. This proof does not show that the
-functions then give the outcome and the units of the program.
+*Open.* With `typed-lowering` on, as every profile has it by default,
+`typed-actions` gives an action of the typed table a second function that
+returns the value in a register of its static Go type, and `typed-rules` makes
+the rules of that table return their values in such registers, gather the
+elements of lists on scratch stacks of their element type, pass a list between
+rules as a range of such a stack, and box or unbox a value where it meets the
+runtime. This proof does not show that the functions then give the outcome and
+the units of the program.
 
 The claim needs two parts, neither of which is shown here:
 
@@ -1616,17 +1616,22 @@ The claim needs two parts, neither of which is shown here:
   sized event of the function it stands beside, with its own check, at the
   same point.
 - *Values.* A register of a static type must hold the publication of the
-  working value that [Typed Direct Route](typed-direct.md) names, a range of
-  a scratch stack must hold the elements of its list until the last read of
-  the range, and every constructor, field read and write must keep the
-  properties of that proof. This is an amendment of Typed Direct Route, due
-  before the setting leaves the experiment state.
+  working value that [Typed Direct Route](typed-direct.md) names, a range of a
+  scratch stack must hold the elements of its list until the last read of the
+  range, and every constructor, field read and write must keep the properties
+  of that proof. Typed Direct Route takes values in these forms and proves
+  what follows from its properties; that the functions of the two steps have
+  the properties is what is missing.
 
-Until then the evidence is the tests of [Evidence](#evidence) that compare
-the typed values, errors and units of the parsers with the setting on against
-the engine and against the parsers with it off, and the verifier of the typed
-table, which checks every typed call against the function it calls and every
-way through a function that uses the scratch stacks.
+Without these parts, the typed table of a Go parser with the default settings
+is outside [Theorem 2](#theorem-2-code-ir). The Node table, the table of a
+recognizer and the tables of the other backends are not changed by the two
+steps and stay within it. The evidence for the typed table is the tests of
+[Evidence](#evidence) that compare the typed values, errors and units of the
+parsers with the setting on against the engine and against the parsers with it
+off, and the verifier of the typed table, which checks every typed call
+against the function it calls and every way through a function that uses the
+scratch stacks.
 
 ## Theorem 2 (Code IR)
 
@@ -1788,8 +1793,8 @@ generated parsers with the engine. They are evidence, not proof.
   a parser needs is not proved complete. A feature that it misses would be left
   out of the copies that `specialize` makes, so the claim of Lemma 17 for such
   a parser is not shown.
-- **Typed lowering.** With the experiment `typed-lowering` on, the steps
-  `typed-actions` and `typed-rules` are not proved
+- **Typed lowering.** With `typed-lowering` on, which is the default, the
+  steps `typed-actions` and `typed-rules` are not proved
   ([Typed Lowering](#typed-lowering)).
 - **The fast tier of a Go parser.** With the experiment `go-fast-tier` on, that
   the second printing meets its contract in (P4) is not proved. The tests
