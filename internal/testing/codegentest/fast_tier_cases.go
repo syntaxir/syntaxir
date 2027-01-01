@@ -9,17 +9,22 @@ import (
 // recursion (design record 098, stages F1 and F2), with the inputs to compare the fast tier with the
 // exact tier on, and the exact tier with the engine. Exact lists the constructs that keep the
 // Recognize of its start rule exact-only, by their names in the analysis of the subset
-// (internal/middleend/fastsubset, Construct), each once; none for an entry point that gets the fast
-// tier.
+// (internal/middleend/fastsubset, Construct), each once. Lowered lists those that the
+// analysis does not decide, as only the lowered form of the rules tells whether they are outside the
+// subset. An entry point that gets the fast tier has neither.
 type FastTierCase struct {
 	Case
-	Exact []string
+	Exact   []string
+	Lowered []string
 	// Depths are Depth limits under which both tiers also decide each input.
 	Depths []int
 	// BeyondOracle are the inputs of the case that the reference evaluator (examinedref) cannot
 	// evaluate within its bound.
 	BeyondOracle []BeyondOracle
 }
+
+// Outside returns the constructs that keep the Recognize of the case's start rule exact-only.
+func (c FastTierCase) Outside() []string { return slices.Concat(c.Exact, c.Lowered) }
 
 // BeyondOracle is an input of a case beyond the reference evaluator, with the result that the
 // grammar gives for it: whether the start rule matches, and where the match ends, in code points.
@@ -31,7 +36,7 @@ type BeyondOracle struct {
 	Why     string
 }
 
-// The names of the constructs of FastTierCase.Exact.
+// The names of the constructs of FastTierCase.Exact and FastTierCase.Lowered.
 const (
 	fastPredicate = "predicate outside the in-place fragment"
 	fastBinding   = "binding"
@@ -418,7 +423,14 @@ rule semi = ";" #missing
 		{Case: Case{Name: "recovery", Src: `@start
 rule main = (stmt ";")* $$
 rule stmt = ("a" "b") #recover(skip=[^;]*)
-`, Inputs: []string{"", "ab;", "ab;a;ab;", "a", "x;"}}, Exact: []string{fastRecover}},
+`, Inputs: []string{"", "ab;", "ab;a;ab;", "a", "x;"}}, Lowered: []string{fastRecover}},
+		{Case: Case{Name: "recovery of an expression that cannot fail", Src: `@start
+rule main = "q" "a"* #recover(skip="z") $$
+`, Inputs: []string{"", "q", "qa", "qaaa", "qz", "qaz", "a"}}},
+		{Case: Case{Name: "recovery of an expression that cannot fail in a called rule", Src: `@start
+rule main = "q" tail $$
+rule tail = ("a"?) #recover(skip="z")
+`, Inputs: []string{"", "q", "qa", "qaa", "qz", "qaz"}}},
 		{Case: Case{Name: "Operators Rule", Src: CalcOps, Inputs: calcInputs}, Exact: []string{fastOperators}},
 	}
 }
