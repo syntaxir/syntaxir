@@ -490,9 +490,9 @@ Exec-stage module, so its memo and units are the same.
 [Record 098](098-fast-tier-left-recursion-and-predicates.md) widens this subset with left recursion, and with
 predicates, bindings and variables.
 
-Other grammars keep the exact tier only, and the generator states the first construct outside the subset. Later
-stages widen the subset in this order: typed lowering for `ParseValue`, the Operators Rule, then positions and nodes
-for `Parse`.
+Other grammars keep the exact tier only, and the generator states the first construct outside the subset. `Parse` and
+`ParseValue` have subsets of their own, which their sections below state. A later stage widens the subsets with the
+Operators Rule.
 
 The Operators Rule will be lowered as precedence climbing:
 - the carry of record 087 provides the settled outcomes;
@@ -614,7 +614,7 @@ The control of G480 under record 080 is described below.
   expectations, not decisions: the adoption record sets the profile values from its measurements.
 - **Objective.** Speed of successful batch parses.
 - **Axes.** Instructions retired, time, allocations, bytes allocated, generated code size and compile time.
-- **Backends.** The Go recognizer in the first stage. The Go Node and typed Go backends join in the later stages.
+- **Backends.** The Go recognizer, the Go Node backend and the typed Go backend.
 - **Witnesses.** The corpus grammars inside the stage's subset.
 - **Acts with.** None.
 - **Independence.** The fast tier reads the analysis of record 095 whatever the values of `first-sets`, `leaf-reuse`
