@@ -79,7 +79,8 @@ grammar. The proof gives the form of the bound; the constants themselves are che
   that no unit counts, such as applying edits to stored results, searching the results that earlier parses left and
   moving values. The proof bounds that work only in terms of what the Document retains, and only for the engine and
   generated Go parsers and for grammars whose start rule reaches no threshold rule other than the scan-only rules. A
-  generated TypeScript parser also copies every value that it reuses at another position. That a parse after edits costs
+  generated TypeScript parser also copies every value that it reuses at another position, and its `parseValue`
+  converts the whole result after each parse. That a parse after edits costs
   at most a constant factor more than a fresh parse is a
   [target](../../spec/runtime/documents.md#bound-of-a-document-parse), not a result: [Document Reparse
   Cost](../../spec/proofs/document-reparse.md) derives it, for the engine and generated Go parsers, from assumptions

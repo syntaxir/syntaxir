@@ -772,6 +772,21 @@ of a Document does, besides the unit of a parse from scratch, one unit of work f
 each further byte that it reads for the decoding: at most three more units for
 each examination of the input.
 
+**Sizes of the records.** Under a finite [memory limit](parsing.md#memory-limit)
+a parse first adds up the sizes of the recorded runs that the Document retains,
+since its count starts at the bytes that the Document retains
+([Parsing](#parsing)). This takes at most two steps for each record, whatever the
+number of its iterations. A generated TypeScript parser also takes one step for
+each chunk of slots of its memo, which holds the slots of at least a fixed number
+of positions but for the ends of the text. A parse without a finite memory limit,
+the default, does none of this work. No unit counts it.
+
+**Typed values.** The `parseValue` of a generated TypeScript parser converts the
+whole result after each parse, reused values included, in at most a constant times
+the number of the distinct nodes that the result reaches with their children and
+fields. No unit counts it. Its `parse` converts nothing, and the `ParseValue` of a
+generated Go parser takes a view of the result, a constant.
+
 ### Bound of a Document Parse
 
 A parse of a Document after edits is to cost at most a constant factor more
@@ -853,8 +868,10 @@ each reused iteration of a resumed repetition and builds the list of its values
 again with every element (R); the dropped entries after an edit are evaluated
 again (U); and the long texts that a parse after an edit takes are copied, so
 that a parse after each edit that takes the text of the whole result copies the
-whole text (J). Beyond item 3, the backends that copy reused values do work that
-grows with the size of the reused value (see the lists below).
+whole text (J). The implementation also does work beyond item 3, which the lists below
+name. It includes, on every backend, the chunks of slots and, under a finite memory
+limit, the sizes of the records, and, in a generated TypeScript parser, the values that
+it copies or converts and the recorded iterations that it passes.
 
 The constant c depends only on the grammar and the backend. It does not depend
 on n, on the edits since the previous parse or on the length of the edit log,
@@ -914,7 +931,13 @@ grow with what the Document retains:
   that earlier texts left at a position;
 - the search in a recorded run of the previous parse, which in a generated
   TypeScript parser passes the recorded iterations of that parse, and in the
-  others grows with the logarithm of their number.
+  others grows with the logarithm of their number. In a generated TypeScript parser
+  this exceeds item 3 too, since the run need not reuse the iterations that it
+  passes;
+- under a finite memory limit, the sum of the sizes of the recorded runs that the
+  Document retains, at most two steps for each record, and in a generated TypeScript
+  parser one step for each chunk of slots. This exceeds item 3 too, on every backend,
+  since the parse need not evaluate or resume the repetitions of these records.
 
 This exceeds item 3 on every backend, whatever the Document retains. Whether it stays within item 2 is
 not proved:
@@ -938,6 +961,12 @@ This exceeds items 2 and 3, since it grows with the length of a reused value:
 
 - the generated TypeScript runtime, which copies a reused value instead of placing
   it under a shift.
+
+This exceeds item 3, since it grows with the whole result, however much of it the parse
+reuses. Whether it stays within item 2 is not proved:
+
+- the `parseValue` of a generated TypeScript parser, which converts the whole result
+  after each parse.
 
 ## Change Notifications
 

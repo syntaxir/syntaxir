@@ -745,8 +745,11 @@ a step of [Work of a Document
 Parse](../runtime/documents.md#work-of-a-document-parse) or a step that the
 parse makes for an event. The **work** of $P$ is its units together with the
 units of work of that section that it does, as [Bound of a Document
-Parse](../runtime/documents.md#bound-of-a-document-parse) defines it. A
-**constant** depends only on the grammar and the backend.
+Parse](../runtime/documents.md#bound-of-a-document-parse) defines it, but for one
+part: under a finite memory limit, $P$ adds up the sizes of the recorded runs that
+the Document retains, and the bounds below leave these steps out. [Open
+Parts](#open-parts) bounds them. A **constant** depends only on the grammar and the
+backend.
 
 The proofs rest on these assumptions, each a rule of the specification that the
 lemmas take as given for the backend:
@@ -1283,6 +1286,17 @@ that needs it.
   the `b`. The parse then stores the result of `s` at $N + 2$, for which it adds the chunks of about $N$
   positions, one for each 2,048. Its units are a constant, and it reuses no iteration, publishes no
   error and copies no text. The parse from scratch counts a unit for each `a`, so this is no example against item 2.
+- **Memory limit.** Under a finite memory limit, $P$ adds up the sizes of the recorded
+  runs that the Document retains before it parses, in at most two steps for each
+  record ([Work of a Document
+  Parse](../runtime/documents.md#work-of-a-document-parse)). No unit counts these
+  steps, and the setting leaves them out of the work that Lemma 6, Lemma 8 and the
+  corollary bound. With $N$ the number of these records they are at most $2N$, and a
+  record has at least 16 iterations, so at most an eighth of the iterations that the
+  records hold. No constant times $U + R + D + J$ bounds $N$: a parse of an unchanged
+  text that the entry of the start rule answers evaluates and resumes no repetition,
+  and adds up the sizes of all the records. A parse without a finite memory limit,
+  the default, does not take these steps.
 - **Generated TypeScript.** Its Documents are outside Lemma 6, and so are builds
   of the engine and of generated Go that copy reused values for comparison. A
   generated TypeScript parser holds lists and recorded runs as arrays and cannot
@@ -1305,10 +1319,17 @@ that needs it.
     by passing the iterations of the record, each at most twice. These come to
     at most a constant times $G$, the number of the recorded iterations of the
     records that the parse resumes across an edit.
+  - *Typed values.* `parseValue` converts the whole result of the parse after each
+    parse, reused values included, in at most a constant times the number of the
+    distinct nodes that the result reaches with their children and fields. `parse`
+    does not.
 
   No constant times $U + R + D + J$ bounds $V$: one value reused after an edit
   can hold the tree of almost the whole text. Neither does one bound $G$, since
-  the run need not reuse the iterations that it passes.
+  the run need not reuse the iterations that it passes. Nor does one bound the
+  conversion, since a parse that reuses almost the whole tree by one entry still
+  converts all of it. Under a finite memory limit, such a parser also takes one step for
+  each chunk of the slots of its memo, beside those for the records.
 
 ### Example (a Lookahead Before a Call)
 

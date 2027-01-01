@@ -22588,7 +22588,8 @@ elements that an action reads from a list or a node at a distance, which the cor
 $C$. No compute unit counts them. They are the edits that lookups apply; the steps along a chain
 beyond the entries that the lookup of $C$ compares, the removal of entries that lag or are out of
 reach, and the hashing and probing of the indexes of chains; the shifts of reused values; the
-operations of the runs; and the work on the slots of the memo. The lemma counts each step of the
+operations of the runs; the sum of the sizes of the run records that the parse takes under a finite
+memory limit; and the work on the slots of the memo. The lemma counts each step of that sum, of the
 walks along chains, of the removals, of the hashing and probing, of the operations of the runs and
 of the work on the slots as one Document unit too, so its bound covers the time of all of that work.
 
@@ -22711,6 +22712,10 @@ runs come to at most a constant times $A (1 + \log_2 (W + 2))$. The stack of rep
 values holds only the evaluated iterations, each of which the parse pushes, so a
 resumed run asks for no room for the values of its record.
 
+*Sizes of the records.* Under a finite memory limit the parse adds up the sizes of the run records
+that it finds at its start, at most two steps for each. Each record has an iteration, so these come
+to at most $2W$.
+
 *Slots.* By [Slots of a Document's Memo](#slots-of-a-documents-memo) below, the
 work on the slots, which charges no unit, comes to at most a constant times
 $A + \hat{n}$, whatever earlier parses and edits left in the memo.
@@ -22728,8 +22733,8 @@ its creation, and so are their charges
 the Document units of Lemma 12 that the parse reserves in regions
 of Document work: the edits that a lookup applies, the shifts of reused values, the extra units that decoding
 a piece of the text costs, the copy of the diagnostics that the parse publishes, and the capture below. The other Document units of
-Lemma 12, the operations of the runs, the walks, removals, hashing and probing of chains and the
-work on the slots, charge no unit in any parse. Every other unit is counted: the unit that opens a call, the key of each
+Lemma 12, the operations of the runs, the walks, removals, hashing and probing of chains, the
+sum of the sizes of the run records and the work on the slots, charge no unit in any parse. Every other unit is counted: the unit that opens a call, the key of each
 call of a rule that a parse from scratch memoizes, the evaluation of the body of a rule, the
 examination of the input, the values that the parse builds, and the operations on the recovered
 errors of an entry, which Lemma 14 bounds by a constant times $C$. A call of a transient rule,
@@ -23045,8 +23050,9 @@ has a constant number of keys.
 The corollary does not cover the work that follows the outcome in the same Control: the capture and
 sharing of `SnapshotWith`, the comparison of change notifications, and the publication of
 diagnostics. Its bound of the work does not cover a generated TypeScript parser, which copies the
-values that it reuses at another position and passes recorded iterations one by one ([Open Parts of
-Documents](documents.md#open-parts)), nor a build that copies reused values for comparison.
+values that it reuses at another position, passes recorded iterations one by one and converts the
+whole result in `parseValue` ([Open Parts of Documents](documents.md#open-parts)), nor a build that
+copies reused values for comparison.
 
 ## Lemma 14 (Shared Recovered Errors)
 

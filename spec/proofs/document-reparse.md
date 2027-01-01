@@ -19,9 +19,9 @@ a generated Go parser, each as built for release, after any sequence of edits. W
 expectation over the secret of the hash, as in both proofs that this one composes, and $\Psi$ is the
 search factor of $P$ ([Searches by Hash](../runtime/parsing.md#searches-by-hash)). Its current text
 is $t$, of length $n$, and $\hat{n} = n + 1$. The Document has no missing-token insertion, and $P$
-runs with no change notifications. The [Lemma 6 of
-Documents](documents.md#lemma-6-work-beyond-the-units) that the theorem uses is stated for parses
-without them, so both restrictions are part of the setting.
+runs with no change notifications and without a finite memory limit. The [Lemma 6 of
+Documents](documents.md#lemma-6-work-beyond-the-units) that the theorem uses does not bound the
+work that these add, so the three restrictions are part of the setting.
 
 Write $U$ for the compute units of $P$, $W$ for its work, $R$ and $J$ for the quantities of the
 bound, and $D_P$ for the number of recovered errors that $P$ publishes. Write $U_0$ for the compute
@@ -242,11 +242,15 @@ counterexample shows that A4 does not hold without A2.
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting
   says.
+- **Memory limit.** Under a finite memory limit, $P$ also adds up the sizes of the recorded runs that
+  the Document retains, which Lemma 6 leaves out. [Open Parts of
+  Documents](documents.md#open-parts) bounds these steps by the number of the records.
 - **Generated TypeScript.** The Documents of a generated TypeScript parser, and a build of the
   engine or of generated Go that copies reused values for comparison, are outside Lemma 6. [Open
   Parts of Documents](documents.md#open-parts) says what a generated TypeScript parser does beyond
   that bound: it copies every value that it reuses at another position, which grows with the size of
-  these values, and passes the recorded iterations one by one.
+  these values, passes the recorded iterations one by one, and its `parseValue` converts the whole
+  result.
 - **The implementation.** The specification marks the items of the bound as not implemented.
   The [Corollary (Compute of a Document Parse)](linear-cost.md#corollary-compute-of-a-document-parse)
   measures the units of work of a Document parse, its pending edits included,
