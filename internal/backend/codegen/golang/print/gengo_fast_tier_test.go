@@ -99,7 +99,7 @@ func TestFastTierPredicates(t *testing.T) {
 	}
 	var cases []fastTierCase
 	for _, c := range codegentest.FastTierCases() {
-		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs, fast: len(c.Exact) == 0, off: c.Exact, depths: c.Depths})
+		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs, fast: len(c.Outside()) == 0, off: c.Outside(), depths: c.Depths})
 	}
 	if failed := runFastTierFixture(t, cases); len(failed) > 0 {
 		t.Fatalf("fast tier fixture: %v failed", failed)
@@ -149,7 +149,7 @@ func growthCases(t *testing.T, samples int, more func(codegentest.FastTierCase) 
 		if more != nil {
 			inputs = slices.Concat(inputs, more(c))
 		}
-		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: inputs, fast: len(c.Exact) == 0, off: c.Exact, oracle: true, beyond: c.BeyondOracle})
+		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: inputs, fast: len(c.Outside()) == 0, off: c.Outside(), oracle: true, beyond: c.BeyondOracle})
 	}
 	return cases
 }
@@ -623,7 +623,7 @@ func TestFastTierMutants(t *testing.T) {
 		c := fastTierCase{name: name, src: fastTierGrammar, inputs: fastTierInputs(), fast: true, mutant: name}
 		if n, ok := fastTierMutantCases[name]; ok {
 			f, ok := byName[n]
-			if !ok || len(f.Exact) > 0 {
+			if !ok || len(f.Outside()) > 0 {
 				t.Fatalf("the case %q of the mutant %s is not a case of the fast tier", n, name)
 			}
 			c.src, c.inputs = f.Src, f.Inputs

@@ -105,8 +105,13 @@ The ParseValue entry point, for grammars whose rules reachable from the start ru
 a frame. Actions, line anchors and every predicate are within its subset. Operators Rules, left
 recursion, variables, bindings, `#cut`, `#recover`, `#missing` and the operations of `#stream` keep the
 exact tier only, and the generated ParseValue names the first construct outside the subset in its
-comment. A ParseValue that converts the nodes of Parse, because the typed parser cannot build every value of
-the grammar, has no fast tier either, and its comment says so.
+comment. A ParseValue that converts the nodes of Parse has no fast tier either, and its comment gives the
+cause: the typed parser cannot build every value of the grammar, or the setting `typed-direct-rules` is
+off for the start rule.
+
+A `#recover` whose expression cannot fail never recovers, and the lowering drops its recovery. It keeps
+neither Recognize nor Parse from a fast tier. The body of its typed rule still has the frame of the
+`#recover`, so ParseValue has none.
 
 Each of the three entry points has a fast tier or has none on its own. A call that asks for
 missing-token insertion, expectations, a trace or a profile, or that sets a finite Memory limit, runs
