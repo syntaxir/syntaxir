@@ -192,7 +192,7 @@ func CarryCases() []CarryCase {
 		{Name: "activations of two rules after a postfix", Src: carryTwoRules, Input: "--a?", Units: 8},
 		{Name: "activations of two rules with a call in a part", Src: carryTwoRulesCall, Input: "-----a", Units: 10},
 		{Name: "environment changed by an applied empty part", Src: carryEnvironment, Input: "-a!" + strings.Repeat("ab", 8), Units: 39, Repeated: 17},
-		{Name: "environment kept by an equal assignment", Src: carryEqualString, Input: "-a!" + strings.Repeat("ab", 8), Units: 22, Repeated: 34},
+		{Name: "environment kept by an equal assignment", Src: carryEqualString, Input: "-a!" + strings.Repeat("ab", 8), Units: 24, Repeated: 36},
 		{Name: "backtrack before the carry", Src: carryBacktrack, Input: "-n!", Units: 9},
 		{Name: "backtrack before the carry, then a match", Src: carryBacktrack, Input: "-n!?!?", Units: 8},
 		{Name: "backtrack after a failure past a cut", Src: carryCutFailure, Input: "-a*;", Units: 9},

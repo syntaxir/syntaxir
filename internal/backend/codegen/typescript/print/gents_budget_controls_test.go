@@ -309,16 +309,17 @@ for(const unit of [p.CodePoints,p.Bytes])for(const input of ["a","b","aa","bb",n
 		consumer := `import * as p from "./parser.ts";
 ` + tsTypedAssert + `
 for(const unit of [p.CodePoints,p.Bytes])for(const input of ["z",new Uint8Array([122])]) {
- // Each call of word pays for its key, 1600 bytes, whatever the memo holds: one call of fast needs
- // more than the key, and the four calls of main more than four keys.
+ // The binding of v counts its 1600 bytes, and each call of word pays for its key, as many, whatever
+ // the memo holds: fast, with one call, needs more than the binding and a key, and main more than the
+ // binding and four keys.
  const least=(run:(k:number)=>Error|null):number=>{let lo=0,hi=1;while(run(hi)!==null)hi*=2;while(lo+1<hi){const mid=Math.floor((lo+hi)/2);if(run(mid)===null)hi=mid;else lo=mid}return hi};
  const fast=least(k=>p.parseRuleWithOptions("fast",input,{unit,limits:{compute:k}}).error);
- check(fast>1601&&fast<1601+64,"one call pays for its key once: "+fast);
+ check(fast>1600+1601&&fast<1600+1601+64,"one call pays for its key once: "+fast);
  const normal=p.parse(input,unit);
  check(normal.error===null&&normal.node!==null,"ordinary repeated memo call succeeds");
  for(const [index,run] of [(k:number)=>p.parseWithOptions(input,{unit,limits:{compute:k}}).error,(k:number)=>p.parseRuleWithOptions("main",input,{unit,limits:{compute:k}}).error,(k:number)=>p.parseValueWithOptions(input,{unit,limits:{compute:k}}).error,(k:number)=>p.recognizeWithOptions(input,{unit,limits:{compute:k}})].entries()){
   const n=least(run);
-  check(n>4*1601&&n<4*1601+128,"each memo call pays for its key "+index+" "+n);
+  check(n>1600+4*1601&&n<1600+4*1601+128,"each memo call pays for its key "+index+" "+n);
   const error=run(n-1);
   check(error instanceof p.ParseInterruptionError&&error.kind==="compute-limit","the key charge stops at the limit "+index+" "+stable(error));
  }
