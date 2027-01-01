@@ -374,8 +374,8 @@ func printTables(p *Parser, params Params, t *execdata.Tables, h Hooks) (files [
 		out.WriteString("// If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.\n")
 		fast := genGo.fastEntries["rules"]
 		if fast != nil && fast.run != "" {
-			// The fast tier first, and the exact tier for a parse that it does not complete.
-			fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (Node, error) {\n\tif p, ok := StartFast(rules[%[1]d], input, opts); ok {\n\t\tif n, err, done := FinishFastNode(p, %[2]s); done {\n\t\t\treturn n, err\n\t\t}\n\t}\n\treturn RunParse(rules[%[1]d], input, opts)\n}\n\n", start.ID, fast.run)
+			// The options apply once, for the fast tier first and the exact tier for a parse that it does not complete.
+			fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (Node, error) {\n\to, err := ResolveOptions(sxirGrammar, opts)\n\tif err != nil {\n\t\treturn Node{}, err\n\t}\n\tif p, ok := StartFast(rules[%[1]d], input, o); ok {\n\t\tif n, err, done := FinishFastNode(p, %[2]s); done {\n\t\t\treturn n, err\n\t\t}\n\t}\n\treturn RunParseResolved(rules[%[1]d], input, o)\n}\n\n", start.ID, fast.run)
 		} else {
 			out.WriteString(fast.note("Parse"))
 			fmt.Fprintf(&out, "func Parse(input string, opts ...ParseOption) (Node, error) { return RunParse(rules[%d], input, opts) }\n\n", start.ID)
@@ -411,8 +411,8 @@ func Iterate(r io.Reader, opts ...ParseOption) (*StreamIterator, error) {
 		out.WriteString("// syntax errors Parse would return (SyntaxErrors for errors recovered with #recover). Actions needed by\n// predicates are evaluated and can report runtime errors; other actions are skipped.\n")
 		fast := genGo.fastEntries["recRules"]
 		if fast != nil && fast.run != "" {
-			// The fast tier first, and the exact tier for a parse that it does not complete.
-			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\tif p, ok := StartFast(recRules[%[1]d], input, opts); ok {\n\t\tif err, done := FinishFast(p, %[2]s); done {\n\t\t\treturn err\n\t\t}\n\t}\n\t_, err := RunParse(recRules[%[1]d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID, fast.run)
+			// The options apply once, for the fast tier first and the exact tier for a parse that it does not complete.
+			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\to, err := ResolveOptions(sxirRecGrammar, opts)\n\tif err != nil {\n\t\treturn err\n\t}\n\tif p, ok := StartFast(recRules[%[1]d], input, o); ok {\n\t\tif err, done := FinishFast(p, %[2]s); done {\n\t\t\treturn err\n\t\t}\n\t}\n\t_, err = RunParseResolved(recRules[%[1]d], input, o)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID, fast.run)
 		} else {
 			out.WriteString(fast.note("Recognize"))
 			fmt.Fprintf(&out, "func Recognize(input string, opts ...ParseOption) error {\n\t_, err := RunParse(recRules[%d], input, opts)\n\treturn err\n}\n\n", rec.ByName[start.Name].ID)

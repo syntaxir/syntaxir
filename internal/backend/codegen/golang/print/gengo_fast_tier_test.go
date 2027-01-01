@@ -382,7 +382,7 @@ type fastTierEntry struct {
 // recognizeEntry is Recognize.
 var recognizeEntry = fastTierEntry{
 	opts:   common.GenOptions{RecognizeOnly: true},
-	entry:  regexp.MustCompile(`StartFast\(recRules\[(\d+)\], input, opts\); ok \{\n\t*if err, done := (?:rt\.)?FinishFast\(p, (fast\d+)\)`),
+	entry:  regexp.MustCompile(`StartFast\(recRules\[(\d+)\], input, o\); ok \{\n\t*if err, done := (?:rt\.)?FinishFast\(p, (fast\d+)\)`),
 	off:    "Recognize has no fast tier: ",
 	mutate: print.SetFastLowering,
 	calls: `package PKG
@@ -404,12 +404,20 @@ import (
 )
 
 func starts(in string, opts ...sxirruntime.ParseOption) bool {
-	_, ok := libgo.StartFast(recRules[START], in, opts)
+	o, err := libgo.ResolveOptions(sxirRecGrammar, opts)
+	if err != nil {
+		return false
+	}
+	_, ok := libgo.StartFast(recRules[START], in, o)
 	return ok
 }
 
 func fastOnly(in string, opts ...sxirruntime.ParseOption) (error, bool) {
-	p, ok := libgo.StartFast(recRules[START], in, opts)
+	o, err := libgo.ResolveOptions(sxirRecGrammar, opts)
+	if err != nil {
+		return nil, false
+	}
+	p, ok := libgo.StartFast(recRules[START], in, o)
 	if !ok {
 		return nil, false
 	}
