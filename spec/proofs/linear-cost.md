@@ -22675,27 +22675,39 @@ ends with $m$.
   it stays an array until a run takes it over, which then makes its one leaf.
 - *Spans.* The evaluation takes at most two spans of the record: the iterations
   before the edit, and the rest once the run is in step with the record again, or
-  the record whole when no edit separates them. Finding the end of a span, and its summary, reads
-  at most two paths of the tree, and its expected items are merged once.
-- *Searches.* An attempt that takes no span is followed by an evaluated iteration
-  or ends the repetition, so there are at most $v + 3$ attempts. One that looks for the
-  rest of the record searches it at most twice: for the iteration that starts where the
-  next one would, and for one from there on that examined input before the end of
-  the edit. The summaries tell which child to enter, so a search reads at most
-  two paths. Nothing scans the record.
+  the record whole when no edit separates them. Finding the end of a span, its summary
+  and its last iteration reads at most a constant number of paths of the tree, and its expected
+  items are merged once.
+- *Searches.* Only an evaluation that took its record over across an edit searches the
+  record. Without an edit between, the evaluation takes the record whole and looks for nothing in
+  it afterwards. An attempt that takes no span is followed by an evaluated iteration or ends the
+  repetition, so there are at most $v + 3$ attempts. One that looks for the rest of the record
+  searches it at most twice: for the iteration that starts where the next one would, and for one
+  from there on that examined input before the end of the edit. The summaries tell which
+  child to enter, so a search reads at most two paths. Nothing scans the record.
 - *The new record.* It is made from the spans and the new iterations by at most
   three cuts and three joins of trees, and so is the list. A cut takes at most a
   constant for each level, and a join at most a constant for each level of the
   higher tree.
 
-So the evaluation does at most a constant times $(v + 1)(1 + \log_2 (M + 2)) + \log_2 (m + 2)$.
+So the evaluation does at most a constant times $(v + 1)(1 + \log_2 (M + 2)) + \log_2 (m + 2)$. If
+no edit separates the record from the parse, nothing searches it: the
+new iterations take at most a constant times $v + 1$, and the one span with its summary, the cuts and
+the joins at most a constant for each level of a tree, so the evaluation does at most a constant
+times $v + 1 + \log_2 (M + 2) + \log_2 (m + 2)$. It reuses every iteration of the record, which was made
+under the same upper bound of the repetition, so $M \le m$. And $v \le m + 1$, since only the last
+evaluated iteration can fail. So this is at most a constant times $m + 1$.
+
 The evaluations of repetitions are at most a constant times $A$, and so are the
 evaluated iterations, each an activation or one of a constant number of iterations of a bounded
-repetition. The term in $m$ is at most a constant times $m + 1$, and the $m$ iterations, reused or
-evaluated, are such iterations of this parse. A record that the Document held at the start of the
-parse has $M \le W$, and a record of this parse has $M \le m$, since no edit separates it from the
-parse and the evaluation takes all of it. So the runs come to at most
-a constant times $A (1 + \log_2 (W + 2))$. The stack of repetition
+repetition. The $m$ iterations of an evaluation, reused or evaluated, are such iterations of this
+parse, so the sum of $m + 1$ over the evaluations is at most a constant times $A$. This pays the
+term in $m$ of each evaluation, and all of an evaluation whose record no edit separates from the
+parse, be it a record of this parse or of an earlier one: the spans, the cuts and the joins of such
+a record too, each time that an evaluation takes it, without a logarithm of $M$. A record across an
+edit is one that the Document held at the start of the parse, so $M \le W$, and such evaluations come to
+at most a constant times the sum of $(v + 1)(1 + \log_2 (W + 2))$ beside their terms in $m$. So the
+runs come to at most a constant times $A (1 + \log_2 (W + 2))$. The stack of repetition
 values holds only the evaluated iterations, each of which the parse pushes, so a
 resumed run asks for no room for the values of its record.
 
@@ -22833,11 +22845,12 @@ already in the form above.
   keeps its hash, so the parses hash the values of a key at most once in all for each entry, and
   any other key at a constant for each time that its entry is passed. The sum above does not use that: each
   build still passes every entry of the chain.
-- *Records.* A record that an evaluation of $P_j$ takes over was made by $P_j$, and then its
-  iterations are activations of the evaluation (*Runs* in Lemma 12), or by an earlier parse of the
-  sequence, of the same text or with one edit since. That parse evaluated or reused
-  each iteration of the record, so the record holds at most a constant times $B_j$ of them. So
-  $\log_2 (B_j + 2)$ takes the place of $\log_2 (W + 2)$, and the runs of $P_j$ do at most a
+- *Records.* An evaluation of $P_j$ that takes over a record of $P_j$, or one that an earlier parse
+  made of the same text with no edit since, searches nothing and does at most a constant times
+  $m + 1$, which the iterations that it ends with pay (*Runs* in Lemma 12). Any other record that it
+  takes over was made by an earlier parse of the sequence with one edit since. That parse evaluated
+  or reused each iteration of the record, so the record holds at most a constant times $B_j$ of them,
+  and $\log_2 (B_j + 2)$ takes the place of $\log_2 (W + 2)$. So the runs of $P_j$ do at most a
   constant times $A_j (1 + \log_2 (B_j + 2))$. They pass no record in full, so no term counts the
   iterations of earlier parses.
 
@@ -24394,11 +24407,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    evaluations of a key that it keeps and the records and walks of its run
    sites differ between the two parses; show the same of the work of the
    resumed iterations and of the publication of reused errors, which the units do not
-   count; remove the work that the capacity left
-   by earlier parses costs, as the clearing of the whole stack of repetition
-   values at the end of a parse does; and account for a text that crosses the
-   pieces of an edited text, which can copy the whole text in each parse after
-   an edit. In the form of Lemma 12 the work of the resumed iterations is not open: they are
+   count; and account for a text that crosses the pieces of an
+   edited text, which can copy the whole text in each parse after an edit. In the form of
+   Lemma 12 the work of the resumed iterations is not open: they are
    activations, those of whole reuses included, so its $A$ holds them, at most a constant times
    $K \hat{n}$. Open is their comparison with the parse from scratch.
    The memory that a Document keeps between parses is not a cost, and
