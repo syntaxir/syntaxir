@@ -1160,7 +1160,8 @@ func (t *memoTable[V]) store(d *memoDraft[V], k *memoKey, gen uint32, positions 
 // packed key of a key without variables, for which the table has a slot, a cell and a slot of vals at hand. The entry is
 // that of a draft with v, the attributes ref (memoAttrs), the position pos, the end, the distance reach to the end of
 // the examined input if examined, and far and exps, without a present set and without errors. It leaves every other
-// store to store, before it takes a record. Its caller needs no draft, and it calls no function, so the whole store
+// store to store, before it takes a record. Its callers offer it the entries of a parse without pending edits only:
+// after an edit it seldom takes one. Its caller needs no draft, and it calls no function, so the whole store
 // keeps its state in registers: a draft in memory and the three calls of store, find and write cost more than the
 // store. So it packs the cell as write does, and not by a function that both call. It takes the same slot, records and
 // place in the chain as store.

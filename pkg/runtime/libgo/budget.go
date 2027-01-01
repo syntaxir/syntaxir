@@ -407,12 +407,13 @@ func (p *Parser) hashMemoKey(rule, min int32, env []any) uint64 {
 }
 
 // memoStore stores the draft d under the key, joined with the entry stored there (memoTable.store). The
-// store charges nothing: it follows the evaluation of a body that counted.
+// store charges nothing: it follows the evaluation of a body that counted. It offers the draft to put only in a
+// parse of a text without pending edits: after an edit put seldom takes the entry, and store does the work again.
 func (p *Parser) memoStore(rule, min int, key []any, ident bool, d *memoDraft[*valueimpl.Node]) {
 	if p.Stream != nil && p.countsMemory() {
 		p.Control.noteStored(d.pos)
 	}
-	if len(key) == 0 && d.plain() && p.memo.put(d.v, d.ref, d.pos, d.end, d.examined, d.reach, d.far, d.exps, packedKey(int32(rule), int32(min), false), p.gen) {
+	if p.gen == 0 && len(key) == 0 && d.plain() && p.memo.put(d.v, d.ref, d.pos, d.end, d.examined, d.reach, d.far, d.exps, packedKey(int32(rule), int32(min), false), p.gen) {
 		return
 	}
 	p.memo.store(d, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.memoCurrent)

@@ -38,6 +38,10 @@ function of its own takes these. It calls nothing, so it keeps what it needs in 
 the general way. A typed call passes its result to it without a draft, and fills the draft only when that function
 leaves the store or the result has recovered errors or examined input to record.
 
+Only a parse of a text without pending edits tries it. After an edit it seldom takes an entry, and the general way then
+did the work again: that cost an edit of generated Minilang 2.0% of its instructions, and the engine's edits of JSON 0.4%
+to 0.9%. First parses take the same either way.
+
 A distance does not change when an edit moves the entry, so an edit costs an entry only its count of edits, and a shift
 for a value until the value is reused. A lookup applies the pending edits from the last back to the first, because it
 knows where the entry is after all of them.
