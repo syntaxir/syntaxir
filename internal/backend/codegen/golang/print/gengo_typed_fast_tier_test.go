@@ -372,7 +372,7 @@ func TestTypedFastTierOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Types: true, Opt: typedLoweringOn})
+	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "p", Types: true, Opt: map[string]int{"typed-lowering": 1, print.FastTier: 0}})
 	if err != nil {
 		t.Fatal(err)
 	}

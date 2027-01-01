@@ -2,6 +2,7 @@ package print_test
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
@@ -599,7 +601,8 @@ var returnedCell = regexp.MustCompile(`\tif p\.Stream != nil \{\n\t+return tread
 // ranges, the rule of string nodes returns offsets, which the pushes keep, or the match cell from the test for
 // reader input, captures keep the offsets of their matches, and the end of a struct is converted after its fields;
 // off, nothing of it is printed. A parser with typed Documents, whose Documents parse with the Node table, lowers its
-// typed table as the parser without them does: the same constructors, and none off.
+// typed table as the parser without them does: the same constructors, and none off. The counts are of the exact tier:
+// the fast tier, which prints the same rules again, is off.
 func TestTypedLoweringShape(t *testing.T) {
 	t.Parallel()
 	codegentest.PinOrdinary(t)
@@ -610,6 +613,11 @@ func TestTypedLoweringShape(t *testing.T) {
 			t.Fatal(err)
 		}
 		opts.Package, opts.Start, opts.Types = "p", "main", true
+		opts.Opt = maps.Clone(opts.Opt)
+		if opts.Opt == nil {
+			opts.Opt = map[string]int{}
+		}
+		opts.Opt[print.FastTier] = 0
 		code, err := codegentest.GenerateCode(t, g, opts)
 		if err != nil {
 			t.Fatal(err)

@@ -152,6 +152,9 @@ func TestTerminalProgramDisabledParity(t *testing.T) {
 	codegentest.GeneratedTypesCorpus(t, "go", cases, common.GenOptions{NoOpt: []string{"terminals"}}, 0)
 }
 
+// typedBody matches the header of a typed body, of the exact tier or of the fast tier, which also takes the position.
+var typedBody = regexp.MustCompile(`\(p \*rt\.TParser(?:\)|, pos int\))`)
+
 // TestTerminalProgramEligibility pins where the generator lowers a terminal expression: only
 // value-free ones (not where its text is a value), with a choice and at least minTerminalLeaves
 // literals and classes, in lean typed parsers without observability; a program is static data
@@ -228,7 +231,7 @@ func TestTerminalProgramEligibility(t *testing.T) {
 			if strings.HasPrefix(line, "func ") {
 				fn = line
 			}
-			if strings.Contains(line, "SkipTerminal(") && !strings.Contains(fn, "(p *rt.TParser)") {
+			if strings.Contains(line, "SkipTerminal(") && !typedBody.MatchString(fn) {
 				t.Errorf("%s:%d: a program outside a typed body: %s", c.name, i+1, fn)
 			}
 		}
