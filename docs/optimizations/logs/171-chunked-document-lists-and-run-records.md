@@ -104,8 +104,44 @@ run and its list take work logarithmic in its length. The members of a JSON obje
 the functions of a Minilang program are the arguments of an action that writes
 their values out as a slice, which stays linear in the run and hides most of
 the gain. In generated Go an insertion or a deletion takes about 1% more in JSON
-and less than 1% more in Minilang: the paths of the trees cost more there than
-the copies that they replace.
+and less than 1% more in Minilang. An action that writes the list out makes a
+shift object for each element that lies under a distance, also for those before
+the edit, where the flat form kept the object of an earlier parse: an insertion
+in JSON makes 645 in place of 322, and a deletion in Minilang 353 in place of
+176. This and the paths of the two trees cost slightly more than the steps per
+element that they replace, and more with the collector on, since such an edit
+allocates about 40% to 60% more bytes.
+
+Instructions of the same kinds of edits with the collector on (`GOGC=100`) and
+one processor: the means of 25 Documents with 600 edits each, without their
+first parses, the least of three counts. This is one measurement, and the work
+of the collector differs from run to run by several percent of an edit, so the
+changes are sizes, not exact figures:
+
+| Document | Parser | Digit replaced | Change | Inserted | Change | Deleted | Change |
+|:--|:--|--:|--:|--:|--:|--:|--:|
+| Minilang | generated Go | 1,671 k → 1,637 k | −2% | 1,504 k → 1,671 k | +11% | 1,635 k → 1,769 k | +8% |
+| Minilang | generated typed Go | 1,668 k → 1,662 k | 0% | 1,536 k → 1,646 k | +7% | 1,627 k → 1,791 k | +10% |
+| Minilang | closures | 2,173 k → 2,099 k | −3% | 1,855 k → 1,915 k | +3% | 2,029 k → 2,105 k | +4% |
+| Minilang | bytecode | 3,051 k → 2,923 k | −4% | 2,524 k → 2,509 k | −1% | 2,784 k → 2,786 k | 0% |
+| JSON | generated Go | 1,284 k → 1,210 k | −6% | 1,516 k → 1,764 k | +16% | 1,522 k → 1,752 k | +15% |
+| JSON | generated typed Go | 1,276 k → 1,208 k | −5% | 1,535 k → 1,777 k | +16% | 1,534 k → 1,760 k | +15% |
+| JSON | closures | 1,357 k → 1,255 k | −8% | 1,607 k → 1,760 k | +10% | 1,598 k → 1,751 k | +10% |
+| JSON | bytecode | 1,757 k → 1,493 k | −15% | 1,975 k → 1,965 k | 0% | 1,974 k → 1,974 k | 0% |
+
+The bytes and objects that an edit of them allocates in generated Go:
+
+| Document | Edit | Bytes | Objects |
+|:--|:--|--:|--:|
+| Minilang | digit replaced | 45,651 → 56,976 | 253 → 307 |
+| Minilang | inserted | 50,663 → 70,930 | 396 → 616 |
+| Minilang | deleted | 50,096 → 70,303 | 418 → 652 |
+| JSON | digit replaced | 49,455 → 68,144 | 110 → 171 |
+| JSON | inserted | 61,549 → 97,276 | 441 → 852 |
+| JSON | deleted | 60,135 → 94,951 | 445 → 854 |
+
+A Document here takes insertions alone or deletions alone, whose distances add up,
+so most elements come to lie under one. An insertion and its deletion cancel out.
 
 A first parse cuts the leaves of its runs and takes no more instructions than with
 flat arrays. The first edit after it finds the trees made. A form that gathered the flat array and made the tree in
