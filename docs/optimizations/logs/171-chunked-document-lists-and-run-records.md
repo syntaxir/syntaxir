@@ -1,6 +1,6 @@
 # 171. Chunked Document Lists and Run Records
 
-- **Status**: Implemented; timing waits for a measurement window
+- **Status**: Implemented and timed
 - **Date**: 2026-12-13
 - **Mechanisms**: [R190](../mechanisms/R190-chunked-document-lists-and-run-records.md)
 - **Reference control**: `sxir_reference_flat_document_runs`
@@ -176,7 +176,35 @@ nodes, the summaries and the chunked lists of the runs: 61.4 MB in place of 59.6
 Settings on closures, and in generated Go 89.0 in place of 87.2 for CSV and
 175.1 in place of 175.0 for Minilang.
 
-Timing waits for a measurement window.
+Time of one edit with its parse, before and after, in a Document of 100,000 lines,
+with the collector on (`GOGC=100`): 20 rounds of 1,024 edits, each round with
+another layout of the binaries, beside a second copy of the build before as the
+control. Times are in microseconds, and the interval is that of 95% for the
+change of the mean. The means of the control are within 1.5% of the build before:
+
+| Document | Edits | Parser | Mean | Change | Median | 99th percentile |
+|:--|:--|:--|--:|--:|--:|--:|
+| CSV | same length | generated Go | 907.6 → 26.3 | −97.1% [−97.2, −97.1] | 882.1 → 23.9 | 2,207.0 → 46.3 |
+| CSV | length-changing | generated Go | 1,474.6 → 54.1 | −96.3% [−96.4, −96.2] | 1,200.1 → 53.3 | 4,119.9 → 97.3 |
+| CSV | same length | closures | 1,084.8 → 25.2 | −97.7% [−97.7, −97.7] | 1,066.2 → 24.5 | 1,737.7 → 42.8 |
+| CSV | length-changing | closures | 1,736.7 → 19.2 | −98.9% [−98.9, −98.9] | 1,525.1 → 20.2 | 4,506.7 → 38.3 |
+| Minilang | same length | generated Go | 153.2 → 95.2 | −37.2% [−37.9, −36.0] | 153.3 → 95.9 | 196.0 → 138.0 |
+| Minilang | length-changing | generated Go | 185.2 → 115.5 | −37.4% [−39.2, −36.8] | 162.7 → 85.5 | 345.6 → 255.5 |
+| Minilang | insertions alone | generated Go | 234.1 → 223.1 | −5.0% [−6.6, −2.4] | 227.6 → 214.4 | 357.0 → 325.0 |
+| Minilang | deletions alone | generated Go | 233.3 → 218.4 | −6.2% [−7.7, −2.9] | 228.0 → 212.9 | 352.1 → 304.4 |
+| JSON | same length | generated Go | 1,698.1 → 930.1 | −45.3% [−46.4, −43.7] | 1,635.8 → 876.6 | 2,527.0 → 1,541.5 |
+| JSON | insertions alone | generated Go | 2,539.2 → 2,521.2 | −0.5% [−1.0, +1.6] | 2,456.9 → 2,354.0 | 5,399.7 → 6,279.9 |
+| JSON | deletions alone | generated Go | 2,528.8 → 2,524.4 | −0.1% [−0.9, +2.1] | 2,447.3 → 2,357.3 | 4,994.3 → 6,242.1 |
+
+Before, 4.0% of the edits of CSV in generated Go that keep the length took longer than
+1 ms, and 18.6% of those that change it longer than 2 ms; now at most 0.01% do.
+
+Insertions alone and deletions alone in JSON are the loss: the mean stays, and the 99th
+percentile rises by 14% [+7, +17] and 29% [+21, +41]. Such an edit allocates 5.35 MB in
+93,455 objects in place of 3.82 MB in 46,880, since the action that writes the members
+out makes a shift object for every member and not only for those after the edit. The
+live heap is the same, about 720 MB, so the collector runs about 7.6 times in 1,024
+edits in place of 5.4.
 
 ## Correctness and Tradeoffs
 
@@ -209,7 +237,9 @@ modules of any other version.
 
 ## Decision and Limits
 
-Adopted for the engines and generated Go Node. Generated TypeScript takes a
+Adopted for the engines and generated Go Node. The cost of an action that writes a
+moved list out remains until actions read a chunked argument in place, which is a
+later stage of the design record. Generated TypeScript takes a
 span with one observation but keeps array records and lists; a chunked
 TypeScript runtime with part trees is the follow-up that makes its run work
 logarithmic.
