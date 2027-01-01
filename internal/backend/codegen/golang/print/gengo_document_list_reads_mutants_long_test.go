@@ -18,6 +18,10 @@ import (
 func TestDocumentListReadsMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	goBin := skipRunsGoBin(t)
+	// The reader of the list argument of map, filter, foldl and foldr places every element before the first visit.
+	writeOut := mutanttest.Edit{File: "pkg/runtime/libgo/action_exec.go",
+		Old: "\titems, ok := openReader(v)\n\tif ok {\n",
+		New: "\titems, ok := openReader(v)\n\tif ok {\n\t\titems = ElemReader{elems: p.appendReader(nil, items)}\n"}
 	for _, m := range []struct {
 		name string
 		edit mutanttest.Edit
@@ -27,13 +31,18 @@ func TestDocumentListReadsMutants(t *testing.T) {
 	}{
 		{"an index materializes the elements", mutanttest.Edit{File: "pkg/runtime/libgo/action_value.go",
 			Old: "e, ed := D(l.list).Elem(i)\n\treturn p.shift(e, l.dist+ed)",
-			New: "items, _ := p.valItems(p.shift(l.list, l.dist))\n\treturn items[i]"}, "index/", false},
+			New: "return p.appendReader(nil, readerOf(p.shift(l.list, l.dist)))[i]"}, "index/", false},
 		{"a cast materializes the elements", mutanttest.Edit{File: "pkg/runtime/libgo/action_exec.go",
-			Old: "\tr := readerOf(n)\n\tcount := r.size()\n\tfor ", New: "\titems, _ := p.valItems(n)\n\tr := elemReader{flat: items}\n\tcount := r.size()\n\tfor "}, "cast ended by the first/", false},
+			Old: "\tr := readerOf(n)\n\tcount := r.Size()\n\tfor ", New: "\tr := ElemReader{elems: p.appendReader(nil, readerOf(n))}\n\tcount := r.Size()\n\tfor "}, "cast ended by the first/", false},
 		{"a cast to []_ materializes the elements", mutanttest.Edit{File: "pkg/runtime/libgo/action_exec.go",
-			Old: "actionElemsConform(t *FieldType, n *valueimpl.Node) bool {\n", New: "actionElemsConform(t *FieldType, n *valueimpl.Node) bool {\n\tp.valItems(n)\n"}, "cast to []_/", false},
+			Old: "actionElemsConform(t *FieldType, n *valueimpl.Node) bool {\n", New: "actionElemsConform(t *FieldType, n *valueimpl.Node) bool {\n\tp.appendReader(nil, readerOf(n))\n"}, "cast to []_/", false},
+		{"map writes the list out first", writeOut, "map failed by the first/", false},
+		{"foldr writes the list out first", writeOut, "foldr failed by the first/", false},
+		{"map writes the list out for each result of a rule", writeOut, "repeated failures", false},
+		{"foldr descends from the root for each element", mutanttest.Edit{File: "pkg/runtime/libgo/action_value.go",
+			Old: "\tif i != w.at && i != w.at-1 {\n\t\tw.at = i\n\t\tif i == w.list.Len()-1 {\n", New: "\tif i != w.at {\n\t\tw.at = i\n\t\tif false {\n"}, "foldr failed by the middle/", true},
 		{"a cast descends from the root for each element", mutanttest.Edit{File: "pkg/runtime/libgo/action_value.go",
-			Old: "\tif i != r.next {\n", New: "\tif i >= 0 {\n"}, "cast of every element/", true},
+			Old: "\tif i != w.at && i != w.at-1 {\n", New: "\tif i >= 0 {\n"}, "cast of every element/", true},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			codegentest.EachMode(t, func(t *testing.T) {

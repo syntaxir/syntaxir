@@ -148,7 +148,7 @@ func (m *actionStateMachine) Call(o *code.Op, args []any) []any {
 	return m.binder.Call(o, args)
 }
 
-// actionStateConv converts the elements of a list to the slice that the bindings take, and the slice that
+// actionStateConv converts the elements of a list to the reader or the slice that the bindings take, and the slice that
 // action.elemsAbove returns to the elements of a list.
 type actionStateConv struct{}
 
@@ -160,7 +160,7 @@ func (actionStateConv) ToImpl(arg any, t reflect.Type) (reflect.Value, bool) {
 	if t == reflect.TypeOf(b.vals) {
 		return reflect.ValueOf(b.vals), true
 	}
-	return reflect.ValueOf(b.nodes), true
+	return reflect.ValueOf(ElemReader{elems: b.nodes}), true
 }
 
 func (actionStateConv) FromImpl(v reflect.Value) (any, bool) {
@@ -187,7 +187,7 @@ func actionStateSuite(ops []string, typed, controlled bool) conform.Suite {
 	if controlled {
 		// Gathering and dropping the values of an action are no events: the action counts the elements
 		// it builds (units.items, units.since).
-		s.Free = []string{"act.pushAll", "action.dropKids", "action.elemsAbove", "action.keep", "action.dropCreated"}
+		s.Free = []string{"act.pushAll", "action.dropKids", "action.elemsAbove", "action.dropCreated"}
 	}
 	return s
 }

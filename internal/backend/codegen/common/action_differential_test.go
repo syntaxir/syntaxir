@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -366,7 +367,7 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 		{"control: unchanged", `c.P.ActionHull(c, `, `c.P.ActionHull(c, `},
 		{"a tuple becomes a list", `c.P.ActionHull(c, true, `, `c.P.ActionHull(c, false, `},
 		{"a list becomes a tuple", `c.P.ActionHull(c, false, `, `c.P.ActionHull(c, true, `},
-		{"concat pushes no elements", `c.P.ActionPushItems(c, "concat", `, `c.P.ActionPushItems(c, "concat", any(nil)); _ = (`},
+		{"concat pushes no elements", `c.P.ActionItems("concat", `, `c.P.ActionItems("concat", any(nil)); _ = (`},
 		{"an element is pushed as nil", `c.P.ActionPush(c, "list", `, `c.P.ActionPush(c, "list", any(nil)); _ = (`},
 		{"a field is set to nil", `c.ActionSetField(`, `c.ActionSetFieldNil(`},
 		{"a struct ignores the ranges of its fields", `c.P.ActionCover(`, `actionCoverFirst(c.P, `},
@@ -394,7 +395,7 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 		{"control: unchanged", `c.P.ActionHull(c, `, `c.P.ActionHull(c, `},
 		{"a tuple becomes a list", `c.P.ActionHull(c, true, `, `c.P.ActionHull(c, false, `},
 		{"a list becomes a tuple", `c.P.ActionHull(c, false, `, `c.P.ActionHull(c, true, `},
-		{"concat pushes no elements", `c.P.ActionPushItems(c, "concat", `, `c.P.ActionPushItems(c, "concat", any(nil)); _ = (`},
+		{"concat pushes no elements", `c.P.ActionItems("concat", `, `c.P.ActionItems("concat", any(nil)); _ = (`},
 		{"an element is pushed as nil", `c.P.ActionPush(c, "list", `, `c.P.ActionPush(c, "list", any(nil)); _ = (`},
 		// The constructor takes its first two fields in the other order, as a call that passed them
 		// out of declaration order would.
@@ -416,7 +417,7 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 		{"control: unchanged", `c.p.actionHullLogical(c, `, `c.p.actionHullLogical(c, `},
 		{"a tuple becomes a list", `c.p.actionHullLogical(c, true, `, `c.p.actionHullLogical(c, false, `},
 		{"a list becomes a tuple", `c.p.actionHullLogical(c, false, `, `c.p.actionHullLogical(c, true, `},
-		{"concat pushes no elements", `c.p.actionPushItems(c, "concat", `, `c.p.actionPushItems(c, "concat", null); void (`},
+		{"concat pushes no elements", `c.p.actionItems("concat", `, `c.p.actionItems("concat", null); void (`},
 		{"an element is pushed as nil", `c.p.actionPush(c, "list", `, `c.p.actionPush(c, "list", null); void (`},
 		{"a field is set to nil", `c.actionSetField(`, `((n: Node, f: string, _v: Value) => c.actionSetField(n, f, null))(`},
 		{"a struct ignores the ranges of its fields", `c.p.actionCover(`, `((n: Node, v: Value, _f: boolean) => c.p.actionCover(n, v, true))(`},
@@ -471,12 +472,6 @@ func TestActionIterationsDetectBrokenTargets(t *testing.T) {
 // iterMutantHelpers are the functions that the mutants of TestActionIterationsDetectBrokenTargets call in
 // generated Go, for the node and the typed parser alike.
 const iterMutantHelpers = `
-func itemAtFirst[S any, P interface{ ActionItemAt(S, int, bool) any }](p P, items S, i int, _ bool) any {
-	return p.ActionItemAt(items, i, false)
-}
-func itemAtLast[S any, P interface{ ActionItemAt(S, int, bool) any }](p P, items S, i int, _ bool) any {
-	return p.ActionItemAt(items, i, true)
-}
 func keepAll[P interface{ ActionFilterKeep(any) (bool, any) }](p P, v any) (bool, any) {
 	_, f := p.ActionFilterKeep(v)
 	return true, f
@@ -492,33 +487,39 @@ func testActionIterationsDetectBrokenTargets(t *testing.T) {
 	for i := range list {
 		list[i].Name = fmt.Sprintf("%d %s", i, list[i].Name)
 	}
-	type mutant struct{ name, from, to string }
+	// A mutant replaces from by to, or, with edits, each pattern of edits by its replacement (regexp.Expand).
+	type mutant struct {
+		name, from, to string
+		edits          []patternEdit
+	}
 	check := func(target string, m mutant, hits int, got []string) {
 		t.Logf("%s: %s: parsers changed %d of %d cases, mismatches %d", target, m.name, hits, len(list), len(got))
 		switch {
 		case hits == 0:
-			t.Errorf("%s: %s: the generated code has no %q", target, m.name, m.from)
-		case m.from == m.to && len(got) != 0:
+			t.Errorf("%s: %s: the generated code has no %q %v", target, m.name, m.from, m.edits)
+		case m.edits == nil && m.from == m.to && len(got) != 0:
 			t.Errorf("%s: %s: %d mismatches without a change: %v", target, m.name, len(got), got)
-		case m.from != m.to && len(got) == 0:
+		case (m.edits != nil || m.from != m.to) && len(got) == 0:
 			t.Errorf("%s: %s: no generated action expression notices", target, m.name)
 		}
 	}
 	goMutants := []mutant{
-		{"control: unchanged", `c.P.ActionItemAt(`, `c.P.ActionItemAt(`},
-		{"the folds take the elements from the first", `c.P.ActionItemAt(`, `itemAtFirst(c.P, `},
-		{"the iterations take the elements from the last", `c.P.ActionItemAt(`, `itemAtLast(c.P, `},
-		{"filter keeps every element", `c.P.ActionFilterKeep(`, `keepAll(c.P, `},
-		{"map pushes nil for every element", `c.P.ActionPush(c, "map", `, `c.P.ActionPush(c, "map", any(nil)); _ = (`},
-		{"map takes no elements", `c.P.ActionItems("map", `, `c.P.ActionItems("map", any(nil)); _ = (`},
-		{"foldl takes no elements", `c.P.ActionItems("foldl", `, `c.P.ActionItems("foldl", any(nil)); _ = (`},
+		{name: "control: unchanged", from: `c.P.ActionItems(`, to: `c.P.ActionItems(`},
+		{name: "the folds take the elements from the first", edits: []patternEdit{
+			{regexp.MustCompile(`(ActionElem\(\w+, )\w+\.Size\(\)-1-`), `$1`}, {regexp.MustCompile(`\[len\(ti\d+\)-1-`), `[`}}},
+		{name: "the iterations take the elements from the last", edits: []patternEdit{
+			{regexp.MustCompile(`ActionElem\((\w+), (tj\d+)\)`), `ActionElem($1, $1.Size()-1-$2)`}, {regexp.MustCompile(`(ti\d+)\[(tj\d+)\]`), `$1[len($1)-1-$2]`}}},
+		{name: "filter keeps every element", from: `c.P.ActionFilterKeep(`, to: `keepAll(c.P, `},
+		{name: "map pushes nil for every element", from: `c.P.ActionPush(c, "map", `, to: `c.P.ActionPush(c, "map", any(nil)); _ = (`},
+		{name: "map takes no elements", from: `c.P.ActionItems("map", `, to: `c.P.ActionItems("map", any(nil)); _ = (`},
+		{name: "foldl takes no elements", from: `c.P.ActionItems("foldl", `, to: `c.P.ActionItems("foldl", any(nil)); _ = (`},
 	}
 	mutate := func(m mutant, hits *int) func(code []byte) []byte {
 		return func(code []byte) []byte {
-			s := string(code)
-			if strings.Contains(s, m.from) {
+			s, hit := mutateIteration(string(code), m.from, m.to, m.edits)
+			if hit {
 				*hits++
-				s = strings.ReplaceAll(s, m.from, m.to) + iterMutantHelpers
+				s += iterMutantHelpers
 			}
 			return []byte(s)
 		}
@@ -526,9 +527,9 @@ func testActionIterationsDetectBrokenTargets(t *testing.T) {
 	// The map of a projected repetition makes a list of no elements. A typed parser holds node and typed
 	// actions, which print the call as any(c.NewList(...)) and (c.NewList(...)), of the elements in a local
 	// named ti; a parser that counts logical compute units calls it as c.NewListLogical (logicalCalls).
-	noList := mutant{"the map of a projected repetition makes no elements", `c.NewList(ti`, `newListNone(c, ti`}
+	noList := mutant{name: "the map of a projected repetition makes no elements", from: `c.NewList(ti`, to: `newListNone(c, ti`}
 	mutateGo := func(m mutant, hits *int) func(code []byte) []byte {
-		if m != noList {
+		if m.name != noList.name {
 			return mutate(m, hits)
 		}
 		return func(code []byte) []byte {
@@ -537,37 +538,37 @@ func testActionIterationsDetectBrokenTargets(t *testing.T) {
 				*hits++
 				s = strings.ReplaceAll(s, "any("+m.from, "any("+m.to)
 				s = strings.ReplaceAll(s, m.from, "newListNoneT(c, ti")
-				s += "\nfunc newListNone(c *rt.ActCtx, _ []*rt.StoredNode) *rt.StoredNode { return c.NewList(nil) }\n" +
+				s += "\nfunc newListNone(c *rt.ActCtx, _ rt.ElemReader) *rt.StoredNode { return c.NewList(rt.ElemReader{}) }\n" +
 					"func newListNoneT(c *rt.TActCtx, _ []any) any { return c.NewList(nil) }\n"
 			}
 			return []byte(s)
 		}
 	}
 	goBin := "go"
-	for _, m := range append(goMutants, noList) {
+	for _, m := range append(slices.Clone(goMutants), noList) {
 		hits := 0
 		got := codegentest.GeneratedParsersMismatches(t, goBin, list, common.GenOptions{}, mutateGo(m, &hits))
 		check("Go", m, hits, got)
 	}
-	for _, m := range append(goMutants, noList) {
+	for _, m := range append(slices.Clone(goMutants), noList) {
 		hits := 0
 		got := codegentest.GeneratedTypesMismatches(t, goBin, list, codegentest.ConvertRoute(), mutateGo(m, &hits), 0)
 		check("typed Go", m, hits, got)
 	}
 	node := tooltest.RequireNode(t)
 	for _, m := range []mutant{
-		{"control: unchanged", `c.p.actionItemAt(`, `c.p.actionItemAt(`},
-		{"the folds take the elements from the first", `c.p.actionItemAt(`, `((it: readonly (Node | null)[], i: number, _r: boolean) => c.p.actionItemAt(it, i, false))(`},
-		{"the iterations take the elements from the last", `c.p.actionItemAt(`, `((it: readonly (Node | null)[], i: number, _r: boolean) => c.p.actionItemAt(it, i, true))(`},
-		{"filter keeps every element", `c.p.actionFilterKeep(`, `((v: Value): boolean | ActFailure => { const k = c.p.actionFilterKeep(v); return k instanceof ActFailure ? k : true; })(`},
-		{"map pushes nil for every element", `c.p.actionPush(c, "map", `, `c.p.actionPush(c, "map", null); void (`},
-		{"map takes no elements", `c.p.actionItems("map", `, `c.p.actionItems("map", null); void (`},
-		{"foldl takes no elements", `c.p.actionItems("foldl", `, `c.p.actionItems("foldl", null); void (`},
-		{"the map of a projected repetition makes no elements", `c.newListLogical(`, `c.newListLogical([]); void (`},
+		{name: "control: unchanged", from: `c.p.actionItems(`, to: `c.p.actionItems(`},
+		{name: "the folds take the elements from the first", edits: []patternEdit{{regexp.MustCompile(`\[ti\d+\.length - 1 - `), `[`}}},
+		{name: "the iterations take the elements from the last", edits: []patternEdit{{regexp.MustCompile(`(ti\d+)\[(tj\d+)\]`), `$1[$1.length - 1 - $2]`}}},
+		{name: "filter keeps every element", from: `c.p.actionFilterKeep(`, to: `((v: Value): boolean | ActFailure => { const k = c.p.actionFilterKeep(v); return k instanceof ActFailure ? k : true; })(`},
+		{name: "map pushes nil for every element", from: `c.p.actionPush(c, "map", `, to: `c.p.actionPush(c, "map", null); void (`},
+		{name: "map takes no elements", from: `c.p.actionItems("map", `, to: `c.p.actionItems("map", null); void (`},
+		{name: "foldl takes no elements", from: `c.p.actionItems("foldl", `, to: `c.p.actionItems("foldl", null); void (`},
+		{name: "the map of a projected repetition makes no elements", from: `c.newListLogical(`, to: `c.newListLogical([]); void (`},
 	} {
 		var hits atomic.Int64
 		got := codegentest.TSParsersMismatches(t, node, list, common.GenOptions{}, func(code string) string {
-			code, hit := mutateEitherForm(code, m.from, m.to)
+			code, hit := mutateIteration(code, m.from, m.to, m.edits)
 			if hit {
 				hits.Add(1)
 			}
@@ -575,6 +576,26 @@ func testActionIterationsDetectBrokenTargets(t *testing.T) {
 		})
 		check("TypeScript", m, int(hits.Load()), got)
 	}
+}
+
+// patternEdit replaces each match of a pattern.
+type patternEdit struct {
+	re *regexp.Regexp
+	to string
+}
+
+// mutateIteration returns code with each pattern of edits replaced or, without edits, with from replaced by to in
+// either form (mutateEitherForm), and whether code had one.
+func mutateIteration(code, from, to string, edits []patternEdit) (string, bool) {
+	if edits == nil {
+		return mutateEitherForm(code, from, to)
+	}
+	hit := false
+	for _, e := range edits {
+		hit = hit || e.re.MatchString(code)
+		code = e.re.ReplaceAllString(code, e.to)
+	}
+	return code, hit
 }
 
 // TestActionPassesDetectBrokenTargets is the negative control of the comparisons of generated parsers

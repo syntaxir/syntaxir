@@ -4,7 +4,10 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/frontend/check"
+	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/bytecode"
+	"syntaxir.dev/sxir/pkg/runtime/input"
 )
 
 // TestLoadActionLoops checks that LoadAction accepts counted loops and rejects every other way back:
@@ -59,20 +62,21 @@ func TestLoadActionLoops(t *testing.T) {
 	}
 }
 
-// TestLoadActionElements checks that LoadAction accepts KEEP and ENTER of an element only where the
-// index is below the length of the sequence (in the body of the loop over that sequence, which does
-// not write it), and LEAVE only after the ENTER of its range in the same body. Each rejected case
-// differs from an accepted one in the one instruction that breaks the rule; such code would index a
-// sequence out of range or restore a range that nothing saved.
+// TestLoadActionElements checks that LoadAction keeps the registers of elements, which ELEMAT writes and KEEP and ENTER
+// read, apart from those of values, and accepts LEAVE only after the ENTER of its range in the same body. Each rejected
+// case differs from an accepted one in the one instruction that breaks the rule; such code would pass a box for the
+// value it holds, or restore a range that nothing saved.
 func TestLoadActionElements(t *testing.T) {
 	in := func(op ActionOp, dst, a, b, c int32) bytecode.ActionInstr {
 		return bytecode.ActionInstr{Op: uint8(op), Dst: dst, A: a, B: b, C: c}
 	}
-	// Registers: s0, s1 sequences; n0 index, n1 count, n2 and n3 the saved range, n4 another integer.
+	// Registers: a0 a value, a1 and a2 elements; s0, s1 sequences; n0 index, n1 count, n2 and n3 the saved range, n4 and
+	// n5 the index and the count of a second loop.
 	loop := func(exit int32) bytecode.ActionInstr { return in(TLoop, exit, 0, 0, 1) }
 	end := func(body int32) bytecode.ActionInstr { return in(TEndLoop, body, 0, 0, 1) }
-	keep := func(seq, index int32) bytecode.ActionInstr { return in(TKeep, 0, seq, index, 0) }
-	enter := func(seq, index int32) bytecode.ActionInstr { return in(TEnter, 2, seq, index, 3) }
+	at := func(value, seq, index, elem int32) bytecode.ActionInstr { return in(TElemAt, value, seq, index, elem) }
+	keep := func(elem int32) bytecode.ActionInstr { return in(TKeep, 0, elem, 0, 0) }
+	enter := func(elem int32) bytecode.ActionInstr { return in(TEnter, 2, elem, 0, 3) }
 	leave := func(a, b int32) bytecode.ActionInstr { return in(TLeave, 0, a, b, 0) }
 	ret := in(TRet, 0, 0, 0, 0)
 	for _, tc := range []struct {
@@ -80,29 +84,33 @@ func TestLoadActionElements(t *testing.T) {
 		code []bytecode.ActionInstr
 		want string // "" when LoadAction accepts the code
 	}{
-		{"keep in its loop", []bytecode.ActionInstr{loop(3), keep(0, 0), end(1), ret}, ""},
-		{"enter and leave in their loop", []bytecode.ActionInstr{loop(4), enter(0, 0), leave(2, 3), end(1), ret}, ""},
-		{"keep in a nested loop", []bytecode.ActionInstr{loop(5), in(TLoop, 4, 1, 4, 5), keep(0, 0), in(TEndLoop, 2, 0, 4, 5), end(1), ret}, ""},
-		{"other sequence written outside the loop", []bytecode.ActionInstr{in(TMoveS, 1, 0, 0, 0), loop(4), keep(0, 0), end(2), ret}, ""},
+		{"keep in its loop", []bytecode.ActionInstr{loop(4), at(0, 0, 0, 1), keep(1), end(1), ret}, ""},
+		{"enter and leave in their loop", []bytecode.ActionInstr{loop(5), at(0, 0, 0, 1), enter(1), leave(2, 3), end(1), ret}, ""},
+		{"keep in a nested loop", []bytecode.ActionInstr{loop(6), in(TLoop, 5, 1, 4, 5), at(0, 0, 0, 1), keep(1), in(TEndLoop, 2, 0, 4, 5), end(1), ret}, ""},
+		{"two element registers", []bytecode.ActionInstr{loop(6), at(0, 0, 0, 1), at(0, 1, 0, 2), keep(1), keep(2), end(1), ret}, ""},
+		// The run checks the index of ELEMAT, so the loader leaves where it stands free.
+		{"elements outside a loop", []bytecode.ActionInstr{at(0, 0, 0, 1), keep(1), enter(1), ret}, ""},
+		{"element by another index", []bytecode.ActionInstr{loop(4), at(0, 0, 4, 1), keep(1), end(1), ret}, ""},
+		{"body writes the sequence", []bytecode.ActionInstr{loop(5), in(TMoveS, 0, 1, 0, 0), at(0, 0, 0, 1), keep(1), end(1), ret}, ""},
+		{"register that no ELEMAT writes", []bytecode.ActionInstr{loop(3), keep(1), end(1), ret}, ""},
 
-		{"keep outside a loop", []bytecode.ActionInstr{keep(0, 0), ret}, "outside a loop"},
-		{"enter outside a loop", []bytecode.ActionInstr{enter(0, 0), ret}, "outside a loop"},
-		{"keep of another sequence", []bytecode.ActionInstr{loop(3), keep(1, 0), end(1), ret}, "outside a loop"},
-		{"keep by another index", []bytecode.ActionInstr{loop(3), keep(0, 4), end(1), ret}, "outside a loop"},
-		{"keep after the loop", []bytecode.ActionInstr{loop(2), end(1), keep(0, 0), ret}, "outside a loop"},
-		{"keep in a loop over another sequence", []bytecode.ActionInstr{in(TLoop, 3, 1, 0, 1), keep(0, 0), end(1), ret}, "outside a loop"},
-		{"body writes the sequence", []bytecode.ActionInstr{loop(4), in(TMoveS, 0, 1, 0, 0), keep(0, 0), end(1), ret}, "writes the sequence"},
-		{"nested loop writes the sequence", []bytecode.ActionInstr{loop(6), keep(0, 0), in(TLoop, 5, 1, 4, 5), in(TMoveS, 0, 1, 0, 0), in(TEndLoop, 3, 0, 4, 5), end(1), ret}, "writes the sequence"},
+		{"return of an element", []bytecode.ActionInstr{loop(4), at(0, 0, 0, 1), keep(1), end(1), in(TRet, 0, 1, 0, 0)}, "for a value"},
+		{"keep of a value", []bytecode.ActionInstr{loop(4), at(0, 0, 0, 1), keep(0), end(1), ret}, "for a value"},
+		{"enter of a value", []bytecode.ActionInstr{loop(5), at(0, 0, 0, 1), enter(0), leave(2, 3), end(1), ret}, "for a value"},
+		{"push of an element", []bytecode.ActionInstr{loop(4), at(0, 0, 0, 1), in(TPush, 0, 1, 0, 0), end(1), ret}, "for a value"},
+		{"copy of an element", []bytecode.ActionInstr{loop(4), at(0, 0, 0, 1), in(TMoveA, 0, 1, 0, 0), end(1), ret}, "for a value"},
+		{"value in the register of an element", []bytecode.ActionInstr{loop(4), at(1, 0, 0, 1), keep(1), end(1), ret}, "for a value"},
+		{"value written over an element", []bytecode.ActionInstr{loop(5), at(0, 0, 0, 1), in(TCap, 1, 0, 0, 0), keep(1), end(1), ret}, "for a value"},
 		{"leave outside a loop", []bytecode.ActionInstr{leave(2, 3), ret}, "without an ENTER"},
 		{"leave without an enter", []bytecode.ActionInstr{loop(3), leave(2, 3), end(1), ret}, "without an ENTER"},
-		{"leave before its enter", []bytecode.ActionInstr{loop(4), leave(2, 3), enter(0, 0), end(1), ret}, "without an ENTER"},
-		{"leave of other registers", []bytecode.ActionInstr{loop(4), enter(0, 0), leave(3, 2), end(1), ret}, "without an ENTER"},
-		{"enter of an earlier loop", []bytecode.ActionInstr{loop(3), enter(0, 0), end(1), loop(6), leave(2, 3), end(4), ret}, "without an ENTER"},
-		{"saved range written again", []bytecode.ActionInstr{loop(5), enter(0, 0), in(TIntK, 2, 1, 0, 0), leave(2, 3), end(1), ret}, "without an ENTER"},
+		{"leave before its enter", []bytecode.ActionInstr{loop(5), at(0, 0, 0, 1), leave(2, 3), enter(1), end(1), ret}, "without an ENTER"},
+		{"leave of other registers", []bytecode.ActionInstr{loop(5), at(0, 0, 0, 1), enter(1), leave(3, 2), end(1), ret}, "without an ENTER"},
+		{"enter of an earlier loop", []bytecode.ActionInstr{loop(4), at(0, 0, 0, 1), enter(1), end(1), loop(7), leave(2, 3), end(5), ret}, "without an ENTER"},
+		{"saved range written again", []bytecode.ActionInstr{loop(6), at(0, 0, 0, 1), enter(1), in(TIntK, 2, 1, 0, 0), leave(2, 3), end(1), ret}, "without an ENTER"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			x := bytecode.Action{Regs: [4]int{1, 6, 2, 1}, Code: tc.code}
-			_, err := LoadAction(&x, nil, 0, ActionTypes{})
+			x := bytecode.Action{Regs: [4]int{3, 6, 2, 1}, Names: []int{0}, Code: tc.code}
+			_, err := LoadAction(&x, []string{"list"}, 0, ActionTypes{})
 			switch {
 			case tc.want == "" && err != nil:
 				t.Fatalf("rejected: %v", err)
@@ -113,54 +121,26 @@ func TestLoadActionElements(t *testing.T) {
 	}
 }
 
-// TestLoadActionHulls checks that LoadAction accepts HULL only just after the ABOVE that gathers its
-// elements, with no jump between them. In the rejected cases a list or a tuple would keep a slice of
-// elements that another value holds, or that a run of its ABOVE did not make.
-func TestLoadActionHulls(t *testing.T) {
-	in := func(op ActionOp, dst, a, b, c int32) bytecode.ActionInstr {
-		return bytecode.ActionInstr{Op: uint8(op), Dst: dst, A: a, B: b, C: c}
+// TestHullTakesItsOwnElements checks that HULL makes each list of the elements gathered since its mark, which it takes
+// off the stack: no instruction names a slice of them, so two lists never hold the same one, and the elements of a list
+// that a reader reads stay those of that list.
+func TestHullTakesItsOwnElements(t *testing.T) {
+	prog := &SharedProgram{}
+	InitSharedProgram(prog, compiletest.Program(t, "@start\nrule main = \"a\"\n", check.Options{}).Runtime())
+	p := &Parser{Prog: prog, Input: NewInput("a", input.Bytes)}
+	// mark; push 1; list; push the list and 2; list; a second list of nothing, pushed on neither.
+	code := &ActionProgram{NA: 4, NN: 1, Names: []string{"list"}, Consts: []any{1, 2}, Code: []ActionInstr{
+		{Op: TKids}, {Op: TConst}, {Op: TPush}, {Op: THull, Dst: 1},
+		{Op: TPush, A: 1}, {Op: TConst, Dst: 2, A: 1}, {Op: TPush, A: 2}, {Op: THull, Dst: 3},
+		{Op: THull, Dst: 1}, {Op: TRet, A: 3}}}
+	got, err := code.Eval(&EvalCtx{P: p})
+	if err != nil {
+		t.Fatal(err)
 	}
-	above := func(seq int32) bytecode.ActionInstr { return in(TAbove, seq, 2, 0, 0) }
-	hull := func(dst, seq int32) bytecode.ActionInstr { return in(THull, dst, seq, 0, 0) }
-	items := in(TItems, 0, 0, 0, 0)
-	move := func(dst, src int32) bytecode.ActionInstr { return in(TMoveS, dst, src, 0, 0) }
-	// A loop over s1 with index n0 and count n1.
-	loop := func(exit int32) bytecode.ActionInstr { return in(TLoop, exit, 1, 0, 1) }
-	end := func(body int32) bytecode.ActionInstr { return in(TEndLoop, body, 0, 0, 1) }
-	jumpF := func(to int32) bytecode.ActionInstr { return in(TJumpF, to, 3, 0, 0) }
-	ret := in(TRet, 0, 0, 0, 0)
-	for _, tc := range []struct {
-		name string
-		code []bytecode.ActionInstr
-		want string // "" when LoadAction accepts the code
-	}{
-		{"gathered elements", []bytecode.ActionInstr{above(0), hull(0, 0), ret}, ""},
-		{"tuple of gathered elements", []bytecode.ActionInstr{above(0), in(THull, 0, 0, 1, 0), ret}, ""},
-		{"two lists of their own elements", []bytecode.ActionInstr{above(0), hull(0, 0), above(0), hull(1, 0), ret}, ""},
-		{"a list in each pass of a loop", []bytecode.ActionInstr{loop(4), above(0), hull(0, 0), end(1), ret}, ""},
-		{"jump to the ABOVE", []bytecode.ActionInstr{jumpF(2), items, above(0), hull(0, 0), ret}, ""},
-		{"jump past the HULL", []bytecode.ActionInstr{jumpF(3), above(0), hull(0, 0), ret}, ""},
-
-		{"items of a list", []bytecode.ActionInstr{items, hull(0, 0), ret}, "without an ABOVE"},
-		{"first instruction", []bytecode.ActionInstr{hull(0, 0), ret}, "without an ABOVE"},
-		{"second list of the same elements", []bytecode.ActionInstr{above(0), hull(0, 0), hull(1, 0), ret}, "without an ABOVE"},
-		{"second list of a copied register", []bytecode.ActionInstr{above(0), move(1, 0), above(0), hull(0, 0), hull(1, 1), ret}, "without an ABOVE"},
-		{"copied register", []bytecode.ActionInstr{above(0), move(1, 0), hull(0, 1), ret}, "without an ABOVE"},
-		{"elements of another register", []bytecode.ActionInstr{items, above(1), hull(0, 0), ret}, "without an ABOVE"},
-		{"the same elements in each pass of a loop", []bytecode.ActionInstr{above(0), loop(4), hull(0, 0), end(2), ret}, "without an ABOVE"},
-		{"jump past the ABOVE", []bytecode.ActionInstr{items, jumpF(3), above(0), hull(0, 0), ret}, "past the ABOVE"},
-		{"unconditional jump past the ABOVE", []bytecode.ActionInstr{items, in(TJump, 3, 0, 0, 0), above(0), hull(0, 0), ret}, "past the ABOVE"},
-		{"loop exit to the HULL", []bytecode.ActionInstr{above(0), loop(3), end(2), hull(0, 0), ret}, "past the ABOVE"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			x := bytecode.Action{Regs: [4]int{2, 4, 2, 0}, Names: []int{0}, Code: tc.code}
-			_, err := LoadAction(&x, []string{"list"}, 0, ActionTypes{})
-			switch {
-			case tc.want == "" && err != nil:
-				t.Fatalf("rejected: %v", err)
-			case tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)):
-				t.Fatalf("got %v, want %q", err, tc.want)
-			}
-		})
+	if s := engineMemberCanon(got); s != "[[1], 2]" {
+		t.Errorf("the lists are %s, want [[1], 2]", s)
+	}
+	if len(p.KidStack) != 0 {
+		t.Errorf("%d elements stay gathered", len(p.KidStack))
 	}
 }

@@ -536,10 +536,11 @@ func e17(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start i
 			}
 			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(rt.UnboxNode(x2), 2)
-			tf3 := c.P.ActionPushItems(c, "concat", rt.UnboxNode(x2))
+			ti3, tf3 := c.P.ActionItems("concat", rt.UnboxNode(x2))
 			if tf3 != nil {
 				c.RuleFailed(r, tf3)
 			}
+			c.P.ActionPushAll(ti3)
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tf6 := any(tn5)
@@ -1475,10 +1476,11 @@ L2:
 			}
 			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(k6, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k6)
+			ti3, tf3 := c.P.ActionItems("concat", k6)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.ActionPushAll(ti3)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk4 := c.P.Kids(tm1)
 			tv5 := tmk_e1_Record(c, tk4)

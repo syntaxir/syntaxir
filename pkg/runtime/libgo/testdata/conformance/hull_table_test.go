@@ -36,7 +36,7 @@ func TestValueHullTable(t *testing.T) {
 				}
 				items := slices.Clone(c.P.KidStack[base:])
 				c.P.DropKids(base)
-				n = c.NewList(items)
+				n = c.NewList(ElemReader{elems: items})
 			}
 			rng := fmt.Sprintf("%d-%d", D(n).Start, D(n).End)
 			var before uint64

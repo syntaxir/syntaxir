@@ -14,7 +14,7 @@ import (
 type actionRegs struct {
 	a     []any
 	n     []int
-	s     [][]*valueimpl.Node
+	s     []ElemReader
 	t     []string
 	peaks actionPeaks
 }
@@ -26,7 +26,7 @@ type actionPeaks struct{ a, n, s, t int }
 func (r *actionRegs) bytes() uint64 {
 	k := &r.peaks
 	return notePeak(&k.a, r.a)*anyBytes + notePeak(&k.n, r.n)*intBytes +
-		notePeak(&k.s, r.s)*uint64(unsafe.Sizeof([]*valueimpl.Node(nil))) + notePeak(&k.t, r.t)*uint64(unsafe.Sizeof(""))
+		notePeak(&k.s, r.s)*uint64(unsafe.Sizeof(ElemReader{})) + notePeak(&k.t, r.t)*uint64(unsafe.Sizeof(""))
 }
 
 // growRegs extends s by n registers. The registers above the tops are zero: Eval clears what it
@@ -77,7 +77,7 @@ func b2i(b bool) int {
 	return 0
 }
 
-func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node, ts []string) (any, error) {
+func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s []ElemReader, ts []string) (any, error) {
 	p := c.P
 	code := t.Code
 	var err error
@@ -168,32 +168,37 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 				return nil, err
 			}
 		case TPushAll:
-			if err = p.actionPushItems(c, t.Names[in.B], a[in.A]); err != nil {
-				return nil, err
-			}
-		case TAbove:
-			s[in.Dst] = p.ElemsAbove(n[in.A])
+			p.ActionPushAll(s[in.A])
 		case THull:
-			p.countUnits(len(s[in.A]))
-			a[in.Dst] = p.actionHull(c, in.B != 0, s[in.A])
+			kids := p.ElemsAbove(n[in.A])
+			p.countUnits(len(kids))
+			a[in.Dst] = p.actionHull(c, in.B != 0, kids)
 		case TItems:
 			if s[in.Dst], err = p.actionItems(t.Names[in.B], a[in.A]); err != nil {
 				return nil, err
 			}
 		case TItemAt:
-			// The loader cannot prove the index (it is not a loop index in general), so the module may hold a
-			// wrong one, and the parse ends with the error of invalid bytecode. The check is here and not in
-			// actionItemAt, which the generated parsers also use, from code that the compiler made.
-			if i := n[in.B]; uint(i) >= uint(len(s[in.A])) {
-				p.Fail("invalid bytecode: ITEMAT at %d: index %d of %d elements", pc, i, len(s[in.A]))
+			i, size := n[in.B], s[in.A].Size()
+			if uint(i) >= uint(size) {
+				p.failElemAt("ITEMAT", pc, i, size)
 			}
-			a[in.Dst] = p.actionItemAt(s[in.A], n[in.B], in.C != 0)
+			if in.C != 0 {
+				i = size - 1 - i
+			}
+			a[in.Dst] = nodes.UnboxNode(p.ActionElem(s[in.A], i))
+		case TElemAt:
+			i := n[in.B]
+			if size := s[in.A].Size(); uint(i) >= uint(size) {
+				p.failElemAt("ELEMAT", pc, i, size)
+			}
+			e := p.ActionElem(s[in.A], i)
+			a[in.C], a[in.Dst] = e, nodes.UnboxNode(e)
 		case TSeqLen:
-			n[in.Dst] = len(s[in.A])
+			n[in.Dst] = s[in.A].Size()
 		case TStep:
 			p.Spend()
 		case TKeep:
-			p.KidStack = append(p.KidStack, s[in.A][n[in.B]])
+			p.KidStack = append(p.KidStack, elemOf(a[in.A]))
 		case TFilter:
 			var b bool
 			if b, err = p.actionFilterKeep(a[in.A]); err != nil {
@@ -202,7 +207,7 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 			n[in.Dst] = b2i(b)
 		case TCopy:
 			// The elements that map visits and those of the list that it builds.
-			p.countUnits(2 * len(s[in.A]))
+			p.countUnits(2 * s[in.A].Size())
 			a[in.Dst] = c.NewList(s[in.A])
 		case TStruct:
 			st := &t.Structs[in.A]
@@ -224,7 +229,7 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 				pc = int(in.Dst) - 1
 			}
 		case TLoop:
-			n[in.C], n[in.B] = len(s[in.A]), 0
+			n[in.C], n[in.B] = s[in.A].Size(), 0
 			if n[in.C] == 0 {
 				pc = int(in.Dst) - 1
 			}
@@ -234,7 +239,7 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 				pc = int(in.Dst) - 1
 			}
 		case TEnter:
-			n[in.Dst], n[in.C] = p.actionEnter(c, s[in.A], n[in.B])
+			n[in.Dst], n[in.C] = p.actionEnter(c, elemOf(a[in.A]))
 		case TLeave:
 			c.setSpan(n[in.A], n[in.B])
 		case TRet:
@@ -253,6 +258,20 @@ func (t *ActionProgram) run(c *EvalCtx, a []any, n []int, s [][]*valueimpl.Node,
 			panic("core: action instruction " + string(rune('0'+in.Op)))
 		}
 	}
+}
+
+// failElemAt ends the parse with the error of invalid bytecode for the index i of the instruction op at pc, which takes
+// an element of a sequence of size elements. The loader cannot prove the index, which is not a loop index in general, so
+// the module may hold a wrong one.
+func (p *Parser) failElemAt(op string, pc, i, size int) {
+	p.Fail("invalid bytecode: %s at %d: index %d of %d elements", op, pc, i, size)
+}
+
+// elemOf returns the element that an element register holds: nil for a missing one, and for a register that no
+// instruction has written.
+func elemOf(x any) *valueimpl.Node {
+	e, _ := x.(*valueimpl.Node)
+	return e
 }
 
 // local returns the value of the Operators Rule local name ($lhs, $rhs, $op or $value), with a box

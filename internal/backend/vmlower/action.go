@@ -34,9 +34,9 @@ type ActionEnv struct {
 
 // The register files.
 const (
-	fileA = iota // values: Datum, Obj, Fail
+	fileA = iota // values: Datum, Obj, Fail, Elem
 	fileN        // int, bool
-	fileS        // Seq
+	fileS        // Reader
 	fileT        // Str
 )
 
@@ -79,9 +79,9 @@ func fileOf(t code.Type) (int, bool) {
 		return fileN, true
 	case code.KHandle:
 		switch t.Handle {
-		case exec.Datum, action.Obj, action.Fail:
+		case exec.Datum, action.Obj, action.Fail, action.Elem:
 			return fileA, true
-		case action.Seq:
+		case action.Reader:
 			return fileS, true
 		case action.Str:
 			return fileT, true
@@ -148,7 +148,7 @@ func (c *actionCompiler) emit(in state.ActionInstr) int {
 
 // counted returns the index and the list of the loop x, which must count over the elements of a list:
 //
-//	for i < seq.len(items); i = i + 1 { body }
+//	for i < reader.len(items); i = i + 1 { body }
 //
 // with neither i nor items assigned in the body. It is the one loop that the lowering of action
 // expressions makes (an iteration of map, filter, foldl or foldr), and the only one that action code
@@ -164,7 +164,7 @@ func (c *actionCompiler) counted(x *code.Loop) (index, items actionReg, err erro
 	}
 	i, ok := lt.X.(*code.Local)
 	n, isCall := lt.Y.(*code.Call)
-	if !ok || !isCall || n.Callee != "seq.len" || len(n.Args) != 1 {
+	if !ok || !isCall || n.Callee != "reader.len" || len(n.Args) != 1 {
 		return bad()
 	}
 	l, ok := n.Args[0].(*code.Local)
@@ -261,6 +261,19 @@ func (c *actionCompiler) block(b *code.Block) error {
 				if err := c.enter(call, s.Names); err != nil {
 					return err
 				}
+				continue
+			}
+			if isCall && (call.Callee == "reader.at" || call.Callee == action.OpActionElemsAbove) {
+				// An element with its value, and the elements of a list with the value that takes them: one
+				// instruction for both lets.
+				user, ok := next().(*code.Let)
+				if !ok {
+					return fmt.Errorf("the result of %s is not used right after it", call.Callee)
+				}
+				if err := c.fused(s, call, user); err != nil {
+					return err
+				}
+				i++
 				continue
 			}
 			if len(s.Names) != 1 {
@@ -394,7 +407,7 @@ func (c *actionCompiler) typeOf(e code.Expr) (code.Type, error) {
 		case fileN:
 			return code.TInt, nil
 		case fileS:
-			return code.THandle(action.Seq), nil
+			return code.THandle(action.Reader), nil
 		default:
 			return code.THandle(action.Str), nil
 		}
@@ -658,7 +671,7 @@ func (c *actionCompiler) fallible(e *code.Call, dst actionReg) error {
 		}
 		c.prog.NodeTypes = append(c.prog.NodeTypes, kinds)
 		in.Op, in.A, in.B = state.TConvert, rs[0], int32(len(c.prog.NodeTypes)-1)
-	case "push", "pushItems", "items":
+	case "push", "items":
 		at := 2
 		nameAt := 1
 		if e.Callee == "items" {
@@ -672,7 +685,7 @@ func (c *actionCompiler) fallible(e *code.Call, dst actionReg) error {
 		if err != nil {
 			return err
 		}
-		in.Op, in.A, in.B = map[string]state.ActionOp{"push": state.TPush, "pushItems": state.TPushAll, "items": state.TItems}[e.Callee], rs[0], c.name(name.(string))
+		in.Op, in.A, in.B = map[string]state.ActionOp{"push": state.TPush, "items": state.TItems}[e.Callee], rs[0], c.name(name.(string))
 	default:
 		return fmt.Errorf("composition %s", e.Callee)
 	}
@@ -707,12 +720,17 @@ func (c *actionCompiler) effect(e *code.Call) error {
 			return err
 		}
 		c.emit(state.ActionInstr{Op: state.TUnitsSince, A: rs[0]})
-	case action.OpActionKeep:
-		rs, err := c.args(e, 0, 1)
+	case "act.push", "act.pushAll":
+		// An element as its list holds it, and the elements of a list.
+		rs, err := c.args(e, 1)
 		if err != nil {
 			return err
 		}
-		c.emit(state.ActionInstr{Op: state.TKeep, A: rs[0], B: rs[1]})
+		op := state.TKeep
+		if e.Callee == "act.pushAll" {
+			op = state.TPushAll
+		}
+		c.emit(state.ActionInstr{Op: op, A: rs[0]})
 	case action.OpActionSetField:
 		rs, err := c.args(e, 0, 1)
 		if err != nil {
@@ -807,33 +825,23 @@ func (c *actionCompiler) call(e *code.Call, dst actionReg) error {
 		in.Op, in.A, in.B = state.TCastErr, rs[0], c.cast(e.Imm.(action.Cast))
 	case "action.kids":
 		in.Op = state.TKids
-	case action.OpActionElemsAbove:
-		rs, err := c.args(e, 0)
+	case "elem.value":
+		var at *code.Call
+		if len(e.Args) == 1 {
+			at, _ = e.Args[0].(*code.Call)
+		}
+		if at == nil || at.Callee != "reader.at" && at.Callee != "reader.fromEnd" {
+			return fmt.Errorf("the value of an element that is not read from a list")
+		}
+		rs, err := c.args(at, 0, 1)
 		if err != nil {
 			return err
 		}
-		in.Op, in.A = state.TAbove, rs[0]
-	case "hull":
-		tuple, err := intImm(e, 1)
-		if err != nil {
-			return err
+		in.Op, in.A, in.B = state.TItemAt, rs[0], rs[1]
+		if at.Callee == "reader.fromEnd" {
+			in.C = 1
 		}
-		rs, err := c.args(e, 2)
-		if err != nil {
-			return err
-		}
-		in.Op, in.A, in.B = state.THull, rs[0], tuple
-	case "itemAt":
-		right, err := intImm(e, 2)
-		if err != nil {
-			return err
-		}
-		rs, err := c.args(e, 0, 1)
-		if err != nil {
-			return err
-		}
-		in.Op, in.A, in.B, in.C = state.TItemAt, rs[0], rs[1], right
-	case "seq.len":
+	case "reader.len":
 		rs, err := c.args(e, 0)
 		if err != nil {
 			return err
@@ -862,10 +870,57 @@ func (c *actionCompiler) call(e *code.Call, dst actionReg) error {
 	return nil
 }
 
+// fused translates the let s of the call x and the let user after it, which takes its result, into one instruction:
+//
+//	e := reader.at(items, i); v := elem.value(e)    TElemAt, which writes both registers
+//	k := action.elemsAbove(m); n := hull(c, t, k)   THull, which takes the elements off itself
+//
+// Nothing else names the elements taken off, so every list and tuple has elements of its own.
+func (c *actionCompiler) fused(s *code.Let, x *code.Call, user *code.Let) error {
+	want, at := "elem.value", 0
+	if x.Callee == action.OpActionElemsAbove {
+		want, at = "hull", 2
+	}
+	y, ok := user.Value.(*code.Call)
+	if !ok || y.Callee != want || len(s.Names) != 1 || len(user.Names) != 1 || at >= len(y.Args) || !isLocal(y.Args[at], s.Names[0]) {
+		return fmt.Errorf("the result of %s is not the operand of %s right after it", x.Callee, want)
+	}
+	if want == "hull" {
+		tuple, err := intImm(y, 1)
+		if err != nil {
+			return err
+		}
+		mark, err := c.args(x, 0)
+		if err != nil {
+			return err
+		}
+		dst, err := c.declare(user.Names[0], code.THandle(action.Obj))
+		if err != nil {
+			return err
+		}
+		c.emit(state.ActionInstr{Op: state.THull, Dst: dst.r, A: mark[0], B: tuple})
+		return nil
+	}
+	rs, err := c.args(x, 0, 1)
+	if err != nil {
+		return err
+	}
+	e, err := c.declare(s.Names[0], code.THandle(action.Elem))
+	if err != nil {
+		return err
+	}
+	v, err := c.declare(user.Names[0], code.THandle(exec.Datum))
+	if err != nil {
+		return err
+	}
+	c.emit(state.ActionInstr{Op: state.TElemAt, Dst: v.r, A: rs[0], B: rs[1], C: e.r})
+	return nil
+}
+
 // enter translates the call e of the composition enter, whose two results are let to names: TEnter writes the
 // build range before into their integer registers.
 func (c *actionCompiler) enter(e *code.Call, names []string) error {
-	rs, err := c.args(e, 1, 2)
+	rs, err := c.args(e, 1)
 	if err != nil {
 		return err
 	}
@@ -877,7 +932,7 @@ func (c *actionCompiler) enter(e *code.Call, names []string) error {
 	if err != nil {
 		return err
 	}
-	c.emit(state.ActionInstr{Op: state.TEnter, Dst: start.r, A: rs[0], B: rs[1], C: end.r})
+	c.emit(state.ActionInstr{Op: state.TEnter, Dst: start.r, A: rs[0], C: end.r})
 	return nil
 }
 

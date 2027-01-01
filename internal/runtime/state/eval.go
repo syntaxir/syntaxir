@@ -207,10 +207,8 @@ func (c *EvalCtx) NewStruct(typ string, names []string, vals []any) (*valueimpl.
 	return n, nil
 }
 
-func (c *EvalCtx) NewList(items []*valueimpl.Node) *valueimpl.Node {
-	kids := c.P.Nodes(len(items))
-	copy(kids, items)
-	return c.ListNode(kids)
+func (c *EvalCtx) NewList(r ElemReader) *valueimpl.Node {
+	return c.ListNode(c.P.appendReader(c.P.Nodes(r.Size())[:0], r))
 }
 
 // ListNode returns a list value with the child slice kids (which it takes over). Its range,
@@ -224,9 +222,9 @@ func (c *EvalCtx) TupleNode(kids []*valueimpl.Node) *valueimpl.Node {
 	return c.P.actionHull(c, true, kids)
 }
 
-// ValueListItems returns the items of the list node v that the built-in fn reads: none for nil, and
+// ValueListItems returns a reader of the elements of the list node v that the built-in fn reads: none for nil, and
 // an error for a value that is not a list.
-func (p *Parser) ValueListItems(fn string, v any) ([]*valueimpl.Node, error) {
+func (p *Parser) ValueListItems(fn string, v any) (ElemReader, error) {
 	return p.actionItems(fn, v)
 }
 

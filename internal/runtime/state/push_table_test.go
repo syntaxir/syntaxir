@@ -12,9 +12,9 @@ import (
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// TestEngineValuePushTable runs the push table (conform.PushCases) on the engine's compositions push and
-// pushItems (actionPush and actionPushItems, printed from Exec IR): through Push, which the backends call, and
-// pushItems itself, without the step that PushElems charges for each argument of concat.
+// TestEngineValuePushTable runs the push table (conform.PushCases) on the engine's composition push
+// (actionPush, printed from Exec IR), through Push, which the backends call, and on what concat does with an argument:
+// the composition items (actionItems) and act.pushAll, without the step that PushElems charges for each argument.
 func TestEngineValuePushTable(t *testing.T) {
 	for _, controlled := range []bool{false, true} {
 		prog := &SharedProgram{}
@@ -35,10 +35,10 @@ func TestEngineValuePushTable(t *testing.T) {
 			conform.BuiltinPair:   c.ListNode([]*valueimpl.Node{one, two}),
 			conform.BuiltinFunc:   builtinFunc{},
 		}
-		// The engine's pushItems counts no unit: the code of an action counts the elements that
+		// The engine's act.pushAll counts no unit: the code of an action counts the elements that
 		// concat builds itself (UNITSOF, units.items), which TestEngineLogicalUnitsActions checks. So the
-		// table's units, which a target whose pushItems counts them charges, are not checked here, and
-		// under limit controls the composition must count nothing.
+		// table's units, which a target whose act.pushAll counts them charges, are not checked here, and
+		// under limit controls the call must count nothing.
 		err := conform.RunPushes("engine", false, func(call, v string) (string, int, int) {
 			base := len(p.KidStack)
 			var before uint64
@@ -49,7 +49,10 @@ func TestEngineValuePushTable(t *testing.T) {
 			if call == conform.CallPush {
 				err = c.Push(conform.PushFn(call), vals[v])
 			} else {
-				err = p.actionPushItems(c, conform.PushFn(call), vals[v])
+				var items ElemReader
+				if items, err = p.actionItems(conform.PushFn(call), vals[v]); err == nil {
+					p.ActionPushAll(items)
+				}
 			}
 			if controlled {
 				if units := p.Control.Used - before; units != 0 {

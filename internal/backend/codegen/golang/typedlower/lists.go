@@ -236,21 +236,31 @@ func (l *listAction) raises(k int, fail string) bool {
 // list, where the elements stand for the results of its function, and the units that making the list
 // counts, or nil.
 func (l *listAction) mapped(c *code.Call, list string) ([]code.Expr, code.Expr) {
-	i, items := l.let(c.Args[0])
-	if items == nil || items.Callee != "items" || !l.raises(i+1, l.stmts[i].(*code.Let).Names[1]) {
-		return nil, nil
-	}
-	read, _ := items.Args[1].(*code.Call)
-	if read == nil {
-		return nil, nil
-	}
-	name, ok := captureRead(read)
-	if !ok {
+	i, name := l.elems(c.Args[0])
+	if name == "" {
 		return nil, nil
 	}
 	l.drop[i], l.drop[i+1] = true, true
 	p := l.part(name, list, false)
 	return []code.Expr{p}, &code.Binary{Op: "*", X: code.Int(2), Y: code.C(tval.OpLen, p)}
+}
+
+// elems returns the capture whose elements the reader e reads (the composition items), and the index of the
+// statement that opens it, which the one that raises its failure follows, or "".
+func (l *listAction) elems(e code.Expr) (int, string) {
+	i, items := l.let(e)
+	if items == nil || items.Callee != "items" || !l.raises(i+1, l.stmts[i].(*code.Let).Names[1]) {
+		return -1, ""
+	}
+	read, _ := items.Args[1].(*code.Call)
+	if read == nil {
+		return -1, ""
+	}
+	name, ok := captureRead(read)
+	if !ok {
+		return -1, ""
+	}
+	return i, name
 }
 
 // whole returns the parts of the argument a that is a captured list itself, or its value ($x.Value), or
@@ -311,6 +321,13 @@ func (l *listAction) gathered(a code.Expr, list string) []code.Expr {
 		switch s := l.stmts[k].(type) {
 		case *code.Let:
 			c, _ := s.Value.(*code.Call)
+			if c != nil && c.Callee == "items" && len(s.Names) == 2 {
+				if at, name := l.elems(code.L(s.Names[0])); at != k || name == "" {
+					return nil
+				}
+				k++ // act.pushAll takes the elements
+				continue
+			}
 			if c == nil || len(s.Names) != 1 || len(c.Args) != 3 || !l.raises(k+1, s.Names[0]) {
 				return nil
 			}
@@ -319,21 +336,24 @@ func (l *listAction) gathered(a code.Expr, list string) []code.Expr {
 				return nil
 			}
 			name, ok := captureRead(read)
-			if !ok || c.Callee != "push" && c.Callee != "pushItems" {
+			if !ok || c.Callee != "push" {
 				return nil
 			}
-			one := c.Callee == "push"
-			p := l.part(name, list, one)
-			parts = append(parts, p)
-			if one {
-				add(code.Int(1))
-			} else {
-				add(code.C(tval.OpLen, p))
-			}
+			parts = append(parts, l.part(name, list, true))
+			add(code.Int(1))
 			l.drop[k], l.drop[k+1] = true, true
 			k++
 		case *code.Do:
 			switch s.Call.Callee {
+			case "act.pushAll":
+				at, name := l.elems(s.Call.Args[1])
+				if name == "" {
+					return nil
+				}
+				p := l.part(name, list, false)
+				parts = append(parts, p)
+				add(code.C(tval.OpLen, p))
+				l.drop[at], l.drop[at+1], l.drop[k] = true, true, true
 			case "units.add":
 			case "units.items":
 				read, _ := s.Call.Args[0].(*code.Call)

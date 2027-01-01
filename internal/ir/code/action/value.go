@@ -285,14 +285,16 @@ var MemberKinds = []struct{ Name, Spelling string }{
 	MemberCapture: {"Capture", "$"},
 }
 
-// Seq is the handle type of the elements of a list or a tuple.
+// Seq is the handle type of the elements of a list or a tuple that an action expression makes, as
+// action.elemsAbove returns them.
 const Seq = "Seq"
 
 // List is the handle type of an opened list or tuple, whose elements are read one at a time, as list.open
 // returns it.
 const List = "List"
 
-// Reader is the handle type of a reader of the elements of a list or a tuple in order, as node.reader returns it.
+// Reader is the handle type of a reader of the elements of a list or a tuple in order, as reader.open and node.reader
+// return it.
 const Reader = "Reader"
 
 // Fail is the handle type of the failure of an action expression, as val.fail makes it: a value of the target that
@@ -309,7 +311,7 @@ const Name = "Name"
 // Act is the handle type of the context of the action expression being evaluated, in which a value is made.
 const Act = "Act"
 
-// Elem is the handle type of an element of a list or a tuple that an action expression makes, as Seq holds it: a node
+// Elem is the handle type of an element of a list or a tuple, as Seq holds it and reader.at returns it: a node
 // or nil in a target whose elements are nodes, and any value in a target whose elements are any values.
 const Elem = "Elem"
 
@@ -336,7 +338,7 @@ const QZeroParts = "zero_parts"
 // concatenation, copies.
 const QValueBytes = "value_bytes"
 
-// QSeqLen is the number of elements of the Seq argument of a primitive, which it copies.
+// QSeqLen is the number of the elements that the Reader argument of a primitive reads, which it copies.
 const QSeqLen = "seq_len"
 
 // QErrParts is the number of fragments of the text of a failure: the fixed pieces and the values
@@ -354,10 +356,10 @@ const QErrParts = "error_parts"
 func addValue(m *code.Module) {
 	m.AddComponent(Val, `The operations on the values of action expressions. They read and write no state.`)
 	datum := code.THandle(Datum)
-	items := m.AddHandle(Seq, Val, "The elements of a list or a tuple, as seq.items returns them.")
+	items := m.AddHandle(Seq, Val, "The elements of a list or a tuple that an action expression makes, as action.elemsAbove returns them.")
 	opened := m.AddHandle(List, Val, "An opened list or tuple, none of whose elements is placed, as list.open returns it.")
-	reader := m.AddHandle(Reader, Val, `A reader of the elements of a list or a tuple, as node.reader returns it. It may keep the place
-of its last read, which no result shows.`)
+	reader := m.AddHandle(Reader, Val, `A reader of the elements of a list or a tuple, as reader.open and node.reader return it. It may keep
+the place of its last read, which no result shows.`)
 	m.AddHandle(Fail, Val, "The failure of an action expression, as val.fail makes it: a value of the target that the caller reports.")
 	pure := func(o *code.Op) {
 		o.Component = Val
@@ -434,22 +436,17 @@ in bytes of the shorter operand; a target that otherwise bounds the work charges
 		Contract: `Reports whether l and r are the same string. A parse that counts compute units counts the length in bytes
 of the shorter operand; a target that otherwise bounds the work charges for the bytes it compares.`,
 		Requires: `l and r are strings.`})
-	pure(&code.Op{Name: "seq.items", Params: []code.Param{x}, Results: []code.Type{code.THandle(Seq), code.TBool},
-		Contract: `Returns the elements of x and true if x is nil (no elements), a list or a tuple, and false otherwise.`,
-		Laws:     []string{"pure: equal arguments give equal results"}})
 	pure(&code.Op{Name: "list.open", Params: []code.Param{x}, Results: []code.Type{code.THandle(List), code.TBool},
 		Contract: `Opens x and returns it and true if x is nil (no elements), a list or a tuple, and false otherwise. It places no
 element, so it takes constant time whatever the number of the elements.`,
 		Laws: []string{"pure: equal arguments give equal results"}})
 	list := code.P("list", opened)
 	pure(&code.Op{Name: "list.len", Params: []code.Param{list}, Results: []code.Type{code.TInt},
-		Contract: `Returns the number of the elements of list: the number that seq.len returns for the elements seq.items returns
-for the value that list.open opened.`,
+		Contract: `Returns the number of the elements of list.`,
 		Requires: `list came from list.open, which returned true.`,
 		Laws:     []string{"pure: equal arguments give equal results"}})
 	pure(&code.Op{Name: "list.at", Params: []code.Param{list, code.P("i", code.TInt)}, Results: []code.Type{datum},
-		Contract: `Returns element i of list as a value, as seq.at returns element i of the elements that seq.items returns for
-the value that list.open opened: the value a box holds, and nil for a missing element. It places element i alone: in
+		Contract: `Returns element i of list as a value: the value a box holds, and nil for a missing element. It places element i alone: in
 constant time for the elements of a flat list, and in time logarithmic in their number for a chunked list, which it
 descends.`,
 		Requires: `list came from list.open, which returned true, and 0 <= i < list.len(list).`,
@@ -481,7 +478,7 @@ it scans and the bytes of the names it compares.`})
 	pure(&code.Op{Name: "val.name", Params: []code.Param{nm}, Results: []code.Type{datum},
 		Contract: `Returns name as a string value, as the {name} of a failure reads it.`})
 	m.AddHandle(Str, Val, "A string of the target that is not a value, as text returns it.")
-	m.AddHandle(Elem, Val, "An element of a list or a tuple that an action expression makes, as a Seq holds it.")
+	m.AddHandle(Elem, Val, "An element of a list or a tuple, as a Seq holds it and a Reader reads it.")
 	pure(&code.Op{Name: "node.elem", Params: []code.Param{n}, Results: []code.Type{code.THandle(Elem)},
 		Contract: `Returns n as an element of a list or a tuple: n itself.`,
 		Laws:     []string{"pure: equal arguments give equal results"}})
@@ -544,18 +541,21 @@ that a failure gives is the start of the range of the rule.`})
 		Contract: `Sets the build range of c (act.span) to start and end, for the values that the action expression builds
 until it sets it again.`})
 	addMade(m, act, n)
-	addGathered(m, act, items)
+	addGathered(m, act, items, reader)
 	pure(&code.Op{Name: "val.seq", Params: []code.Param{code.P("c", act), code.P("tuple", code.TBool), code.P("kids", items)},
 		Results: []code.Type{code.THandle(Obj)}, Kind: code.OpHost, NoReturn: true, Cost: code.Cost{Const: 1},
 		Contract: `Returns a new tuple value if tuple and a new list value otherwise, made in c, whose elements are kids, which it
 takes over, and whose range is empty. A target that bounds the work charges for the value it makes.`})
-	pure(&code.Op{Name: "seq.span", Params: []code.Param{code.P("c", act), code.P("items", items), code.P("i", code.TInt)},
+	elem := code.THandle(Elem)
+	pure(&code.Op{Name: "elem.span", Params: []code.Param{code.P("c", act), code.P("e", elem)},
 		Results: []code.Type{code.TInt, code.TInt, code.TBool},
-		Contract: `Returns the start and the end of the range that element i of a list value or a tuple value being made in c
+		Contract: `Returns the start and the end of the range that the element e of a list value or a tuple value being made in c
 adds to the range of the value, as ints, and true if it adds one, and false (and no meaningful range) if it adds none.
 An element that is a node, a list, a tuple or a struct adds its own range. An int, a string or a bool adds the build
-range of c (act.span), whatever range a target whose elements are nodes has given its box; nil adds none.`,
-		Requires: `items came from seq.items or is the element list of a value being made in c, and 0 <= i < seq.len(items).`})
+range of c (act.span), whatever range a target whose elements are nodes has given its box; nil adds none.`})
+	pure(&code.Op{Name: "elem.value", Params: []code.Param{code.P("e", elem)}, Results: []code.Type{datum},
+		Contract: `Returns the element e as a value: the value a box holds, and nil for a missing element.`,
+		Laws:     []string{"pure: equal arguments give equal results"}})
 	ft := code.P("t", m.AddHandle(FType, Val, "The type that a cast checks a value against."))
 	pure(&code.Op{Name: "ftype.kind", Params: []code.Param{ft}, Results: []code.Type{code.TInt},
 		Contract: `Returns the kind of the type t: the code of the letter of FtInt, FtString and the others.`,
@@ -578,19 +578,25 @@ ShapeListValue or ShapeStruct, which a value of a node type has by its base.`,
 		Requires: `t is of kind FtNamed.`})
 	pure(&code.Op{Name: "node.isMissing", Params: []code.Param{n}, Results: []code.Type{code.TBool},
 		Contract: `Reports whether n is the error value of a missing token. A target that has no missing tokens reports false.`})
+	pure(&code.Op{Name: "reader.open", Params: []code.Param{x}, Results: []code.Type{code.THandle(Reader), code.TBool},
+		Contract: `Returns a reader of the elements of x and true if x is nil (no elements), a list or a tuple, and false otherwise.
+It places no element, so it takes constant time whatever the number of the elements.`})
 	pure(&code.Op{Name: "node.reader", Params: []code.Param{n}, Results: []code.Type{code.THandle(Reader)},
 		Contract: `Returns a reader of the elements of the list value or the tuple value n, and of the children of any other
 node. It places no element, so it takes constant time whatever the number of the elements.`})
-	opens := code.P("r", reader)
+	opens, at := code.P("r", reader), code.P("i", code.TInt)
 	pure(&code.Op{Name: "reader.len", Params: []code.Param{opens}, Results: []code.Type{code.TInt},
 		Contract: `Returns the number of the elements that r reads.`,
 		Laws:     []string{"pure: equal arguments give equal results"}})
-	pure(&code.Op{Name: "reader.at", Params: []code.Param{opens, code.P("i", code.TInt)}, Results: []code.Type{datum},
-		Contract: `Returns element i of the elements that r reads as a value: the value a box holds, and nil for a missing
-element. It places element i alone. Reads of the elements in order, from the first, take constant time each, amortized;
-any other read takes time logarithmic in their number.`,
-		Requires: `0 <= i < reader.len(r).`,
-		Laws:     []string{"pure: equal arguments give equal results"}})
+	pure(&code.Op{Name: "reader.at", Params: []code.Param{opens, at}, Results: []code.Type{elem},
+		Contract: `Returns element i of the elements that r reads. It places element i alone. Reads of the elements in order, from
+the first to the last or from the last to the first, take constant time each, amortized; any other read takes time
+logarithmic in their number. A caller that uses an element more than once reads it once and keeps it: another read may
+place it again.`,
+		Requires: `0 <= i < reader.len(r).`})
+	pure(&code.Op{Name: "reader.fromEnd", Params: []code.Param{opens, at}, Results: []code.Type{elem},
+		Contract: `Returns element reader.len(r)-1-i of the elements that r reads, as reader.at returns it.`,
+		Requires: `0 <= i < reader.len(r).`})
 	pure(&code.Op{Name: "seq.step", Kind: code.OpHost, NoReturn: true, Cost: code.Cost{Const: 1},
 		Contract: `Visits one element of a list or a tuple: an element that map, filter or a fold takes, or that a cast
 examines against its type. In a parse that counts compute units, the visit is an event of one unit, which is counted
@@ -605,8 +611,7 @@ the step of map, filter and a fold only for a target that counts them (actionlow
 	pure(&code.Op{Name: "units.since", Kind: code.OpHost, NoReturn: true, Params: []code.Param{code.P("mark", code.TInt)},
 		Contract: `Counts a logical compute unit for each element gathered since mark (action.kids).`})
 	pure(&code.Op{Name: "seq.len", Params: []code.Param{code.P("items", items)}, Results: []code.Type{code.TInt},
-		Contract: `Returns the number of elements.`, Requires: `items came from seq.items.`})
-	pure(&code.Op{Name: "seq.at", Params: []code.Param{code.P("items", items), code.P("i", code.TInt)}, Results: []code.Type{datum},
-		Contract: `Returns element i as a value: the value a box holds, and nil for a missing element.`,
-		Requires: `items came from seq.items, and 0 <= i < seq.len(items).`})
+		Contract: `Returns the number of elements.`})
+	pure(&code.Op{Name: "seq.at", Params: []code.Param{code.P("items", items), at}, Results: []code.Type{elem},
+		Contract: `Returns element i.`, Requires: `0 <= i < seq.len(items).`})
 }

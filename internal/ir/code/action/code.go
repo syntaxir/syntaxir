@@ -52,20 +52,18 @@ position, and the mark of the values made so far, as action.created returns it.`
 // and drop the elements of an action expression that the parser abandons. The stack is the parser's: grammar code that
 // collects the elements of a repetition may use it too, above the elements it finds and taking off what
 // it pushes, so that what an action expression finds is what it left.
-func addGathered(m *code.Module, act code.Type, items code.Type) {
+func addGathered(m *code.Module, act, items, reader code.Type) {
 	m.AddComponent(Gathered, `The elements gathered for the lists and tuples that action expressions make: a stack, on which
-act.push, act.pushAll and action.keep push, from which a list or a tuple takes its elements when it is made
-(action.elemsAbove), and from which action.dropKids drops the elements of an action expression that the parser abandons.`)
+act.push and act.pushAll push, from which a list or a tuple takes its elements when it is made (action.elemsAbove), and from which action.dropKids drops the elements of an action expression that the parser abandons.`)
 	c := code.P("c", act)
 	m.AddOp(&code.Op{Name: "act.push", Component: Gathered, Params: []code.Param{c, code.P("e", code.THandle(Elem))},
 		Writes: []string{Gathered}, NoReturn: true,
 		Contract: `Pushes e on the elements gathered, as the next element of the innermost list or tuple that c is
 making.`})
-	m.AddOp(&code.Op{Name: "act.pushAll", Component: Gathered, Params: []code.Param{c, code.P("items", items)},
+	m.AddOp(&code.Op{Name: "act.pushAll", Component: Gathered, Params: []code.Param{c, code.P("r", reader)},
 		Writes: []string{Gathered}, NoReturn: true, Cost: code.Cost{Terms: []code.CostTerm{{Coef: 1, Quantity: QSeqLen}}},
-		Contract: `Pushes the elements of items in order, as act.push pushes each. A target that bounds the work charges one
-unit for each element it copies.`,
-		Requires: `items came from seq.items.`})
+		Contract: `Pushes the elements that r reads in order, as act.push pushes each (a box stays a box), onto the elements
+gathered and nowhere else. A target that bounds the work charges one unit for each element it copies.`})
 	m.AddOp(&code.Op{Name: "action.kids", Component: Gathered, Results: []code.Type{code.TInt}, Reads: []string{Gathered},
 		Contract: `Returns the number of the elements gathered, which action.dropKids takes as a mark.`})
 	m.AddOp(&code.Op{Name: "action.dropKids", Component: Gathered, Params: []code.Param{code.P("mark", code.TInt)},
@@ -79,11 +77,6 @@ list or a tuple to take over. It costs two steps for each: one for copying it an
 action.dropKids costs for dropping it, which a target that bounds the work charges in one reservation before
 it moves any.`,
 		Requires: `mark came from action.kids and is at most the number of the elements gathered.`})
-	m.AddOp(&code.Op{Name: "action.keep", Component: Gathered, Params: []code.Param{code.P("items", items), code.P("i", code.TInt)},
-		Writes: []string{Gathered}, NoReturn: true,
-		Contract: `Pushes element i of items as it is (a box stays a box), as act.push pushes an element, as the next
-element of the list that filter makes.`,
-		Requires: `items came from seq.items, and i is at least 0 and less than the number of its elements.`})
 }
 
 // addMade adds the component Made and its operations, which record the structs that action expressions and actions make

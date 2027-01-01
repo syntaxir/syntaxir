@@ -83,11 +83,11 @@ const conversion = CONVERT
 func graphParser(limit uint64)*sxirrt.Parser{p:=&sxirrt.Parser{};p.X_setGrammar(sxirGrammar);p.X_startUnits(sxirrt.X_parseOptions{X_controls:true,X_unitsLimit:limit});return p}
 func graphFatal(f func())(err error){defer func(){if x:=recover();x!=nil{v,ok:=x.(sxirrt.X_fatal);if !ok{panic(x)};err=v.X_err}}();f();return nil}
 // The helpers below call the action expression compositions as lowered action expressions do: a field read through ActionMember,
-// and a fold that counts the elements it visits (UnitsOfItems), then reads the items and steps through them with ActionItemAt.
+// and a fold that counts the elements it visits (UnitsOfItems), then reads the items and steps through them one at a time.
 func nodeMember(p *sxirrt.Parser,x any,name string)any{v,f:=p.ActionMember(&sxirrt.ActCtx{P:p},sxirrt.MemberField,x,name,name);if f!=nil{panic(f)};return v}
 func typedMember(tp *sxirrt.TParser,x any,name string)any{v,f:=tp.ActionMember(&sxirrt.TActCtx{P:tp},sxirrt.MemberField,x,name,name);if f!=nil{panic(f)};return v}
-func nodeFold(p *sxirrt.Parser,fn string,right bool,acc,list any,step func(acc,item any)any)any{p.UnitsOfItems(list,1);items,f:=p.ActionItems(fn,list);if f!=nil{panic(f)};for i:=range items{acc=step(acc,p.ActionItemAt(items,i,right))};return acc}
-func typedFold(tp *sxirrt.TParser,fn string,right bool,acc,list any,step func(acc,item any)any)any{tp.UnitsOfItems(list,1);items,f:=tp.ActionItems(fn,list);if f!=nil{panic(f)};for i:=range items{acc=step(acc,tp.ActionItemAt(items,i,right))};return acc}
+func nodeFold(p *sxirrt.Parser,fn string,right bool,acc,list any,step func(acc,item any)any)any{p.UnitsOfItems(list,1);items,f:=p.ActionItems(fn,list);if f!=nil{panic(f)};n:=items.Size();for i:=range n{j:=i;if right{j=n-1-i};acc=step(acc,sxirrt.UnboxNode(p.ActionElem(items,j)))};return acc}
+func typedFold(tp *sxirrt.TParser,fn string,right bool,acc,list any,step func(acc,item any)any)any{tp.UnitsOfItems(list,1);items,f:=tp.ActionItems(fn,list);if f!=nil{panic(f)};n:=len(items);for i:=range n{j:=i;if right{j=n-1-i};acc=step(acc,items[j])};return acc}
 func requireGraphLimit(t *testing.T,p *sxirrt.Parser,f func()){
  t.Helper();err:=graphFatal(f)
  if !errors.Is(err,ErrLimit){t.Fatal("operation escaped the compute limit",err)}
@@ -97,6 +97,8 @@ func requireNoUnits(t *testing.T,p *sxirrt.Parser,what string,f func()){
  if err:=graphFatal(f);err!=nil || p.Units!=0{t.Fatal(what,"counted",p.Units,err)}
 }
 func dataNode(d sxirrt.Data)*sxirrt.StoredNode{n:=new(sxirrt.StoredNode);*sxirrt.D(n)=d;return n}
+// graphReader returns a reader of the elements of a list that holds nodes itself.
+func graphReader(p *sxirrt.Parser,nodes []*sxirrt.StoredNode)sxirrt.ElemReader{r,f:=p.ActionItems("map",(&sxirrt.ActCtx{P:p}).X_listNode(nodes));if f!=nil{panic(f)};return r}
 func graphKids()([]*sxirrt.StoredNode,[]any){
  nodes:=make([]*sxirrt.StoredNode,300);values:=make([]any,300);cells:=&sxirrt.TParser{}
  for i:=range nodes{nodes[i]=dataNode(sxirrt.Data{Start:int32(i+3),End:int32(i+4)}.WithText("a"));values[i]=cells.X_newMatchAt(i+3,i+4,"a",false)}
@@ -124,16 +126,16 @@ func TestGraphListsAndOwnership(t *testing.T){
   // stop before they build under a limit below their units, and publish nothing.
   for _,logical:=range []string{"hull","map"}{
    p:=graphParser(299);tp:=&sxirrt.TParser{Parser:p};var result any
-   requireGraphLimit(t,p,func(){if typed{c:=&sxirrt.TActCtx{P:tp};if logical=="hull"{result=tp.ActionHullLogical(c,false,values)}else{result=c.NewListLogical(values)}}else{c:=&sxirrt.ActCtx{P:p};if logical=="hull"{result=p.ActionHullLogical(c,false,nodes)}else{result=c.NewListLogical(nodes)}}})
+   requireGraphLimit(t,p,func(){if typed{c:=&sxirrt.TActCtx{P:tp};if logical=="hull"{result=tp.ActionHullLogical(c,false,values)}else{result=c.NewListLogical(values)}}else{c:=&sxirrt.ActCtx{P:p};if logical=="hull"{result=p.ActionHullLogical(c,false,nodes)}else{result=c.NewListLogical(graphReader(p,nodes))}}})
    if result!=nil{t.Fatal("partial list returned")}
    want:=uint64(300);if logical=="map"{want=600}
    p=graphParser(want);tp=&sxirrt.TParser{Parser:p}
-   if err:=graphFatal(func(){if typed{c:=&sxirrt.TActCtx{P:tp};if logical=="hull"{result=tp.ActionHullLogical(c,false,values)}else{result=c.NewListLogical(values)}}else{c:=&sxirrt.ActCtx{P:p};if logical=="hull"{result=p.ActionHullLogical(c,false,nodes)}else{result=c.NewListLogical(nodes)}}});err!=nil || p.Units!=want{t.Fatal("list units",logical,p.Units,want,err)}
+   if err:=graphFatal(func(){if typed{c:=&sxirrt.TActCtx{P:tp};if logical=="hull"{result=tp.ActionHullLogical(c,false,values)}else{result=c.NewListLogical(values)}}else{c:=&sxirrt.ActCtx{P:p};if logical=="hull"{result=p.ActionHullLogical(c,false,nodes)}else{result=c.NewListLogical(graphReader(p,nodes))}}});err!=nil || p.Units!=want{t.Fatal("list units",logical,p.Units,want,err)}
   }
   // The list primitives under them count nothing themselves, and copy their source.
   for _,spanOnly:=range []bool{false,true}{
    p:=graphParser(1);tp:=&sxirrt.TParser{Parser:p}
-   if typed{var n *sxirrt.TSeq;requireNoUnits(t,p,"typed list",func(){c:=&sxirrt.TActCtx{P:tp};if spanOnly{n=c.X_listNode(slices.Clone(values)).(*sxirrt.TSeq)}else{n=c.NewList(values).(*sxirrt.TSeq)}});if n.Start!=3 || n.End!=303 || len(n.Kids)!=300{t.Fatal("typed list spans")};n.Kids[0]=nil;if values[0]==nil{t.Fatal("typed list aliases source")}}else{var n *sxirrt.StoredNode;requireNoUnits(t,p,"Node list",func(){c:=&sxirrt.ActCtx{P:p};if spanOnly{n=c.X_listNode(slices.Clone(nodes))}else{n=c.NewList(nodes)}});if sxirrt.D(n).Start!=3 || sxirrt.D(n).End!=303 || sxirrt.D(n).Len()!=300{t.Fatal("Node list spans")};sxirrt.D(n).SetElem(0,nil,valueimpl.ShiftHeap);if nodes[0]==nil{t.Fatal("Node list aliases source")}}
+   if typed{var n *sxirrt.TSeq;requireNoUnits(t,p,"typed list",func(){c:=&sxirrt.TActCtx{P:tp};if spanOnly{n=c.X_listNode(slices.Clone(values)).(*sxirrt.TSeq)}else{n=c.NewList(values).(*sxirrt.TSeq)}});if n.Start!=3 || n.End!=303 || len(n.Kids)!=300{t.Fatal("typed list spans")};n.Kids[0]=nil;if values[0]==nil{t.Fatal("typed list aliases source")}}else{var n *sxirrt.StoredNode;requireNoUnits(t,p,"Node list",func(){c:=&sxirrt.ActCtx{P:p};if spanOnly{n=c.X_listNode(slices.Clone(nodes))}else{n=c.NewList(graphReader(p,nodes))}});if sxirrt.D(n).Start!=3 || sxirrt.D(n).End!=303 || sxirrt.D(n).Len()!=300{t.Fatal("Node list spans")};sxirrt.D(n).SetElem(0,nil,valueimpl.ShiftHeap);if nodes[0]==nil{t.Fatal("Node list aliases source")}}
   }
   // Taking the gathered values off counts nothing (values the parse builds rather than an action),
   // so it runs to the end under a limit of one unit.

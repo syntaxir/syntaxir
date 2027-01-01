@@ -200,36 +200,15 @@ capture of a struct and a field that a struct does not declare fail.`
 nil, a node, a list, a tuple or a struct as it is, and an int, a string or a bool as val.box makes it, with the build range. Any other
 value, such as a function, fails and pushes nothing.`
 
-	pushItems := m.AddFunc("pushItems", []Param{act, fn, P("v", datum)}, []Type{failT}, nil, func(b *Builder) {
-		it := b.LetN([]string{"items", "ok"}, C("seq.items", L("v")))
-		b.If(it[1], func(b *Builder) {
-			b.Do("act.pushAll", L("c"), it[0])
-			b.Return(ok)
-		})
-		b.Return(failure(action.ErrArgList, L("v"), C("val.name", L("fn")), Int(0), Int(0)))
-	})
-	pushItems.Doc = `pushItems pushes the elements of v, an argument of the built-in function fn that concatenates lists, as the
-next elements of the list that fn makes in c: none for nil, and those of a list or a tuple as they are. Any other value
-fails and pushes nothing.`
-
-	items := m.AddFunc("items", []Param{fn, P("v", datum)}, []Type{THandle(action.Seq), failT}, nil, func(b *Builder) {
-		it := b.LetN([]string{"items", "ok"}, C("seq.items", L("v")))
+	items := m.AddFunc("items", []Param{fn, P("v", datum)}, []Type{THandle(action.Reader), failT}, nil, func(b *Builder) {
+		it := b.LetN([]string{"items", "ok"}, C("reader.open", L("v")))
 		b.If(it[1], func(b *Builder) { b.Return(it[0], ok) })
 		b.Return(it[0], failure(action.ErrArgList, L("v"), C("val.name", L("fn")), Int(0), Int(0)))
 	})
-	items.Doc = `items returns the elements of v, an argument of the built-in function fn that takes a list: none for nil,
-and those of a list or a tuple. Any other value fails.`
-
-	seqT := THandle(action.Seq)
-	itemAt := m.AddFunc("itemAt", []Param{P("items", seqT), P("i", TInt), P("right", TBool)}, []Type{datum}, nil, func(b *Builder) {
-		b.If(L("right"), func(b *Builder) {
-			b.Return(C("seq.at", L("items"), Bin("-", Bin("-", C("seq.len", L("items")), Int(1)), L("i"))))
-		})
-		b.Return(C("seq.at", L("items"), L("i")))
-	})
-	itemAt.Doc = `itemAt returns the element that a built-in function iterating over items (map, filter, foldl, foldr) passes to
-its function at step i, with a box opened: element i, or element i from the end if right (foldr). It costs
-nothing; the loop takes the step (seq.step) before it, so that itemAt stays small enough for a target to inline.`
+	items.Doc = `items returns a reader of the elements of v, an argument of the built-in function fn that takes a list: none for
+nil, and those of a list or a tuple. Any other value fails. It places no element: map, filter, foldl and foldr read each
+element at the step that counts it (reader.at, reader.fromEnd), and concat checks every argument, in order, before it
+pushes the elements of the first (act.pushAll), so that a failure leaves no work behind that no unit counted.`
 
 	filterKeep := m.AddFunc("filterKeep", []Param{P("v", datum)}, []Type{TBool, failT}, nil, func(b *Builder) {
 		b.If(Bin("!=", kind(L("v")), k(action.KindBool)), func(b *Builder) {
@@ -327,7 +306,7 @@ whether it had none before, and the first node gives n its range.`
 		b.Let("count", C("seq.len", L("kids")))
 		b.Var("j", TInt)
 		b.For("kids", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
-			e := b.LetN([]string{"es", "ee", "has"}, C("seq.span", L("c"), L("kids"), L("j")))
+			e := b.LetN([]string{"es", "ee", "has"}, C("elem.span", L("c"), C("seq.at", L("kids"), L("j"))))
 			b.If(e[2], func(b *Builder) {
 				b.If(Bin("||", L("first"), Bin("<", e[0], L("lo"))), func(b *Builder) { b.Set("lo", e[0]) })
 				b.If(Bin("||", L("first"), Bin(">", e[1], L("hi"))), func(b *Builder) { b.Set("hi", e[1]) })
@@ -338,18 +317,18 @@ whether it had none before, and the first node gives n its range.`
 		b.Return(L("n"))
 	})
 	hull.Doc = `hull makes the tuple value, if tuple, or the list value of the elements kids in c, which it takes over, and
-gives it its range: the one that covers the ranges that the elements add (seq.span), and the empty range at the start
+gives it its range: the one that covers the ranges that the elements add (elem.span), and the empty range at the start
 of the build range of c (act.span) if none adds one. It counts no compute unit: the code that gathered the elements
 counts them. The value model does not show the range of a list or a tuple, but a struct that holds one covers it.`
 
-	enter := m.AddFunc("enter", []Param{P("c", THandle(action.Act)), P("items", seqT), P("i", TInt)}, []Type{TInt, TInt}, nil, func(b *Builder) {
+	enter := m.AddFunc("enter", []Param{P("c", THandle(action.Act)), P("e", elem)}, []Type{TInt, TInt}, nil, func(b *Builder) {
 		r := b.LetN([]string{"rs", "re"}, C("act.span", L("c")))
-		e := b.LetN([]string{"es", "ee", "has"}, C("seq.span", L("c"), L("items"), L("i")))
+		e := b.LetN([]string{"es", "ee", "has"}, C("elem.span", L("c"), L("e")))
 		b.If(e[2], func(b *Builder) { b.Do("act.setSpan", L("c"), e[0], e[1]) })
 		b.Return(r[0], r[1])
 	})
-	enter.Doc = `enter begins the evaluation of the body of a map or filter lambda for element i of items: the build range of c
-(act.span) becomes the range that the element adds (seq.span), and stays as it is for an element that adds none. It
+	enter.Doc = `enter begins the evaluation of the body of a map or filter lambda for the element e: the build range of c
+(act.span) becomes the range that the element adds (elem.span), and stays as it is for an element that adds none. It
 returns the build range before, which act.setSpan restores after the body.`
 
 	// The cast: the check of a value against a type, over the accessors of the type (ftype.*) and the
@@ -374,7 +353,7 @@ returns the build range before, which act.setSpan restores after the body.`
 		b.Var("j", TInt)
 		b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
 			b.Do("seq.step")
-			b.If(Not(C("conforms", t, C("reader.at", L("r"), L("j")))), func(b *Builder) { b.Return(BoolC(false)) })
+			b.If(Not(C("conforms", t, C("elem.value", C("reader.at", L("r"), L("j"))))), func(b *Builder) { b.Return(BoolC(false)) })
 		})
 		b.Return(BoolC(true))
 	})
@@ -388,7 +367,7 @@ it examines and no other (node.reader).`
 		b.Var("j", TInt)
 		b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
 			b.Do("seq.step")
-			b.If(Not(C("conforms", C("ftype.alt", t, L("j")), C("reader.at", L("r"), L("j")))), func(b *Builder) { b.Return(BoolC(false)) })
+			b.If(Not(C("conforms", C("ftype.alt", t, L("j")), C("elem.value", C("reader.at", L("r"), L("j"))))), func(b *Builder) { b.Return(BoolC(false)) })
 		})
 		b.Return(BoolC(true))
 	})

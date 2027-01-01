@@ -208,8 +208,6 @@ func engineActionOp(callee string, a []string, qual string) (string, bool) {
 		return "p.DropKids(" + a[0] + ")", true
 	case "action.elemsAbove":
 		return "p.ElemsAbove(" + a[0] + ")", true
-	case "action.keep":
-		return fmt.Sprintf("p.KidStack = append(p.KidStack, %s[%s])", a[0], a[1]), true
 	}
 	return "", false
 }
@@ -251,7 +249,7 @@ func engineTarget() *print.Target {
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt", exec.Carry: "OperatorsRuleCarry",
 		exec.Dispatch: "*OperatorsRuleTable", exec.Row: "uint64",
 		action.Seq: "[]*valueimpl.Node", exec.Datum: "any", exec.LongestState: "*LongestState", exec.NudState: "*NudState", exec.ExprState: "*ExprState", exec.EditLog: "[]DocEdit", exec.Run: "*RunState",
-		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*EvalCtx", action.Fail: "error", action.Elem: "*valueimpl.Node", action.List: "openList", action.Reader: "elemReader",
+		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*EvalCtx", action.Fail: "error", action.Elem: "*valueimpl.Node", action.List: "openList", action.Reader: "ElemReader",
 		action.NodeType: "*nodes.NodeTypeKinds", action.FType: "*program.FieldType",
 	}
 	names := map[string]string{"engineCall": "Call", "engineCallDoc": "callDoc", "firstCall": "FirstCall", "callBegin": "CallBegin", "callEnd": "CallEnd", "grow": "grow",

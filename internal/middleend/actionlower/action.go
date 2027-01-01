@@ -40,7 +40,7 @@ const CtxParam = "c"
 
 // Compositions are the compositions of the parser VM that lowered action expressions call.
 var Compositions = []string{"binary", "unary", "logic", "member", "length", "text", "convert", "conforms",
-	"push", "pushItems", "hull", "cover", action.MadeFunc, "items", "itemAt", "filterKeep", "enter"}
+	"push", "hull", "cover", action.MadeFunc, "items", "filterKeep", "enter"}
 
 // Lowered is an action expression lowered to Exec IR.
 type Lowered struct {
@@ -375,15 +375,21 @@ func (l *actionLowerer) value(b *code.Builder, t ir.ActionExpr) code.Expr {
 				l.concatParts(b, t)
 				return l.hull(b, false, base)
 			}
+			// Every argument is checked, in order, before the elements of the first are copied: a later argument that
+			// is no list leaves no copies behind that no unit counted.
 			vals := l.values(b, t.Args)
+			lists := make([]code.Expr, len(vals))
+			for i, v := range vals {
+				lists[i] = l.items(b, "concat", v)
+			}
 			base := b.Let(l.local("tm"), code.C(action.OpActionKids))
-			for _, v := range vals {
-				l.check(b, code.C("pushItems", code.L(CtxParam), imm(action.OpActionName, "concat"), v))
+			for _, items := range lists {
+				b.Do("act.pushAll", code.L(CtxParam), items)
 			}
 			return l.hull(b, false, base)
 		case "map":
 			if x, ok := l.projected(t); ok {
-				items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "map"), l.value(b, x)))
+				items := l.items(b, "map", l.value(b, x))
 				return b.Let(l.local("tv"), code.C(action.OpActionCopyList, items))
 			}
 			list := l.value(b, t.Args[0])
@@ -394,24 +400,24 @@ func (l *actionLowerer) value(b *code.Builder, t ir.ActionExpr) code.Expr {
 			list := l.value(b, t.Args[0])
 			base := b.Let(l.local("tm"), code.C(action.OpActionKids))
 			f := t.Args[1].(*ir.Lambda)
-			items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "filter"), list))
-			l.loop(b, items, func(b *code.Builder, i code.Expr) {
-				l.element(b, items, i, func() {
-					v := l.call(b, f, code.C("itemAt", items, i, code.BoolC(false)))
-					keep := l.fallible(b, "tb", code.C("filterKeep", v))
-					b.If(keep, func(b *code.Builder) { b.Do(action.OpActionKeep, items, i) })
-				})
+			l.each(b, l.items(b, "filter", list), f, func(b *code.Builder, e, v code.Expr) {
+				keep := l.fallible(b, "tb", code.C("filterKeep", v))
+				b.If(keep, func(b *code.Builder) { b.Do("act.push", code.L(CtxParam), e) })
 			})
 			return l.hull(b, false, base)
 		case "foldl", "foldr":
 			init := l.value(b, t.Args[0])
 			list := l.value(b, t.Args[1])
 			f := t.Args[2].(*ir.Lambda)
-			items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, t.Func), list))
+			items := l.items(b, t.Func, list)
+			read := "reader.at"
+			if t.Func == "foldr" {
+				read = "reader.fromEnd"
+			}
 			acc := l.local("ta")
 			b.Let(acc, init)
 			l.loop(b, items, func(b *code.Builder, i code.Expr) {
-				b.Set(acc, l.call(b, f, code.L(acc), code.C("itemAt", items, i, code.BoolC(t.Func == "foldr"))))
+				b.Set(acc, l.call(b, f, code.L(acc), code.C("elem.value", code.C(read, items, i))))
 			})
 			return code.L(acc)
 		}
@@ -498,7 +504,7 @@ func (l *actionLowerer) concatParts(b *code.Builder, t *ir.Builtin) {
 					// Logical units: the elements that map would visit and the list it would build.
 					b.Do("units.items", v, code.Int(2))
 				}
-				l.check(b, code.C("pushItems", code.L(CtxParam), imm(action.OpActionName, "concat"), v))
+				b.Do("act.pushAll", code.L(CtxParam), l.items(b, "concat", v))
 				break
 			}
 			list := l.value(b, call.Args[0])
@@ -553,31 +559,37 @@ func fusable(t *ir.Builtin) bool {
 // mapPush pushes the values that the lambda f returns for the elements of list as the elements of the
 // list that map makes.
 func (l *actionLowerer) mapPush(b *code.Builder, list code.Expr, f *ir.Lambda) {
-	items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "map"), list))
-	l.loop(b, items, func(b *code.Builder, i code.Expr) {
-		l.element(b, items, i, func() {
-			v := l.call(b, f, code.C("itemAt", items, i, code.BoolC(false)))
-			l.check(b, code.C("push", code.L(CtxParam), imm(action.OpActionName, "map"), v))
-		})
+	l.each(b, l.items(b, "map", list), f, func(b *code.Builder, _, v code.Expr) {
+		l.check(b, code.C("push", code.L(CtxParam), imm(action.OpActionName, "map"), v))
 	})
 }
 
-// element appends body, the evaluation of the body of a map or filter lambda for element i of items and
-// what follows it in the iteration, with the build range of the element (enter): the values that body
-// builds take the range of the element, and the build range is restored after it. A failure in body
-// ends the evaluation, whose build range nothing reads after it.
-func (l *actionLowerer) element(b *code.Builder, items, i code.Expr, body func()) {
-	saved := b.LetN([]string{l.local("tbs"), l.local("tbe")}, code.C("enter", code.L(CtxParam), items, i))
-	body()
-	b.Do("act.setSpan", code.L(CtxParam), saved[0], saved[1])
+// items returns the reader of the elements of v, the list argument of the built-in function fn, and raises the failure
+// of a value that is none (the composition items).
+func (l *actionLowerer) items(b *code.Builder, fn string, v code.Expr) code.Expr {
+	return l.fallible(b, "ti", code.C("items", imm(action.OpActionName, fn), v))
 }
 
-// loop appends a loop over the elements items, which items returned, whose body charges the step of
+// each appends the loop of map and filter over the elements that items reads: each step reads one element, evaluates
+// the body of the lambda f for its value, and runs body with the element and the value of f. The values that the step
+// builds take the range of the element (enter), and the build range is restored after it. A failure in the step ends
+// the evaluation, whose build range nothing reads after it.
+func (l *actionLowerer) each(b *code.Builder, items code.Expr, f *ir.Lambda, body func(b *code.Builder, e, v code.Expr)) {
+	l.loop(b, items, func(b *code.Builder, i code.Expr) {
+		e := b.Let(l.local("te"), code.C("reader.at", items, i))
+		x := b.Let(l.local("tp"), code.C("elem.value", e))
+		saved := b.LetN([]string{l.local("tbs"), l.local("tbe")}, code.C("enter", code.L(CtxParam), e))
+		body(b, e, l.apply(b, f, x))
+		b.Do("act.setSpan", code.L(CtxParam), saved[0], saved[1])
+	})
+}
+
+// loop appends a loop over the elements that items reads, whose body charges the step of
 // the element and then runs body with the index of the element.
 func (l *actionLowerer) loop(b *code.Builder, items code.Expr, body func(b *code.Builder, i code.Expr)) {
 	i := l.local("tj")
 	b.Let(i, code.Int(0))
-	b.For(l.local("each"), nil, code.Lt(code.L(i), code.C("seq.len", items)), code.Assign(i, code.Add(code.L(i), code.Int(1))), func(b *code.Builder) {
+	b.For(l.local("each"), nil, code.Lt(code.L(i), code.C("reader.len", items)), code.Assign(i, code.Add(code.L(i), code.Int(1))), func(b *code.Builder) {
 		if l.visits {
 			b.Do("seq.step")
 		}
@@ -592,7 +604,12 @@ func (l *actionLowerer) call(b *code.Builder, f *ir.Lambda, args ...code.Expr) c
 	for i, a := range args {
 		vals[i] = b.Let(l.local("tp"), a)
 	}
-	l.params[f] = vals
+	return l.apply(b, f, vals...)
+}
+
+// apply is call for args that are locals.
+func (l *actionLowerer) apply(b *code.Builder, f *ir.Lambda, args ...code.Expr) code.Expr {
+	l.params[f] = args
 	body := l.value(b, f.Body)
 	v := b.Let(l.local("tv"), body)
 	delete(l.params, f)

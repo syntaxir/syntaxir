@@ -31,7 +31,7 @@ func indexList(chunked bool, dist int32) *valueimpl.Node {
 // list.len and list.at) places the element it reads and no other: it allocates nothing for a chunked list whose
 // elements stand where they are stored, and one shift object for an element that stands at a distance,
 // whether the list places it there, a shift object of the list does, or both. Each read returns the element
-// at its resolved range. A read that materializes the elements, as seq.items does, allocates a slice of them
+// at its resolved range. A read that materializes the elements, as AppendElemsOf does, allocates a slice of them
 // or places every element, which the counts tell apart from one placement whatever the length of the list.
 func TestActionIndexPlacesOneElement(t *testing.T) {
 	p := &Parser{}

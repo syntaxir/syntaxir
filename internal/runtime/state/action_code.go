@@ -79,6 +79,7 @@ const (
 	oNone   = iota // not read
 	oA             // a register of the value file
 	oN             // a register of the integer file
+	oElem          // a register of the value file that holds an element (checkActionElements)
 	oS             // a register of the sequence file
 	oT             // a register of the string file
 	oJump          // a jump target
@@ -130,14 +131,14 @@ var actionOperands = map[ActionOp][4]uint8{
 	TCastErr:    {oA, oA, oCast},
 	TKids:       {oN},
 	TPush:       {oNone, oA, oName},
-	TPushAll:    {oNone, oA, oName},
-	TAbove:      {oS, oN},
-	THull:       {oA, oS, oFlag},
+	TPushAll:    {oNone, oS},
+	THull:       {oA, oN, oFlag},
 	TItems:      {oS, oA, oName},
 	TItemAt:     {oA, oS, oN, oFlag},
+	TElemAt:     {oA, oS, oN, oElem},
 	TSeqLen:     {oN, oS},
 	TStep:       {},
-	TKeep:       {oNone, oS, oN},
+	TKeep:       {oNone, oElem},
 	TFilter:     {oN, oA},
 	TCopy:       {oA, oS},
 	TStruct:     {oA, oStruct},
@@ -154,7 +155,7 @@ var actionOperands = map[ActionOp][4]uint8{
 	TUnitsSince: {oNone, oN},
 	TLoop:       {oJump, oS, oN, oN},
 	TEndLoop:    {oJump, oNone, oN, oN},
-	TEnter:      {oN, oS, oN, oN},
+	TEnter:      {oN, oElem, oNone, oN},
 	TLeave:      {oNone, oN, oN},
 }
 
@@ -291,7 +292,7 @@ func loadAction(t *ActionProgram, x *bytecode.Action, strs []string, vars int, t
 	}
 	limit := func(kind uint8) (int, bool) {
 		switch kind {
-		case oA:
+		case oA, oElem:
 			return int(t.NA), true
 		case oN:
 			return int(t.NN), true
@@ -350,29 +351,7 @@ func loadAction(t *ActionProgram, x *bytecode.Action, strs []string, vars int, t
 	default:
 		return fmt.Errorf("action code does not end with a return")
 	}
-	if err := checkActionLoops(t.Code); err != nil {
-		return err
-	}
-	return checkActionHulls(t.Code)
-}
-
-// checkActionHulls checks that every list or tuple that code builds has elements of its own. THull
-// keeps the slice s[A] in the value it builds, and only TAbove makes a slice that nothing else holds:
-// TItems may give the slice of the list it reads, and TMoveS a slice that another register holds too.
-// So the instruction before a THull is the TAbove that writes its s[A], and no jump goes to the THull:
-// each run of a THull follows a run of its TAbove at once and takes a slice that no other THull takes.
-func checkActionHulls(code []ActionInstr) error {
-	for pc, in := range code {
-		switch {
-		case in.Op == THull:
-			if pc == 0 || code[pc-1].Op != TAbove || code[pc-1].Dst != in.A {
-				return fmt.Errorf("action HULL at %d without an ABOVE of its elements just before it", pc)
-			}
-		case actionOperands[in.Op][0] == oJump && code[in.Dst].Op == THull:
-			return fmt.Errorf("action jump from %d to the HULL at %d, past the ABOVE of its elements", pc, in.Dst)
-		}
-	}
-	return nil
+	return checkActionLoops(t.Code)
 }
 
 // actionLoop is the body of a counted loop: from start to the TEndLoop at end.
@@ -455,16 +434,28 @@ func checkActionLoops(code []ActionInstr) error {
 	return checkActionElements(code, loops)
 }
 
-// checkActionElements checks, for the loops that checkActionLoops accepted, that the instructions that
-// take an element of a sequence by an index read inside it, and that ENTER and LEAVE pair, so that no
-// evaluation of verified code indexes a sequence out of range or restores a build range that no
-// ENTER saved. TKeep and TEnter take element n[B] of s[A]; they are accepted only in the body of a
-// loop over s[A] with index n[B], where B is an index that counts below len(s[A]) (it starts at 0,
-// the count is len(s[A]) when the loop starts, and the body runs only while the index is below the
-// count) provided that no instruction of the body writes s[A], so that the sequence is the one that
-// was counted. A TLeave names the two registers that a TEnter of the same body wrote, which no other
+// checkActionElements checks, for the loops that checkActionLoops accepted, that the elements stay apart from the values
+// and that ENTER and LEAVE pair, so that no evaluation of verified code takes an element for a value or restores a
+// build range that no ENTER saved. An element is what a list holds: a box, where the value is what the box holds. So a
+// register that TElemAt writes an element to, or TKeep or TEnter reads one from, is a register of no value: no other
+// instruction names it. A TLeave names the two registers that a TEnter of the same body wrote, which no other
 // instruction writes.
 func checkActionElements(code []ActionInstr, loops []actionLoop) error {
+	elems := map[int32]bool{} // value register: holds an element
+	for _, in := range code {
+		for k, v := range [4]int32{in.Dst, in.A, in.B, in.C} {
+			if actionOperands[in.Op][k] == oElem {
+				elems[v] = true
+			}
+		}
+	}
+	for pc, in := range code {
+		for k, v := range [4]int32{in.Dst, in.A, in.B, in.C} {
+			if actionOperands[in.Op][k] == oA && elems[v] {
+				return fmt.Errorf("action instruction %d takes the element register a[%d] for a value", pc, v)
+			}
+		}
+	}
 	// enclosing returns the loops whose body holds pc.
 	enclosing := func(pc int) (in []actionLoop) {
 		for _, l := range loops {
@@ -488,36 +479,19 @@ func checkActionElements(code []ActionInstr, loops []actionLoop) error {
 		}
 	}
 	for pc, in := range code {
-		switch in.Op {
-		case TKeep, TEnter:
-			ok := false
-			for _, l := range enclosing(pc) {
-				head := code[l.start-1]
-				if head.A != in.A || head.B != in.B {
-					continue
-				}
-				ok = true
-				for q := l.start; q < l.end; q++ {
-					if w := code[q]; actionOperands[w.Op][0] == oS && w.Dst == in.A {
-						return fmt.Errorf("instruction %d writes the sequence of the loop at %d", q, l.start-1)
-					}
+		if in.Op != TLeave {
+			continue
+		}
+		ok := false
+		for _, l := range enclosing(pc) {
+			for q := l.start; q < pc; q++ {
+				if e := code[q]; e.Op == TEnter && e.Dst == in.A && e.C == in.B && writers[e.Dst] == 1 && writers[e.C] == 1 {
+					ok = true
 				}
 			}
-			if !ok {
-				return fmt.Errorf("action instruction %d takes element n[%d] of s[%d] outside a loop over it", pc, in.B, in.A)
-			}
-		case TLeave:
-			ok := false
-			for _, l := range enclosing(pc) {
-				for q := l.start; q < pc; q++ {
-					if e := code[q]; e.Op == TEnter && e.Dst == in.A && e.C == in.B && writers[e.Dst] == 1 && writers[e.C] == 1 {
-						ok = true
-					}
-				}
-			}
-			if !ok {
-				return fmt.Errorf("action LEAVE at %d without an ENTER of its range in its loop", pc)
-			}
+		}
+		if !ok {
+			return fmt.Errorf("action LEAVE at %d without an ENTER of its range in its loop", pc)
 		}
 	}
 	return nil

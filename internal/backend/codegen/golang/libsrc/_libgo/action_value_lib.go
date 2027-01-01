@@ -10,7 +10,7 @@ import (
 // The value primitives of action expressions that only the library has: those of the typed library, and act.made,
 // whose context differs from the engine's (action_value.go holds the shared ones).
 
-// tvalItems is the operation seq.items in the typed library.
+// tvalItems is the operation reader.open in the typed library.
 func tvalItems(x any) ([]any, bool) {
 	if x == nil {
 		return nil, true
@@ -21,7 +21,12 @@ func tvalItems(x any) ([]any, bool) {
 	return nil, false
 }
 
-// elemSpan is the operation seq.span in the typed library: a node adds its range, and an int, a string or a
+// ActionPushAll is the operation act.pushAll in the typed library: it pushes items on the elements gathered.
+//
+// ActionPushAll is for generated parsers; not a stable API.
+func (p *TParser) ActionPushAll(items []any) { p.KidStack = appendSpend(p.Parser, p.KidStack, items) }
+
+// elemSpan is the operation elem.span in the typed library: a node adds its range, and an int, a string or a
 // bool adds the build range of c. The library's own nodes that elements most often are, match cells and
 // sequences, are matched by their concrete types before TVal: they need neither the interface switch nor the dynamic
 // TSpan call.
@@ -41,7 +46,7 @@ func (c *TActCtx) elemSpan(it any) (int, int, bool) {
 	return 0, 0, false
 }
 
-// elemSpan is the operation seq.span.
+// elemSpan is the operation elem.span.
 func (c *ActCtx) elemSpan(it *valueimpl.Node) (int, int, bool) {
 	s, e, box, has := elemSpan(it)
 	if box {

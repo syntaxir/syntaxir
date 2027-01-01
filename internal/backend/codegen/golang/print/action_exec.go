@@ -112,7 +112,7 @@ func (g *Generator) leaf(name string, variable bool, s *check.Scope, locals map[
 func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Target {
 	handles := map[string]string{exec.Datum: "any", action.Fail: "any", action.Str: "string", action.Name: "string",
 		action.Act: "*" + g.ctxType(), action.FType: "*FieldType", action.NodeType: g.pick("*nodeTypeKinds", "uint16"),
-		action.Seq: g.pick("[]*StoredNode", "[]any"), action.Obj: g.pick("*StoredNode", "TVal"), action.Operand: "TOperand"}
+		action.Seq: g.pick("[]*StoredNode", "[]any"), action.Reader: g.pick("ElemReader", "[]any"), action.Elem: g.pick("*StoredNode", "any"), action.Obj: g.pick("*StoredNode", "TVal"), action.Operand: "TOperand"}
 	return &Target{
 		Control: g.params.Control,
 		Handle:  func(name string) string { return handles[name] },
@@ -214,13 +214,30 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 			case "seq.step":
 				// Only the visits of logical units step (ActionOptions.Visits): each is one unit.
 				return "c.P.Units++"
-			case "seq.len":
-				return "len(" + a[0] + ")"
+			case "reader.len":
+				if g.typed() {
+					return "len(" + a[0] + ")"
+				}
+				return a[0] + ".Size()"
+			case "reader.at":
+				if g.typed() {
+					return a[0] + "[" + a[1] + "]"
+				}
+				return "c.P.ActionElem(" + a[0] + ", " + a[1] + ")"
+			case "reader.fromEnd":
+				if g.typed() {
+					return fmt.Sprintf("%s[len(%[1]s)-1-%s]", a[0], a[1])
+				}
+				return fmt.Sprintf("c.P.ActionElem(%s, %[1]s.Size()-1-%s)", a[0], a[1])
+			case "elem.value":
+				return g.pick("UnboxNode(", "(") + a[0] + ")"
 			case "val.unbox":
 				// A parameter may hold a box, which stands for its value.
 				return g.pick("UnboxValue(", "(") + a[0] + ")"
-			case action.OpActionKeep:
-				return fmt.Sprintf("c.P.KidStack = append(c.P.KidStack, %s[%s])", a[0], a[1])
+			case "act.push":
+				return "c.P.KidStack = append(c.P.KidStack, " + a[1] + ")"
+			case "act.pushAll":
+				return "c.P.ActionPushAll(" + a[1] + ")"
 			case action.OpActionFieldOperand:
 				return fmt.Sprintf("c.ActionFieldOperand(%s, %q)", a[0], c.Imm.(string))
 			case action.OpActionOperand:
@@ -273,7 +290,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 		Pure: func(c *code.Call) bool {
 			switch c.Callee {
 			case action.OpActionConst, action.OpActionName, action.OpActionField, action.OpActionFromStr, "val.fromBool", action.OpActionReadText,
-				"val.unbox", "seq.len", action.OpActionOperand, action.OpActionTextIn:
+				"val.unbox", "reader.len", action.OpActionOperand, action.OpActionTextIn:
 				return true
 			}
 			return false
@@ -286,7 +303,7 @@ func (g *Generator) actionTarget(s *check.Scope, locals map[string]string) *Targ
 // exports for them.
 func loweredActionNames() []string {
 	// ActionHullLogical is ActionHull under logical units (design record 076).
-	names := []string{rtActionNodeType, rtActionCastFailed, rtActionStruct, rtActionSetField, "ActionRaise", "ActionSetSpan", "ActionFieldOperand", "ActionCompare", "ActionHullLogical"}
+	names := []string{rtActionNodeType, rtActionCastFailed, rtActionStruct, rtActionSetField, "ActionRaise", "ActionSetSpan", "ActionFieldOperand", "ActionCompare", "ActionHullLogical", "ActionElem", "ActionPushAll"}
 	for _, n := range ActionExports {
 		names = append(names, n)
 	}

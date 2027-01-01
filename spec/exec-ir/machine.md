@@ -106,15 +106,15 @@ handle type may be callable: its values are code that [an application](../code-i
 | `LongestState` | `suspended` | The record of a suspended longest match. |
 | `NudState` | `suspended` | The record of the suspended start of an expression. |
 | `ExprState` | `suspended` | The record of the suspended loop of an expression. |
-| `Seq` | `value` | The elements of a list or a tuple, as seq.items returns them. |
+| `Seq` | `value` | The elements of a list or a tuple that an action expression makes, as action.elemsAbove returns them. |
 | `List` | `value` | An opened list or tuple, none of whose elements is placed, as list.open returns it. |
-| `Reader` | `value` | A reader of the elements of a list or a tuple, as node.reader returns it. It may keep the place of its last read, which no result shows. |
+| `Reader` | `value` | A reader of the elements of a list or a tuple, as reader.open and node.reader return it. It may keep the place of its last read, which no result shows. |
 | `Fail` | `value` | The failure of an action expression, as val.fail makes it: a value of the target that the caller reports. |
 | `Obj` | `value` | A value that has members: a node, a list, a tuple or a struct, as node.of returns it. |
 | `Name` | `value` | The name of a member: a string of the target. |
 | `Act` | `value` | The context of the action expression being evaluated, in which a value is made. |
 | `Str` | `value` | A string of the target that is not a value, as text returns it. |
-| `Elem` | `value` | An element of a list or a tuple that an action expression makes, as a Seq holds it. |
+| `Elem` | `value` | An element of a list or a tuple, as a Seq holds it and a Reader reads it. |
 
 ## Quantities
 

@@ -927,12 +927,13 @@ func e35(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start i
 	{
 		var tr *rt.StoredNode
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", rt.UnboxNode(x1))
-			if tf2 != nil {
-				c.RuleFailed(r, tf2)
+			ti1, tf1 := c.P.ActionItems("concat", rt.UnboxNode(x1))
+			if tf1 != nil {
+				c.RuleFailed(r, tf1)
 			}
-			tk3 := c.P.Kids(tm1)
+			tm2 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			tk3 := c.P.Kids(tm2)
 			tn4 := c.P.ActionHullLogical(c, false, tk3)
 			tf5 := any(tn4)
 			tn6 := c.ActionStruct(structKind34, 1)
@@ -961,10 +962,11 @@ func e36(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start i
 			}
 			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(rt.UnboxNode(x2), 2)
-			tf3 := c.P.ActionPushItems(c, "concat", rt.UnboxNode(x2))
+			ti3, tf3 := c.P.ActionItems("concat", rt.UnboxNode(x2))
 			if tf3 != nil {
 				c.RuleFailed(r, tf3)
 			}
+			c.P.ActionPushAll(ti3)
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr = any(tn5)
@@ -1005,12 +1007,13 @@ func e40(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start i
 	{
 		var tr *rt.StoredNode
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", rt.UnboxNode(x1))
-			if tf2 != nil {
-				c.RuleFailed(r, tf2)
+			ti1, tf1 := c.P.ActionItems("concat", rt.UnboxNode(x1))
+			if tf1 != nil {
+				c.RuleFailed(r, tf1)
 			}
-			tk3 := c.P.Kids(tm1)
+			tm2 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			tk3 := c.P.Kids(tm2)
 			tn4 := c.P.ActionHullLogical(c, false, tk3)
 			tf5 := any(tn4)
 			tn6 := c.ActionStruct(structKind39, 1)
@@ -2659,13 +2662,14 @@ L6:
 	{
 		var tr8 any
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
-			if tf2 != nil {
-				c.ActionRaise(tf2)
+			ti1, tf1 := c.P.ActionItems("concat", k1)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
 			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk3 := c.P.Kids(tm1)
+			tm2 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			c.P.UnitsSized(len(c.P.KidStack) - tm2)
+			tk3 := c.P.Kids(tm2)
 			tv4 := tmk_e1_Object(c, tk3)
 			tr8 = tv4
 		}
@@ -2752,10 +2756,11 @@ func i3(p *rt.TParser) (any, bool) {
 			}
 			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			ti3, tf3 := c.P.ActionItems("concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.ActionPushAll(ti3)
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr9 = any(tn5)
@@ -2895,13 +2900,14 @@ L6:
 	{
 		var tr11 any
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
-			if tf2 != nil {
-				c.ActionRaise(tf2)
+			ti1, tf1 := c.P.ActionItems("concat", k1)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
 			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk3 := c.P.Kids(tm1)
+			tm2 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			c.P.UnitsSized(len(c.P.KidStack) - tm2)
+			tk3 := c.P.Kids(tm2)
 			tv4 := tmk_e1_Array(c, tk3)
 			tr11 = tv4
 		}
@@ -2988,10 +2994,11 @@ func i6(p *rt.TParser) (any, bool) {
 			}
 			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			ti3, tf3 := c.P.ActionItems("concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.ActionPushAll(ti3)
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr12 = any(tn5)

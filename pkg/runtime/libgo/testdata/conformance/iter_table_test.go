@@ -6,8 +6,8 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 )
 
-// The iteration table (conform.IterCases) on the compositions itemAt and filterKeep of the node and the typed
-// library (ActionItemAt and ActionFilterKeep, printed from Exec IR), through the helpers of compose_test.go
+// The iteration table (conform.IterCases) on the readers of the node and the typed library (ActionElem and the
+// slice of a typed list) and the composition filterKeep (ActionFilterKeep, printed from Exec IR), through the helpers of compose_test.go
 // for foldl, foldr, map and filter.
 
 // iterCall calls the built-in function of the iteration table's call on v through the helpers of compose_test.go:

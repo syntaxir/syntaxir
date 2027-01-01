@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,7 +39,7 @@ var listReadProbes = map[string][][2]string{
 	"lib.go": {{"	return valueimpl.Shift(x, d, p.blankNode)\n", "	ListReadPlaced++\n	return valueimpl.Shift(x, d, p.blankNode)\n"}},
 	"action_value.go": {
 		{"	e, ed := D(l.list).Elem(i)\n", "	if D(l.list).Chunked() != nil {\n		ListReadChunked++\n	}\n	e, ed := D(l.list).Elem(i)\n"},
-		{"		r.cur = D(r.list.list).Cursor()\n", "		if D(r.list.list).Chunked() != nil {\n			ListReadChunked++\n		}\n		r.cur = D(r.list.list).Cursor()\n"},
+		{"		w.cur = w.list.CursorAt(w.at)\n", "		ListReadChunked++\n		w.cur = w.list.CursorAt(w.at)\n"},
 	},
 }
 
@@ -78,22 +79,40 @@ func generatedListReads(t *testing.T, goBin string, chunked bool, mutate func(na
 	}
 	write("go.mod", codegentest.GoModAt("listreads", lib))
 	var imports, entries strings.Builder
-	type problemsOf func(string, func(listreads.Edit, int, int) [2]listreads.Row) (problems, report []string)
+	type problemsOf func(string, func(text string, edits []listreads.Replace) []listreads.Row) (problems, report []string)
+	// ofReads is the check of the work of a read, whose parses follow one edit made twice.
+	ofReads := func(check func(string, func(listreads.Edit, int, int) [2]listreads.Row) ([]string, []string)) problemsOf {
+		return func(name string, run func(string, []listreads.Replace) []listreads.Row) ([]string, []string) {
+			return check(name, func(e listreads.Edit, n, reads int) (rows [2]listreads.Row) {
+				start, end := e.Span(0, n)
+				r := listreads.Replace{Start: start, End: end, Text: e.Text}
+				copy(rows[:], run(listreads.Text(n, reads), []listreads.Replace{r, r}))
+				return rows
+			})
+		}
+	}
 	type entry struct {
 		name  string
 		typed bool
 		check problemsOf
 	}
 	var names []entry
-	reads := listreads.Reads()
+	reads := slices.Concat(listreads.Reads(), listreads.Failures())
 	single := len(reads)
 	if chunked {
 		reads = append(reads, listreads.WholeCasts()...)
 	}
+	repeat := len(reads)
+	reads = append(reads, listreads.Read{Name: "repeated failures", Src: listreads.RepeatSrc})
 	for i, c := range reads {
-		check := problemsOf(listreads.Problems)
-		if i >= single {
-			check = listreads.DescentProblems
+		check := ofReads(c.Problems)
+		switch {
+		case i == repeat:
+			check = func(name string, run func(string, []listreads.Replace) []listreads.Row) ([]string, []string) {
+				return listreads.RepeatProblems(name, func(n int) []listreads.Row { return run(listreads.RepeatText(n), listreads.RepeatEdits(n)) })
+			}
+		case i >= single:
+			check = ofReads(c.DescentProblems)
 		}
 		for _, typed := range []bool{false, true} {
 			g, err := parseTest(c.Src)
@@ -120,16 +139,14 @@ func generatedListReads(t *testing.T, goBin string, chunked bool, mutate func(na
 	type job struct {
 		Entry int
 		Text  string
-		Edit  [2]int
-		With  string
+		Edits []listreads.Replace
 		Typed bool
 	}
 	var jobs []job
 	for i, x := range names {
-		x.check(x.name, func(e listreads.Edit, n, reads int) (rows [2]listreads.Row) {
-			start, end := e.Span(0, n)
-			jobs = append(jobs, job{Entry: i, Text: listreads.Text(n, reads), Edit: [2]int{start, end}, With: e.Text, Typed: x.typed})
-			return rows
+		x.check(x.name, func(text string, edits []listreads.Replace) []listreads.Row {
+			jobs = append(jobs, job{Entry: i, Text: text, Edits: edits, Typed: x.typed})
+			return make([]listreads.Row, len(edits))
 		})
 	}
 	data, err := json.Marshal(jobs)
@@ -162,21 +179,23 @@ func main() {
 	var jobs []struct {
 		Entry int
 		Text  string
-		Edit  [2]int
-		With  string
+		Edits []struct {
+			Start, End int
+			Text       string
+		}
 		Typed bool
 	}
 	check(json.Unmarshal(data, &jobs))
-	var out [][2]row
+	var out [][]row
 	for _, j := range jobs {
 		edit, parse, fresh := entries[j.Entry](j.Text)
 		_, err := parse()
 		check(err)
-		var rows [2]row
+		rows := make([]row, len(j.Edits))
 		text := j.Text
-		for k := range rows {
-			check(edit(j.Edit[0], j.Edit[1], j.With))
-			text = text[:j.Edit[0]] + j.With + text[j.Edit[1]:]
+		for k, e := range j.Edits {
+			check(edit(e.Start, e.End, e.Text))
+			text = text[:e.Start] + e.Text + text[e.End:]
 			lib.ListReadPlaced, lib.ListReadChunked = 0, 0
 			var before, after runtime.MemStats
 			runtime.ReadMemStats(&before)
@@ -219,25 +238,26 @@ func check(err error) {
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("go run: %v\n%s", err, stderr.String())
 	}
-	var rows [][2]listreads.Row
+	var rows [][]listreads.Row
 	if err := json.Unmarshal(stdout.Bytes(), &rows); err != nil {
 		t.Fatalf("%v\n%s", err, stdout.String())
 	}
 	next := 0
 	for _, x := range names {
-		chunks := 0
-		p, r := x.check(x.name, func(listreads.Edit, int, int) [2]listreads.Row {
+		chunks, most := 0, 0
+		p, r := x.check(x.name, func(string, []listreads.Replace) []listreads.Row {
 			next++
 			for _, row := range rows[next-1] {
-				chunks += row.Chunked
+				chunks, most = chunks+row.Chunked, max(most, row.Chunked)
 			}
 			return rows[next-1]
 		})
-		// A cast to []_ reads no element. The other reads have to meet chunks where the library builds them, and in every
+		// A cast to []_ and a concat that fails read no element, so the only descent of their parse is that of filter into ys.
+		// The function of the repeated failures indexes the list, which may be built as chunks or not. The other reads have to meet chunks where the library builds them, and in every
 		// library where the rule that reads the list resumes the run that builds it. The list of another rule that an
 		// edit only moves keeps the form in which the first parse made it.
 		resumed := strings.HasSuffix(strings.Split(x.name, ", ")[0], "/own list")
-		if opens := !strings.HasPrefix(x.name, "cast to []_/"); !opens && chunks != 0 || opens && (chunked || resumed) && chunks == 0 {
+		if opens := !strings.HasPrefix(x.name, "cast to []_/") && !strings.HasPrefix(x.name, "concat ") && !strings.HasPrefix(x.name, "repeated "); !opens && !strings.HasPrefix(x.name, "repeated ") && most > 1 || opens && (chunked || resumed) && chunks == 0 {
 			p = append(p, fmt.Sprintf("%s: %d descents into a list built as chunks", x.name, chunks))
 		}
 		problems, report = append(problems, p...), append(report, r...)

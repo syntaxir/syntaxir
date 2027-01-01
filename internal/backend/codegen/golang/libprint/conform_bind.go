@@ -402,7 +402,7 @@ func printEngineCallBindings(u file) (string, error) {
 }
 
 // actionStateBindingOps are the operations of the elements gathered and the values made.
-var actionStateBindingOps = []string{"act.push", "act.pushAll", "action.kids", "action.dropKids", "action.elemsAbove", "action.keep", "act.made", "action.created", "action.dropCreated"}
+var actionStateBindingOps = []string{"act.push", "act.pushAll", "action.kids", "action.dropKids", "action.elemsAbove", "act.made", "action.created", "action.dropCreated"}
 
 // engineActionStateBindingsFile is the file of the engine's conformance bindings of the elements gathered and the
 // values made, relative to the root of the module. It is a test file of package state of the engine.

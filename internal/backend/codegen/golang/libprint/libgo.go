@@ -263,7 +263,7 @@ func goTarget(s goSpec) *print.Target {
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt",
 		exec.Dispatch: "*OperatorsRuleTable", exec.Row: "uint64",
 		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
-		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node", action.List: "openList", action.Reader: "elemReader",
+		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node", action.List: "openList", action.Reader: "ElemReader",
 		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
 	}
 	names := map[string]string{"streamEmit": "EmitStream", "streamCommit": "streamCommit", "streamsIn": "StreamsIn", "call": "Call", "firstCall": "FirstCall", "grow": "grow", "unmemoized": "callUnmemoized", "memoized": "callMemo",
@@ -395,8 +395,6 @@ func goTarget(s goSpec) *print.Target {
 			return "p.DropKids(" + a[0] + ")"
 		case "action.elemsAbove":
 			return "p.Kids(" + a[0] + ")"
-		case "action.keep":
-			return fmt.Sprintf("p.KidStack = append(p.KidStack, %s[%s])", a[0], a[1])
 		case "opr.led":
 			return a[0] + ".OperatorsRule.Led"
 		case "opr.prefix":

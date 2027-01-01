@@ -21,7 +21,7 @@ const (
 	ActOp = "test.act"
 	// ElemOp returns a new element (action.Elem) with a conformance identifier.
 	ElemOp = "test.elem"
-	// ItemsOp returns the elements of a new list (action.Seq), n new elements with the identifiers from
+	// ItemsOp returns the elements of a new list (action.Reader), n new elements with the identifiers from
 	// first on.
 	ItemsOp = "test.items"
 	// StructOp returns a new struct (action.Obj) with a conformance identifier.
@@ -114,15 +114,15 @@ func ActionStateModule() *code.Module {
 	m.AddOp(&code.Op{Name: ElemOp, Component: exec.Host, Params: []code.Param{code.P("id", code.TInt)},
 		Results: []code.Type{code.THandle(action.Elem)}, Contract: "Returns a new element with a conformance identifier."})
 	m.AddOp(&code.Op{Name: ItemsOp, Component: exec.Host, Params: []code.Param{code.P("first", code.TInt), code.P("n", code.TInt)},
-		Results:  []code.Type{code.THandle(action.Seq)},
-		Contract: "Returns the elements of a new list: n new elements with the conformance identifiers from first on."})
+		Results:  []code.Type{code.THandle(action.Reader)},
+		Contract: "Returns a reader of the elements of a new list: n new elements with the conformance identifiers from first on."})
 	m.AddOp(&code.Op{Name: StructOp, Component: exec.Host, Params: []code.Param{code.P("id", code.TInt)},
 		Results: []code.Type{code.THandle(action.Obj)}, Contract: "Returns a new struct with a conformance identifier."})
 	return m
 }
 
 // GatheredOps are the operations of the elements gathered, which the cases of the family cover.
-var GatheredOps = []string{"act.push", "act.pushAll", "action.kids", "action.dropKids", "action.elemsAbove", "action.keep"}
+var GatheredOps = []string{"act.push", "act.pushAll", "action.kids", "action.dropKids", "action.elemsAbove"}
 
 // MadeOps are the operations of the values made, which the cases of the family cover.
 var MadeOps = []string{"act.made", "action.created", "action.dropCreated"}
@@ -131,7 +131,7 @@ var MadeOps = []string{"act.made", "action.created", "action.dropCreated"}
 var actionStateFeatures = []string{"budget", "stream", "document", "missing"}
 
 // GatheredCases returns the handwritten conformance cases of the elements gathered, in one module: the
-// elements of nested lists pushed one by one, from a list and kept from a list, null elements, the elements
+// elements of nested lists pushed one by one and from a list, null elements, the elements
 // of a list or a tuple taken off when it is made, and drops to marks, of nothing among them, as the predicate
 // and the binding drop what a failed action expression gathered.
 func GatheredCases() []Case {
@@ -199,12 +199,11 @@ func GatheredCases() []Case {
 		b.Assert(kids(2), "making the inner list takes its elements off, a null one and those of a list among them")
 		b.Let("t2", code.C("action.elemsAbove", inner))
 		b.Assert(kids(2), "a list of no elements takes none")
-		x := b.Let("x", code.C(ItemsOp, i(20), i(3)))
-		b.Do("action.keep", x, i(2))
-		b.Do("action.keep", x, i(0))
-		b.Assert(kids(4), "each element kept counts")
+		push(b, c, 20)
+		push(b, c, 21)
+		b.Assert(kids(4), "each element pushed after it counts")
 		b.Let("t3", code.C("action.elemsAbove", outer))
-		b.Assert(kids(1), "making the outer list takes off what the inner one left and the elements kept")
+		b.Assert(kids(1), "making the outer list takes off what the inner one left and the elements pushed since")
 		push(b, c, 4)
 		b.Let("t4", code.C("action.elemsAbove", i(0)))
 		b.Assert(kids(0), "taking off from the start takes everything")
@@ -336,16 +335,6 @@ func randomActionState(name string, rng *rand.Rand, opNames []string, n int) Cas
 				drop(op, kidsMarks, len(mirror.Gathered()))
 			case "action.elemsAbove":
 				drop(op, kidsMarks, len(mirror.Gathered()))
-			case "action.keep":
-				k := 1 + rng.Int64N(3)
-				first := id(k)
-				ids := make([]int64, k)
-				for j := range ids {
-					ids[j] = first + int64(j)
-				}
-				x := b.Let(fresh(), code.C(ItemsOp, code.Int(first), code.Int(k)))
-				at := rng.Int64N(k)
-				call(op, []any{&ref.Items{IDs: ids}, at}, x, code.Int(at))
 			case "action.dropCreated":
 				drop(op, madeMarks, len(mirror.Made()))
 			}
@@ -382,21 +371,12 @@ func GatheredBrokenOps() []ActionStateBroken {
 	add := func(name, op string, edit func(call func(string, ...any) []any, a []any) []any) {
 		bs = append(bs, ActionStateBroken{Name: name, Op: op, Edit: edit})
 	}
-	const take, keep = "action.elemsAbove", "action.keep"
+	const take = "action.elemsAbove"
 	add(take+" leaves the elements", take, func(call func(string, ...any) []any, a []any) []any {
-		n := call("action.kids")[0].(int64) - a[0].(int64)
-		res := call(take, a[0])
-		for j := range n {
-			call(keep, res[0], j)
-		}
-		return res
+		return call(take, call("action.kids")[0])
 	})
 	add(take+" takes one fewer", take, func(call func(string, ...any) []any, a []any) []any {
 		return call(take, min(a[0].(int64)+1, call("action.kids")[0].(int64)))
-	})
-	add(keep+" is ignored", keep, func(call func(string, ...any) []any, a []any) []any { return nil })
-	add(keep+" keeps the first element", keep, func(call func(string, ...any) []any, a []any) []any {
-		return call(keep, a[0], int64(0))
 	})
 	return bs
 }

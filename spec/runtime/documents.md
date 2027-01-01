@@ -692,9 +692,10 @@ action reads a member of a shifted node at the same distance, at one shift. It
 reads the elements of a shifted list and the children of a shifted node so too:
 an [index](../language/actions.md#operators-and-functions) builds the element that it
 takes, and a [cast](../language/actions.md#casts) each element that it examines,
-and no other. Until `map`, `filter`, `foldl`, `foldr` and `concat` do so, each of
-them builds every element of such a list at its distance before it visits the
-first, in work proportional to their number.
+and no other. `map`, `filter`, `foldl` and `foldr` build each element at the
+visit that counts it, so one that fails at an element has built none after it,
+and `concat` checks that every argument is a list before it builds an element
+of the first.
 A generated TypeScript parser copies a reused value that an edit shifted at each
 reuse, in two passes, one that checks the value and one that copies it, each of which does one
 unit of work for each distinct node it visits and one for each child and field
@@ -932,11 +933,8 @@ This exceeds item 2 for some grammars without linear cost:
   string: each evaluation can take one recorded run whole. They are part of R
   too.
 
-These exceed items 2 and 3, since they grow with the length of a reused value:
+This exceeds items 2 and 3, since it grows with the length of a reused value:
 
-- `map`, `filter`, `foldl`, `foldr` and `concat` on a shifted list or on the
-  children of a shifted node, which build every element at its distance, also
-  where they fail before they visit it;
 - the generated TypeScript runtime, which copies a reused value instead of placing
   it under a shift.
 

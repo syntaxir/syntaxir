@@ -14,8 +14,9 @@ import (
 // translates the function once, when the program is built, into the instructions of an ActionProgram
 // (vmlower.ActionProgram), which ActionProgram.Eval runs; a compiled grammar file holds them
 // (Export, LoadAction). Instructions read and write registers of four files, by the Exec IR type
-// of the local they hold: values (Datum, Obj), integers (int and bool), element slices (Seq) and
-// strings (Str), so that no integer, slice or string is boxed to be held.
+// of the local they hold: values (Datum, Obj), integers (int and bool), readers of elements (Reader) and
+// strings (Str), so that no integer, reader or string is boxed to be held. An element as its list holds it (Elem) takes a register of
+// the value file that only the instructions of elements name (checkActionElements).
 //
 // Every composition that can fail is followed in the lowered function by the return of its
 // failure; the translation folds the two into the one instruction, whose failure ends Eval.
@@ -84,14 +85,14 @@ const (
 	TCastErr  // a[dst] = the failure of the cast casts[b] of a[a]
 	TKids     // n[dst] = the number of gathered elements
 	TPush     // fallible: push(names[b], a[a])
-	TPushAll  // fallible: pushItems(names[b], a[a])
-	TAbove    // s[dst] = the elements gathered above n[a], taken off
-	THull     // a[dst] = hull(b != 0, s[a]), counting a unit for each element
+	TPushAll  // push the elements that s[a] reads (act.pushAll)
+	THull     // a[dst] = hull(b != 0, the elements gathered above n[a], taken off), counting a unit for each
 	TItems    // fallible: s[dst] = items(names[b], a[a])
-	TItemAt   // a[dst] = itemAt(s[a], n[b], c != 0)
-	TSeqLen   // n[dst] = len(s[a])
+	TItemAt   // a[dst] = the value of element n[b] of s[a], counted from the end if c != 0
+	TElemAt   // a[c] = element n[b] of s[a]; a[dst] = its value
+	TSeqLen   // n[dst] = the number of the elements of s[a]
 	TStep     // count the unit of an element that map, filter or a fold visits (seq.step)
-	TKeep     // keep element n[b] of s[a]
+	TKeep     // push the element a[a] (act.push)
 	TFilter   // fallible: n[dst] = filterKeep(a[a])
 	TCopy     // a[dst] = a new list of the elements s[a], counting two units for each element
 	TStruct   // a[dst] = a new struct structs[a]
@@ -111,10 +112,10 @@ const (
 	TUnitsOf    // count b units for each element of the list or tuple a[a] (units.items)
 	TUnitsSince // count a unit for each element gathered above n[a] (units.since)
 	// Counted loops, the only backward jumps (checkActionLoops).
-	TLoop    // n[c] = len(s[a]); n[b] = 0; continue at dst if n[c] is 0
+	TLoop    // n[c] = the number of the elements of s[a]; n[b] = 0; continue at dst if n[c] is 0
 	TEndLoop // n[b]++; continue at dst if n[b] < n[c]
 	// The build range of the body of a map or filter lambda.
-	TEnter // n[dst], n[c] = enter(s[a], n[b]): the build range before, which becomes that of element n[b] of s[a]
+	TEnter // n[dst], n[c] = enter(a[a]): the build range before, which becomes that of the element a[a]
 	TLeave // the build range = n[a], n[b] (act.setSpan)
 )
 

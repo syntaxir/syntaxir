@@ -609,14 +609,11 @@ class ActionM extends Exec {
         return [{ id: a[0] }];
       case "test.items":
         return [Array.from({ length: a[1] }, (_, i) => ({ id: a[0] + i }))];
-      // The printer prints neither of these two (it takes the elements of a list off with the parser's kids
-      // method, and has no filter list): they run on the library's own stack, elemsAbove as the library's
-      // method of the operation, which charges two units for each element.
+      // The printer does not print this one (it takes the elements of a list off with the parser's kids
+      // method): it runs on the library's own stack, as the library's method of the operation, which charges two units
+      // for each element.
       case "action.elemsAbove":
         return [P.elemsAbove(a[0])];
-      case "action.keep":
-        P.kidStack.push(a[0][a[1]]);
-        return [];
     }
     return super.call(op, a);
   }
