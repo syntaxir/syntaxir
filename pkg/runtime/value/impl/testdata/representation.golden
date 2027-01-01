@@ -123,6 +123,7 @@ method (*Chunked[N]) AppendToAt(dst []*N, dist int32, shift Shifter[N]) []*N
 method (*Chunked[N]) Backward() iter.Seq2[int, Ref[N]]
 method (*Chunked[N]) Before(i int, then []*N, shift Shifter[N]) *Chunked[N]
 method (*Chunked[N]) Cursor() ElemCursor[N]
+method (*Chunked[N]) CursorAt(i int) ElemCursor[N]
 method (*Chunked[N]) Each(yield func(int, Ref[N]) bool) bool
 method (*Chunked[N]) Elem(i int) (*N, int32)
 method (*Chunked[N]) From(i int, shift Shifter[N]) *Chunked[N]
@@ -196,7 +197,8 @@ method (*Data[N]) sideFields() Fields
 method (*Data[N]) toPairs() (cells int)
 method (*Data[N]) values() []any
 method (*ElemCursor[N]) Next() (*N, int32, bool)
-method (*ElemCursor[N]) descend(n *chunkNode[N], d int32)
+method (*ElemCursor[N]) Prev() (*N, int32, bool)
+method (*ElemCursor[N]) descend(n *chunkNode[N], d int32, i int)
 method (*JSONOutput) Bytes(data []byte) error
 method (*JSONOutput) Encoded(value any) error
 method (*JSONOutput) Flush() error
