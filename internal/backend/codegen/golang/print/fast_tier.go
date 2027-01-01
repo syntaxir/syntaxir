@@ -1049,7 +1049,7 @@ func (g *Generator) fastFirst(r *common.Rule) string {
 // before its first terminal, and the last fails at it. They are those of the first call; a function of its
 // own makes those of the calls inside it (fastSkipFunc).
 func (fp *fastPrinter) fastSkipped(x prim.SkippedCalls) string {
-	return fp.g.fastSkipCall(x.Rules)
+	return strings.TrimSuffix(fp.g.fastSkipCall(x.Rules), "\n") // the statement ends the line
 }
 
 // fastSkipCall returns the statements of the effects of a skipped call of the first of rules, in which the
@@ -1269,9 +1269,12 @@ func (fp *fastPrinter) target() *Target {
 		case c.Callee == prim.OpSkippedCalls && fp.skipsMemoized(c.Imm.(prim.SkippedCalls)):
 			return fp.fastSkipped(c.Imm.(prim.SkippedCalls)), true
 		case fastHostCalls[c.Callee]:
-			s := "p.Pos = pos\n" + assign(fp.exact.op(c, args))
-			if !fastLowerings["sync"] {
-				s = assign(fp.exact.op(c, args))
+			s := assign(fp.exact.op(c, args))
+			if s == "" {
+				return "", true // skipped calls without an effect, which need no position
+			}
+			if fastLowerings["sync"] {
+				s = "p.Pos = pos\n" + s
 			}
 			if fastHostMoves[c.Callee] && fastLowerings["readBack"] {
 				s += "\npos = p.Pos"
