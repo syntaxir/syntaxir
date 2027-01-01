@@ -59,8 +59,8 @@ var mayResults = map[string]bool{"exp.maybe": true}
 
 // mayNotResults are the operations whose result is a permission: an implementation may answer false
 // where the model answers true (exp.advances: false takes the full record path, which reaches the same
-// record).
-var mayNotResults = map[string]bool{"exp.advances": true}
+// record; memo.put: false stores nothing, and the case then stores the draft).
+var mayNotResults = map[string]bool{"exp.advances": true, "memo.put": true}
 
 // freshResults are the operations whose result handle is not compared by identity: the result equals
 // another result that an implementation may return or copy, and no operation changes a result, so

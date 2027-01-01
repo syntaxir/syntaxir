@@ -550,6 +550,8 @@ const (
 	CtxLookEndOp   = "test.lookEnd"
 	// CtxInsertedOp makes the seed of the innermost growth hold an inserted token.
 	CtxInsertedOp = "test.inserted"
+	// CtxStateOp makes the state of a call with a present set, for the operations that read only that of it.
+	CtxStateOp = "test.ctxState"
 )
 
 // allowsCtx reports whether a call of a ctx operation or of a conformance operation of the growths
@@ -621,6 +623,8 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 	s := &m.ctx
 	s.tableUnits, s.depUnits, s.presentUnits, s.keyCost = 0, 0, 0, m.keyCost
 	switch o.Name {
+	case CtxStateOp:
+		return []any{&CtxState{popped: -1, present: uint64(args[0].(int64))}}, true
 	case CtxGrowOp:
 		r := args[0].(RuleRef)
 		pos := m.pos()

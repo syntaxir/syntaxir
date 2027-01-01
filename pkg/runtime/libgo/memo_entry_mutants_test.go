@@ -84,6 +84,8 @@ var memoTableMutants = []struct {
 	{goMutant{"a short store ignores the entry of its key", "memo_table.go", "put", "next>>memoRefBits == packed {", "false {"}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store passes a chain longer than a walk", "memo_table.go", "put", "n == 0 || ", ""}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store takes an entry that an edit may have left behind", "memo_table.go", "put", " || gen > pendingEditLimit", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store leaves an entry out of reach in its chain", "memo_table.go", "put", " || t.reach != 0", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store takes a position that a prune has passed", "memo_table.go", "put", "i < 0 || ", ""}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store does not count the slots that it takes", "memo_table.go", "put", "t.slotBytes += uint64(i+1-n) * memoSlotBytes", "_ = n"}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store packs a distance past the field", "memo_table.go", "put", "} else if reach >= memoFieldMax {", "} else if reach > memoFieldMax {"}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store drops all but one expectation", "memo_table.go", "put", " || len(exps) > 1", ""}, "TestMemoPutStoresAsStore"},

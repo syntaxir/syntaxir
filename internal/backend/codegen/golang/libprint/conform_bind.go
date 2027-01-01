@@ -196,9 +196,10 @@ func GoExpBindings() (string, error) {
 
 // GoTypedExpBindings returns the Go test file of the conformance bindings of the operations of the memo
 // that keep the expectations of an entry for package libgo, for the typed library's TParser, whose
-// entries differ from the node library's; the record itself is the node Parser's (GoExpBindings).
+// entries differ from the node library's, and of memo.put, which only the typed library's calls run; the
+// record itself is the node Parser's (GoExpBindings).
 func GoTypedExpBindings() (string, error) {
-	return bindingFile(compose.Build(), "libgo", expBindingMemoOps, goTarget(goSpec{fn: "reset", typed: true, name: "Reset"}), "")
+	return bindingFile(compose.Build(), "libgo", append(slices.Clone(expBindingMemoOps), "memo.put"), goTarget(goSpec{fn: "reset", typed: true, name: "Reset"}), "")
 }
 
 // engineDocBindingsFile is the file of the engine's conformance bindings of the doc operations,
