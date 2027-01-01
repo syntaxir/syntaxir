@@ -16,6 +16,15 @@ func unassigned(f *code.Func, names map[string]bool) map[string]bool {
 	return a.unset
 }
 
+// unwritten returns the locals of names that some read of f may read after a call for which called holds failed
+// and before the next assignment: those whose value at the read depends on what a failed call leaves in the place of
+// its value. A function with a protected body gives every name.
+func unwritten(f *code.Func, names map[string]bool, called func(*code.Call) bool) map[string]bool {
+	a := &assigned{names: names, called: called, unset: map[string]bool{}, leave: map[string]state{}}
+	a.block(f.Body, state(maps.Clone(names)))
+	return a.unset
+}
+
 // state holds the locals assigned at a point; a nil state is that of a point that no way reaches.
 type state map[string]bool
 
@@ -38,6 +47,9 @@ func meet(x, y state) state {
 
 type assigned struct {
 	names, unset map[string]bool
+	// called, if not nil, holds for the calls whose failure leaves the place of their value unassigned (unwritten).
+	// Then null is a value as any other. Otherwise each call that checked describes does.
+	called func(*code.Call) bool
 	// leave holds the state of the ways that leave a block or a loop by its label, and, under the label
 	// with a suffix, of those that continue the loop.
 	leave map[string]state
@@ -76,7 +88,7 @@ func (a *assigned) set(st *code.Set, s state) state {
 		if d.Reg || !a.names[d.Name] {
 			continue
 		}
-		if len(st.Values) == len(st.Dst) && isNull(st.Values[i]) {
+		if len(st.Values) == len(st.Dst) && a.called == nil && isNull(st.Values[i]) {
 			delete(s, d.Name)
 		} else {
 			s[d.Name] = true
@@ -116,7 +128,7 @@ func (a *assigned) stmt(st code.Stmt, s state) state {
 	case *code.If:
 		then := a.set(st.Init, s)
 		after := then
-		if checked(st) != nil && s != nil {
+		if c := checked(st); c != nil && s != nil && (a.called == nil || a.called(c)) {
 			then = maps.Clone(then)
 			delete(then, st.Init.Dst[0].Name)
 		}
