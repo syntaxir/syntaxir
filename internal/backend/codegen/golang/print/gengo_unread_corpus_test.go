@@ -148,7 +148,7 @@ var fastLocalCases = []codegentest.Case{
 
 // TestFastTierLocalVariables is TestGeneratedLocalVariables for the parsers with a fast tier, with limit controls and
 // without them, of the test grammars, of the rules of the fast tier's tests and of the generated action expressions.
-// The parsers without limit controls count no units.
+// The parsers without limit controls count no units and have no blank lines inside functions.
 func TestFastTierLocalVariables(t *testing.T) {
 	t.Parallel()
 	cases := slices.Concat(fastLocalCases, codegentest.Representative(codegentest.GenCorpus(t)))
@@ -180,8 +180,14 @@ func TestFastTierLocalVariables(t *testing.T) {
 				t.Errorf("%s (no limits %v): %s", c.Name, noLimits, e)
 			}
 			for _, f := range files {
-				if noLimits && f.Path == "parser.go" && strings.Contains(string(f.Content), ".Units") {
+				if !noLimits || f.Path != "parser.go" {
+					continue
+				}
+				if strings.Contains(string(f.Content), ".Units") {
 					t.Errorf("%s: a parser without limit controls counts units", c.Name)
+				}
+				for _, fn := range blankLinesInFunctions(string(f.Content)) {
+					t.Errorf("%s: blank line in %s", c.Name, fn)
 				}
 			}
 		}
