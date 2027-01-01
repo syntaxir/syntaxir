@@ -239,8 +239,8 @@ var fastDiagnostics = opSet(prim.OpExpect, prim.OpIsolate, prim.OpUnisolate, pri
 // from, where neither fastsubset.Analysis.Entry nor the checks of the printers name it first. An operation that is not
 // here keeps its own name (outsideOp).
 var fastConstructs = map[string]string{
-	// Every rule of a table with recovery marks the recovered errors, also one that reaches no #recover.
-	prim.OpRecLen:   "the mark of the errors of #recover in another rule",
+	// Every rule of a table with a #recover or a #missing marks the recovered errors, also one that reaches neither.
+	prim.OpRecLen:   "the mark of the errors that #recover or #missing records",
 	prim.OpAtAnchor: "a line anchor",
 }
 
