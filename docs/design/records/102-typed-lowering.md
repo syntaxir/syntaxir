@@ -64,7 +64,7 @@ field for its whole parse.
 
 In CPU profiles of the same probe, 30% (JSON), 36% (XML) and 36% (CSV) of the typed samples have one of these on the
 stack: `NewMatchOrdinary`, `ScopeValue`, `TConvertResultOwned`, `tmk_*`, `tv*`, `tl*`, `publish`, `UseCtx`, `Finish`,
-`ActionPushItems`, `Kids`, the read of a list's elements and the arena. This is the largest single cause of the typed gap against the
+`ActionPushAll`, `Kids`, the read of a list's elements and the arena. This is the largest single cause of the typed gap against the
 standard library on three of the five typed rows of the board of 2026-12-09:
 
 - JSON 1.22×, XML 1.19× and CSV 3.31× the standard library's time;
@@ -81,8 +81,8 @@ The generated JSON parser of `internal/bench/parsers/json` (base `8c25111a5`) do
 | A rule returns | `(any, bool)` | Interface words; no register of the value's type |
 | A string node (`chars`, `number`) | A match cell from the scratch arena (`NewMatchOrdinary`), `TFreshNode`, `ScopeValue` with a shaper, `TSetFresh`, `TConvertResultOwned`; later `tv4` tests the node-type index and `TMatchAs` copies the node into result storage ([record 090](090-scratch-match-cells.md)) | The cell, the copy, the shaper, the freshness state, the index test |
 | A repetition | `PushKid(any)`, then `NewNodeOrdinary("list", …)` makes a `TSeq` | The `TSeq` and the `[]any` |
-| `concat(list($first), map($rest, (r) => r.$m))` | `ActionPush`, `UnitsOfItems`, `ActionPushItems` push the items on the kid stack again, and `ActionHullLogical` makes a second `TSeq` with the hull of the ranges | A second gather, a second node, a hull that no reader reads |
-| `Object{Members: concat($ms)}` | `ActionPushItems` gathers a third time, and the generated constructor of `Object` converts each element with `rt.TAs` | Two of three gathers, a type assertion per element |
+| `concat(list($first), map($rest, (r) => r.$m))` | `ActionPush`, `UnitsOfItems`, `ActionPushAll` push the items on the kid stack again, and `ActionHullLogical` makes a second `TSeq` with the hull of the ranges | A second gather, a second node, a hull that no reader reads |
+| `Object{Members: concat($ms)}` | `ActionPushAll` gathers a third time, and the generated constructor of `Object` converts each element with `rt.TAs` | Two of three gathers, a type assertion per element |
 | `Member{Key: $k, Value: $v}` | The generated constructor of `Member` converts `$k` through `tv4` and `$v` through `tv0`, a type switch and a second switch on the node-type index | Both switches |
 | An action | `UseCtx(TActCtx{…})`, `p.Where = …`, the body, `c.Finish(v)` | The context, and the finish that clears freshness of values that the action built itself |
 | A memo entry | Its value, as `any` | Nothing: for a struct it already holds the published value |
