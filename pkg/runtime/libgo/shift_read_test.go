@@ -113,8 +113,8 @@ func TestActionReadsFollowShifts(t *testing.T) {
 	if len(elems) != 2 || elems[0].Start() != 10 || elems[1].Start() != 11 || valueimpl.Target(elems[1]) != b {
 		t.Errorf("elements read: %v", elems)
 	}
-	if items, _ := p.valItems(s); len(items) != 2 || items[1].Start() != 11 || valueimpl.Target(items[1]) != b {
-		t.Errorf("valItems: %v", items)
+	if r, ok := openReader(s); !ok || r.Size() != 2 || p.ActionElem(r, 1).Start() != 11 || valueimpl.Target(p.ActionElem(r, 1)) != b {
+		t.Errorf("openReader: %d elements, %v", r.Size(), ok)
 	}
 	if n, _ := valLen(s); n != 2 {
 		t.Errorf("valLen = %d, want 2", n)
@@ -122,7 +122,7 @@ func TestActionReadsFollowShifts(t *testing.T) {
 	if st, en, box, ok := elemSpan(s); !ok || box || st != 10 || en != 12 {
 		t.Errorf("elemSpan = [%d, %d) box %v %v", st, en, box, ok)
 	}
-	// seq.span in a context: a node adds its range at its distance, a box, shifted or not, adds the
+	// elem.span in a context: a node adds its range at its distance, a box, shifted or not, adds the
 	// build range whatever range it holds, and nil adds none.
 	c := &ActCtx{P: p, start: 3, end: 9, conv: true}
 	boxed := p.NewBox(1, 4, 5)
@@ -180,9 +180,9 @@ func TestActionReadsFollowShifts(t *testing.T) {
 // elemsRead returns the elements of n, as a reader gives them in order.
 func elemsRead(p *Parser, n *valueimpl.Node) []*valueimpl.Node {
 	r := readerOf(n)
-	elems := make([]*valueimpl.Node, r.size())
+	elems := make([]*valueimpl.Node, r.Size())
 	for i := range elems {
-		elems[i] = p.readElem(&r, i)
+		elems[i] = p.ActionElem(r, i)
 	}
 	return elems
 }
@@ -191,8 +191,8 @@ func elemsRead(p *Parser, n *valueimpl.Node) []*valueimpl.Node {
 func countRead(p *Parser, n *valueimpl.Node) int {
 	r := readerOf(n)
 	read := 0
-	for i := range r.size() {
-		if p.readElem(&r, i) != nil {
+	for i := range r.Size() {
+		if p.ActionElem(r, i) != nil {
 			read++
 		}
 	}
@@ -207,12 +207,12 @@ func TestReaderReadsInAnyOrder(t *testing.T) {
 		for _, d := range []int32{0, dist} {
 			p := &Parser{}
 			r := readerOf(p.shift(listHolding(textNodes(0, n), chunked), d))
-			if r.size() != n {
-				t.Fatalf("chunked %v at %d: %d elements, want %d", chunked, d, r.size(), n)
+			if r.Size() != n {
+				t.Fatalf("chunked %v at %d: %d elements, want %d", chunked, d, r.Size(), n)
 			}
 			read := func(i int) {
 				t.Helper()
-				if x := p.readElem(&r, i); x.Start() != i+int(d) {
+				if x := p.ActionElem(r, i); x.Start() != i+int(d) {
 					t.Fatalf("chunked %v at %d: element %d at %d, want %d", chunked, d, i, x.Start(), i+int(d))
 				}
 			}
@@ -231,10 +231,10 @@ func TestReaderReadsInAnyOrder(t *testing.T) {
 	}
 }
 
-// TestValItemsAtDistance checks the element lists that the list operations read, for a flat and a chunked
+// TestElemReadsAtDistance checks the elements that the list operations read, for a flat and a chunked
 // list, at distance 0 and at a nonzero distance, against the list a parse from scratch builds at the moved
-// positions. At distance 0 a flat list is its own slice, with no element shifted.
-func TestValItemsAtDistance(t *testing.T) {
+// positions. At distance 0 a reader reads the slice of a flat list, with no element shifted.
+func TestElemReadsAtDistance(t *testing.T) {
 	p := &Parser{}
 	const n = 100
 	var stored, moved []*valueimpl.Node
@@ -269,14 +269,20 @@ func TestValItemsAtDistance(t *testing.T) {
 			}
 		}
 	}
+	pushed := func(r ElemReader) []*valueimpl.Node {
+		p.KidStack = nil
+		p.ActionPushAll(r)
+		return p.Kids(0)
+	}
 	// Distance 0, flat: the node's own slice, so the elements are the stored nodes themselves.
 	own := flatList(moved, 7, 107)
 	ownElems, _ := D(own).Flat()
-	items, ok := p.valItems(own)
-	if !ok || len(items) != n || &items[0] != &ownElems[0] {
-		t.Fatal("valItems of a flat list at distance 0 is not the node's own slice")
+	r, ok := openReader(own)
+	if !ok || r.Size() != n || r.walk != nil || &r.elems[0] != &ownElems[0] {
+		t.Fatal("a reader of a flat list at distance 0 does not read the node's own slice")
 	}
-	check("flat at 0", items)
+	check("flat at 0", elemsRead(p, own))
+	check("flat at 0 pushed", pushed(r))
 	// Nonzero distance, flat and chunked, and distance 0 chunked: each element stands at the moved position.
 	for _, c := range []struct {
 		name string
@@ -286,19 +292,19 @@ func TestValItemsAtDistance(t *testing.T) {
 		{"chunked at 7", valueimpl.ShiftHeap(chunkedList(stored, 0, n), 7)},
 		{"chunked at 0", chunkedList(moved, 7, 107)},
 	} {
-		items, ok := p.valItems(c.node)
+		r, ok := openReader(c.node)
 		if !ok {
-			t.Fatalf("%s: valItems not ok", c.name)
+			t.Fatalf("%s: openReader not ok", c.name)
 		}
-		check(c.name, items)
+		check(c.name+" pushed", pushed(r))
 		check(c.name+" by AppendElemsOf", p.AppendElemsOf(nil, c.node))
 		check(c.name+" by a reader", elemsRead(p, c.node))
 	}
 }
 
 // TestListOperationsAllocateNoShifter checks that the list operations of a parser make no shifter per call:
-// on a flat list at distance 0, where no element is shifted and the slice is the node's own, valItems,
-// a reader of the elements and AppendElemsOf with room for the elements allocate nothing. The reads at a distance and of
+// on a flat list at distance 0, where no element is shifted, opening a reader,
+// reading the elements with it and AppendElemsOf with room for the elements allocate nothing. The reads at a distance and of
 // chunked lists go through the same element operations, whose test (TestElemsAtKeepNoShifter of the value
 // implementation) holds them to keeping no shifter.
 func TestListOperationsAllocateNoShifter(t *testing.T) {
@@ -317,7 +323,7 @@ func TestListOperationsAllocateNoShifter(t *testing.T) {
 		name string
 		op   func() int
 	}{
-		{"valItems", func() int { items, _ := p.valItems(list); return len(items) }},
+		{"openReader", func() int { r, _ := openReader(list); return r.Size() }},
 		{"reader", func() int { return countRead(p, list) }},
 		{"AppendElemsOf", func() int { dst = p.AppendElemsOf(dst[:0], list); return len(dst) }},
 	} {

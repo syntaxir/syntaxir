@@ -15,8 +15,8 @@ import (
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
 
-// pushScript runs the calls of calls.json on the printed methods actionPush and actionPushItems of the TypeScript
-// library and prints, in order, the canonical result of each (conform.MemberCanon), the number of elements it
+// pushScript runs the calls of calls.json on the printed methods actionPush and actionItems of the TypeScript
+// library, with pushAll for the elements of concat, and prints, in order, the canonical result of each (conform.MemberCanon), the number of elements it
 // pushed and the units it counted. The input of the parser is input.txt.
 const pushScript = `import { readFileSync } from "node:fs";
 import * as p from "./parser.ts";
@@ -54,7 +54,13 @@ const calls: [string, string][] = JSON.parse(readFileSync("calls.json", "utf8"))
 console.log(JSON.stringify(calls.map(([fn, v]) => {
   const base = P.kidStack.length;
   const before = used();
-  const e = fn === "push" ? P.actionPush(c, "list", values[v]!) : P.actionPushItems(c, "concat", values[v]!);
+  let e: p.ActFailure | null = null;
+  if (fn === "push") e = P.actionPush(c, "list", values[v]!);
+  else {
+    const items = P.actionItems("concat", values[v]!);
+    if (items instanceof p.ActFailure) e = items;
+    else c.pushAll(items);
+  }
   const units = used() - before;
   const pushed: (p.Node | null)[] = P.kidStack.slice(base);
   P.kidStack.length = base;
@@ -116,7 +122,7 @@ func pushResult(got map[[2]string]string, call, v string) (string, int, int) {
 
 // checkTSPushes runs the push table with the results of the TypeScript library. A push counts no compute
 // units: the code of an action counts the elements that concat builds itself (UNITSOF, units.items), as in
-// the engine, so the table's units, which a target whose pushItems counted them would charge, are not
+// the engine, so the table's units, which a target whose act.pushAll counted them would charge, are not
 // checked; controlled, every call must have counted none.
 func checkTSPushes(name string, controlled bool, got map[[2]string]string) error {
 	var counted []string
@@ -144,7 +150,7 @@ func TestValuePushTableTypeScript(t *testing.T) {
 }
 
 // TestPrintedPushMutantsTypeScript is the proof that the push table holds the printed code of the compositions
-// push and pushItems of the TypeScript library: with the source of each mutant, it fails.
+// push and items, and pushAll, of the TypeScript library: with the source of each mutant, it fails.
 func TestPrintedPushMutantsTypeScript(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	if testing.Short() {
@@ -155,8 +161,8 @@ func TestPrintedPushMutantsTypeScript(t *testing.T) {
 		{"a bool is not an element", "actionPush(c: Actx", "k === 1 || k === 2 || k === 3", "k === 1 || k === 2"},
 		{"a function is an element", "actionPush(c: Actx", "return new ActFailure(this.actionError(11, v, fn, 0, 0));", "return null;"},
 		{"nil pushes no element", "actionPush(c: Actx", "this.kidStack.push(null);", ""},
-		{"concat pushes no elements", "actionPushItems(c: Actx", "c.pushAll(items);", ""},
-		{"concat takes a value that is not a list", "actionPushItems(c: Actx", "if (ok) {", "if (true) {"},
+		{"concat pushes no elements", "pushAll(items:", "this.p.kidStack.push(it);", ""},
+		{"concat takes a value that is not a list", "actionItems(fn:", "if (ok) {", "if (true) {"},
 		{"concat counts the elements it pushes", "pushAll(items:", "this.p.kidStack.push(it);", "this.p.kidStack.push(it); this.p.units++;"},
 	}
 	for _, m := range mutants {

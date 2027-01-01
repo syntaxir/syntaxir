@@ -89,9 +89,7 @@ var tsSpecs = []struct {
 	{fn: "logic", name: "actionLogic"},
 	{fn: "member", name: "actionMember"},
 	{fn: "push", name: "actionPush"},
-	{fn: "pushItems", name: "actionPushItems"},
 	{fn: "items", name: "actionItems"},
-	{fn: "itemAt", name: "actionItemAt"},
 	{fn: "filterKeep", name: "actionFilterKeep"},
 	{fn: "length", name: "actionLength"},
 	{fn: "text", name: "actionText"},
@@ -795,12 +793,16 @@ var tsTarget = &Target{
 			return "(" + a[0] + " === 0)"
 		case "str.add", "str.cmp", "str.eq":
 			return "this.str" + strings.ToUpper(c.Callee[4:5]) + c.Callee[5:] + "(" + strings.Join(a, ", ") + ")"
-		case "seq.items", "list.open":
+		case "reader.open", "list.open":
 			return "seqItems(" + a[0] + ")"
 		case "seq.len", "list.len", "reader.len":
 			return a[0] + ".length"
-		case "seq.at", "list.at", "reader.at":
+		case "list.at":
 			return "unboxValue(" + a[0] + "[" + a[1] + "]!)"
+		case "seq.at", "reader.at":
+			return a[0] + "[" + a[1] + "]!"
+		case "elem.value":
+			return "unboxValue(" + a[0] + ")"
 		case "val.name", "val.fromInt":
 			return a[0]
 		case "node.elem":
@@ -1214,16 +1216,16 @@ var tsTarget = &Target{
 				lines = append(lines, fmt.Sprintf("%s = %s.terminal;", lhs(dst[1]), a[0]))
 			}
 			return strings.Join(lines, "\n"), true
-		case "seq.span":
+		case "elem.span":
 			var lines []string
 			if dst[0] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s.itemStart(%s[%s]);", lhs(dst[0]), a[0], a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = %s.itemStart(%s);", lhs(dst[0]), a[0], a[1]))
 			}
 			if dst[1] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s.itemEnd(%s[%s]);", lhs(dst[1]), a[0], a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = %s.itemEnd(%s);", lhs(dst[1]), a[0], a[1]))
 			}
 			if dst[2] != "_" {
-				lines = append(lines, fmt.Sprintf("%s = %s[%s] !== null;", lhs(dst[2]), a[1], a[2]))
+				lines = append(lines, fmt.Sprintf("%s = %s !== null;", lhs(dst[2]), a[1]))
 			}
 			return strings.Join(lines, "\n"), true
 		case "act.span":

@@ -6055,22 +6055,23 @@ L13:
 			tj3 := 0
 			for ; tj3 < len(ti2); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
-				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$d", "d")
-				if tf7 != nil {
-					c.ActionRaise(tf7)
+				te5 := ti2[tj3]
+				tp6 := (te5)
+				tbs7, tbe7 := c.P.ActionEnter(c, te5)
+				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$d", "d")
+				if tf8 != nil {
+					c.ActionRaise(tf8)
 				}
-				tv8 := tv7
-				tf9 := c.P.ActionPush(c, "map", tv8)
-				if tf9 != nil {
-					c.ActionRaise(tf9)
+				tv9 := tv8
+				tf10 := c.P.ActionPush(c, "map", tv9)
+				if tf10 != nil {
+					c.ActionRaise(tf10)
 				}
-				c.ActionSetSpan(tbs5, tbe5)
+				c.ActionSetSpan(tbs7, tbe7)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk10 := c.P.Kids(tm1)
-			tr32 = tnewc_s20_File(c, k7, any(c.P.ActionHull(c, false, tk10)), any(nil), k29, any(nil), k4, any(nil))
+			tk11 := c.P.Kids(tm1)
+			tr32 = tnewc_s20_File(c, k7, any(c.P.ActionHull(c, false, tk11)), any(nil), k29, any(nil), k4, any(nil))
 		}
 		v = tr32
 	}
@@ -6194,21 +6195,24 @@ L15:
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tm4 := len(c.P.KidStack)
-			tf5 := c.P.ActionPushItems(c, "concat", k7)
+			ti4, tf4 := c.P.ActionItems("concat", k7)
+			if tf4 != nil {
+				c.ActionRaise(tf4)
+			}
+			ti5, tf5 := c.P.ActionItems("concat", tv3)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tf6 := c.P.ActionPushItems(c, "concat", tv3)
+			ti6, tf6 := c.P.ActionItems("concat", k19)
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
-			tf7 := c.P.ActionPushItems(c, "concat", k19)
-			if tf7 != nil {
-				c.ActionRaise(tf7)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm4)
-			tk8 := c.P.Kids(tm4)
+			tm7 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti4)
+			c.P.ActionPushAll(ti5)
+			c.P.ActionPushAll(ti6)
+			c.P.UnitsSized(len(c.P.KidStack) - tm7)
+			tk8 := c.P.Kids(tm7)
 			tf9 := any(k10)
 			tv10, tf10 := c.P.ActionMember(c, rt.MemberField, any(k4), "Leading", "Leading")
 			if tf10 != nil {
@@ -6332,53 +6336,56 @@ L28:
 			tj3 := 0
 			for ; tj3 < len(ti2); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
-				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$a", "a")
-				if tf7 != nil {
-					c.ActionRaise(tf7)
+				te5 := ti2[tj3]
+				tp6 := (te5)
+				tbs7, tbe7 := c.P.ActionEnter(c, te5)
+				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$a", "a")
+				if tf8 != nil {
+					c.ActionRaise(tf8)
 				}
-				tv8 := tv7
-				tf9 := c.P.ActionPush(c, "map", tv8)
-				if tf9 != nil {
-					c.ActionRaise(tf9)
+				tv9 := tv8
+				tf10 := c.P.ActionPush(c, "map", tv9)
+				if tf10 != nil {
+					c.ActionRaise(tf10)
 				}
-				c.ActionSetSpan(tbs5, tbe5)
+				c.ActionSetSpan(tbs7, tbe7)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk10 := c.P.Kids(tm1)
-			tm11 := len(c.P.KidStack)
-			tk12 := c.P.Kids(tm11)
-			tn13 := c.P.ActionHullLogical(c, false, tk12)
-			ti14, tf14 := c.P.ActionItems("foldl", k1)
-			if tf14 != nil {
-				c.ActionRaise(tf14)
+			tk11 := c.P.Kids(tm1)
+			tm12 := len(c.P.KidStack)
+			tk13 := c.P.Kids(tm12)
+			tn14 := c.P.ActionHullLogical(c, false, tk13)
+			ti15, tf15 := c.P.ActionItems("foldl", k1)
+			if tf15 != nil {
+				c.ActionRaise(tf15)
 			}
-			ta15 := any(tn13)
-			tj16 := 0
-			for ; tj16 < len(ti14); tj16++ {
+			ta16 := any(tn14)
+			tj17 := 0
+			for ; tj17 < len(ti15); tj17++ {
 				c.P.Units++
-				tp18 := ta15
-				tp19 := c.P.ActionItemAt(ti14, tj16, false)
-				tv20, tf20 := c.P.ActionMember(c, rt.MemberCapture, (tp19), "$gap", "gap")
-				if tf20 != nil {
-					c.ActionRaise(tf20)
+				tp19 := ta16
+				tp20 := (ti15[tj17])
+				tv21, tf21 := c.P.ActionMember(c, rt.MemberCapture, (tp20), "$gap", "gap")
+				if tf21 != nil {
+					c.ActionRaise(tf21)
 				}
-				tm21 := len(c.P.KidStack)
-				tf22 := c.P.ActionPushItems(c, "concat", (tp18))
+				ti22, tf22 := c.P.ActionItems("concat", (tp19))
 				if tf22 != nil {
 					c.ActionRaise(tf22)
 				}
-				tf23 := c.P.ActionPushItems(c, "concat", tv20)
+				ti23, tf23 := c.P.ActionItems("concat", tv21)
 				if tf23 != nil {
 					c.ActionRaise(tf23)
 				}
-				tk24 := c.P.Kids(tm21)
-				tn25 := c.P.ActionHullLogical(c, false, tk24)
-				tv26 := any(tn25)
-				ta15 = tv26
+				tm24 := len(c.P.KidStack)
+				c.P.ActionPushAll(ti22)
+				c.P.ActionPushAll(ti23)
+				tk25 := c.P.Kids(tm24)
+				tn26 := c.P.ActionHullLogical(c, false, tk25)
+				tv27 := any(tn26)
+				ta16 = tv27
 			}
-			tr34 = tnewc_s4_PkgBody(c, any(c.P.ActionHull(c, false, tk10)), ta15, t1)
+			tr34 = tnewc_s4_PkgBody(c, any(c.P.ActionHull(c, false, tk11)), ta16, t1)
 		}
 		v = tr34
 	}
@@ -6551,16 +6558,18 @@ L9:
 	{
 		var tr38 any
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			ti1, tf1 := c.P.ActionItems("concat", k1)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			ti2, tf2 := c.P.ActionItems("concat", k4)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
-			if tf3 != nil {
-				c.ActionRaise(tf3)
-			}
-			tk4 := c.P.Kids(tm1)
+			tm3 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			c.P.ActionPushAll(ti2)
+			tk4 := c.P.Kids(tm3)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr38 = any(tn5)
 		}
@@ -6686,16 +6695,18 @@ L10:
 	{
 		var tr40 any
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			ti1, tf1 := c.P.ActionItems("concat", k1)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			ti2, tf2 := c.P.ActionItems("concat", k4)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
-			if tf3 != nil {
-				c.ActionRaise(tf3)
-			}
-			tk4 := c.P.Kids(tm1)
+			tm3 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			c.P.ActionPushAll(ti2)
+			tk4 := c.P.Kids(tm3)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr40 = any(tn5)
 		}
@@ -6748,16 +6759,18 @@ L10:
 	{
 		var tr41 any
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			ti1, tf1 := c.P.ActionItems("concat", k1)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			ti2, tf2 := c.P.ActionItems("concat", k4)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
-			if tf3 != nil {
-				c.ActionRaise(tf3)
-			}
-			tk4 := c.P.Kids(tm1)
+			tm3 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			c.P.ActionPushAll(ti2)
+			tk4 := c.P.Kids(tm3)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr41 = any(tn5)
 		}
@@ -7318,17 +7331,19 @@ L12:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k4)
+			ti3, tf3 := c.P.ActionItems("concat", k4)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			ti4, tf4 := c.P.ActionItems("concat", k16)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k16)
-			if tf5 != nil {
-				c.ActionRaise(tf5)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm3)
-			tk6 := c.P.Kids(tm3)
+			tm5 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti3)
+			c.P.ActionPushAll(ti4)
+			c.P.UnitsSized(len(c.P.KidStack) - tm5)
+			tk6 := c.P.Kids(tm5)
 			tr46 = tnewc_s10_TypeAlias(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k7), k13)
 		}
 		v = tr46
@@ -7398,17 +7413,19 @@ L9:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			ti3, tf3 := c.P.ActionItems("concat", k1)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			ti4, tf4 := c.P.ActionItems("concat", k13)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k13)
-			if tf5 != nil {
-				c.ActionRaise(tf5)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm3)
-			tk6 := c.P.Kids(tm3)
+			tm5 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti3)
+			c.P.ActionPushAll(ti4)
+			c.P.UnitsSized(len(c.P.KidStack) - tm5)
+			tk6 := c.P.Kids(tm5)
 			tr47 = tnewc_s10_TypeDef(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k4), k10)
 		}
 		v = tr47
@@ -7931,17 +7948,19 @@ L9:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			ti3, tf3 := c.P.ActionItems("concat", k1)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			ti4, tf4 := c.P.ActionItems("concat", k13)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k13)
-			if tf5 != nil {
-				c.ActionRaise(tf5)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm3)
-			tk6 := c.P.Kids(tm3)
+			tm5 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti3)
+			c.P.ActionPushAll(ti4)
+			c.P.UnitsSized(len(c.P.KidStack) - tm5)
+			tk6 := c.P.Kids(tm5)
 			tr52 = tnewc_s10_Field(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k4), k10)
 		}
 		v = tr52
@@ -8745,10 +8764,11 @@ L18:
 			}
 			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			ti3, tf3 := c.P.ActionItems("concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.ActionPushAll(ti3)
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr57 = any(tn5)
@@ -9016,40 +9036,43 @@ L18:
 			tj9 := 0
 			for ; tj9 < len(ti8); tj9++ {
 				c.P.Units++
-				tbs11, tbe11 := c.P.ActionEnter(c, ti8, tj9)
-				tp12 := c.P.ActionItemAt(ti8, tj9, false)
-				tv13, tf13 := c.P.ActionBinary(rt.OpNe, (tp12), any(nil))
-				if tf13 != nil {
-					c.ActionRaise(tf13)
+				te11 := ti8[tj9]
+				tp12 := (te11)
+				tbs13, tbe13 := c.P.ActionEnter(c, te11)
+				tv14, tf14 := c.P.ActionBinary(rt.OpNe, (tp12), any(nil))
+				if tf14 != nil {
+					c.ActionRaise(tf14)
 				}
-				tv14 := tv13
-				tb15, tf15 := c.P.ActionFilterKeep(tv14)
-				if tf15 != nil {
-					c.ActionRaise(tf15)
+				tv15 := tv14
+				tb16, tf16 := c.P.ActionFilterKeep(tv15)
+				if tf16 != nil {
+					c.ActionRaise(tf16)
 				}
-				if tb15 {
-					c.P.KidStack = append(c.P.KidStack, ti8[tj9])
+				if tb16 {
+					c.P.KidStack = append(c.P.KidStack, te11)
 				}
-				c.ActionSetSpan(tbs11, tbe11)
+				c.ActionSetSpan(tbs13, tbe13)
 			}
-			tk16 := c.P.Kids(tm7)
-			tn17 := c.P.ActionHullLogical(c, false, tk16)
-			tm18 := len(c.P.KidStack)
-			tf19 := c.P.ActionPushItems(c, "concat", tv2)
+			tk17 := c.P.Kids(tm7)
+			tn18 := c.P.ActionHullLogical(c, false, tk17)
+			ti19, tf19 := c.P.ActionItems("concat", tv2)
 			if tf19 != nil {
 				c.ActionRaise(tf19)
 			}
-			tf20 := c.P.ActionPushItems(c, "concat", any(tn17))
+			ti20, tf20 := c.P.ActionItems("concat", any(tn18))
 			if tf20 != nil {
 				c.ActionRaise(tf20)
 			}
-			tk21 := c.P.Kids(tm18)
-			tn22 := c.P.ActionHullLogical(c, false, tk21)
-			tc23 := any(tn22)
-			if !c.P.ActionConforms(fieldType1, tc23) {
-				c.ActionRaise(c.ActionCastFailed(tc23, fieldType1, 0, 0))
+			tm21 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti19)
+			c.P.ActionPushAll(ti20)
+			tk22 := c.P.Kids(tm21)
+			tn23 := c.P.ActionHullLogical(c, false, tk22)
+			tc24 := any(tn23)
+			if !c.P.ActionConforms(fieldType1, tc24) {
+				c.ActionRaise(c.ActionCastFailed(tc24, fieldType1, 0, 0))
 			}
-			tr61 = tnewc_TupleType(c, tc23)
+			tr61 = tnewc_TupleType(c, tc24)
 		}
 		v = tr61
 	}
@@ -9142,17 +9165,19 @@ L9:
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tm4 := len(c.P.KidStack)
-			tf5 := c.P.ActionPushItems(c, "concat", k1)
+			ti4, tf4 := c.P.ActionItems("concat", k1)
+			if tf4 != nil {
+				c.ActionRaise(tf4)
+			}
+			ti5, tf5 := c.P.ActionItems("concat", k13)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tf6 := c.P.ActionPushItems(c, "concat", k13)
-			if tf6 != nil {
-				c.ActionRaise(tf6)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm4)
-			tk7 := c.P.Kids(tm4)
+			tm6 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti4)
+			c.P.ActionPushAll(ti5)
+			c.P.UnitsSized(len(c.P.KidStack) - tm6)
+			tk7 := c.P.Kids(tm6)
 			tr62 = tnewc_s20_VarDef(c, tv1, tv2, tv3, any(c.P.ActionHull(c, false, tk7)), any(k4), k10)
 		}
 		v = tr62
@@ -9448,21 +9473,24 @@ L9:
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
-			tm7 := len(c.P.KidStack)
-			tf8 := c.P.ActionPushItems(c, "concat", k1)
+			ti7, tf7 := c.P.ActionItems("concat", k1)
+			if tf7 != nil {
+				c.ActionRaise(tf7)
+			}
+			ti8, tf8 := c.P.ActionItems("concat", tv6)
 			if tf8 != nil {
 				c.ActionRaise(tf8)
 			}
-			tf9 := c.P.ActionPushItems(c, "concat", tv6)
+			ti9, tf9 := c.P.ActionItems("concat", k13)
 			if tf9 != nil {
 				c.ActionRaise(tf9)
 			}
-			tf10 := c.P.ActionPushItems(c, "concat", k13)
-			if tf10 != nil {
-				c.ActionRaise(tf10)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm7)
-			tk11 := c.P.Kids(tm7)
+			tm10 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti7)
+			c.P.ActionPushAll(ti8)
+			c.P.ActionPushAll(ti9)
+			c.P.UnitsSized(len(c.P.KidStack) - tm10)
+			tk11 := c.P.Kids(tm10)
 			tr66 = tnewc_s80_RuleDef(c, tv1, tv2, tv3, tv4, tv5, any(c.P.ActionHull(c, false, tk11)), any(k4), k10)
 		}
 		v = tr66
@@ -9660,53 +9688,56 @@ L62:
 			tj3 := 0
 			for ; tj3 < len(ti2); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
-				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$a", "a")
-				if tf7 != nil {
-					c.ActionRaise(tf7)
+				te5 := ti2[tj3]
+				tp6 := (te5)
+				tbs7, tbe7 := c.P.ActionEnter(c, te5)
+				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$a", "a")
+				if tf8 != nil {
+					c.ActionRaise(tf8)
 				}
-				tv8 := tv7
-				tf9 := c.P.ActionPush(c, "map", tv8)
-				if tf9 != nil {
-					c.ActionRaise(tf9)
+				tv9 := tv8
+				tf10 := c.P.ActionPush(c, "map", tv9)
+				if tf10 != nil {
+					c.ActionRaise(tf10)
 				}
-				c.ActionSetSpan(tbs5, tbe5)
+				c.ActionSetSpan(tbs7, tbe7)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk10 := c.P.Kids(tm1)
-			tm11 := len(c.P.KidStack)
-			tk12 := c.P.Kids(tm11)
-			tn13 := c.P.ActionHullLogical(c, false, tk12)
-			ti14, tf14 := c.P.ActionItems("foldl", k1)
-			if tf14 != nil {
-				c.ActionRaise(tf14)
+			tk11 := c.P.Kids(tm1)
+			tm12 := len(c.P.KidStack)
+			tk13 := c.P.Kids(tm12)
+			tn14 := c.P.ActionHullLogical(c, false, tk13)
+			ti15, tf15 := c.P.ActionItems("foldl", k1)
+			if tf15 != nil {
+				c.ActionRaise(tf15)
 			}
-			ta15 := any(tn13)
-			tj16 := 0
-			for ; tj16 < len(ti14); tj16++ {
+			ta16 := any(tn14)
+			tj17 := 0
+			for ; tj17 < len(ti15); tj17++ {
 				c.P.Units++
-				tp18 := ta15
-				tp19 := c.P.ActionItemAt(ti14, tj16, false)
-				tv20, tf20 := c.P.ActionMember(c, rt.MemberCapture, (tp19), "$gap", "gap")
-				if tf20 != nil {
-					c.ActionRaise(tf20)
+				tp19 := ta16
+				tp20 := (ti15[tj17])
+				tv21, tf21 := c.P.ActionMember(c, rt.MemberCapture, (tp20), "$gap", "gap")
+				if tf21 != nil {
+					c.ActionRaise(tf21)
 				}
-				tm21 := len(c.P.KidStack)
-				tf22 := c.P.ActionPushItems(c, "concat", (tp18))
+				ti22, tf22 := c.P.ActionItems("concat", (tp19))
 				if tf22 != nil {
 					c.ActionRaise(tf22)
 				}
-				tf23 := c.P.ActionPushItems(c, "concat", tv20)
+				ti23, tf23 := c.P.ActionItems("concat", tv21)
 				if tf23 != nil {
 					c.ActionRaise(tf23)
 				}
-				tk24 := c.P.Kids(tm21)
-				tn25 := c.P.ActionHullLogical(c, false, tk24)
-				tv26 := any(tn25)
-				ta15 = tv26
+				tm24 := len(c.P.KidStack)
+				c.P.ActionPushAll(ti22)
+				c.P.ActionPushAll(ti23)
+				tk25 := c.P.Kids(tm24)
+				tn26 := c.P.ActionHullLogical(c, false, tk25)
+				tv27 := any(tn26)
+				ta16 = tv27
 			}
-			tr67 = tnewc_s4_RuleDefBody(c, any(c.P.ActionHull(c, false, tk10)), ta15, t1, k30, k44, k56)
+			tr67 = tnewc_s4_RuleDefBody(c, any(c.P.ActionHull(c, false, tk11)), ta16, t1, k30, k44, k56)
 		}
 		v = tr67
 	}
@@ -9847,16 +9878,18 @@ func i82(p *rt.TParser) (any, bool) {
 	{
 		var tr69 any
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
+			ti1, tf1 := c.P.ActionItems("concat", k1)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
+			}
+			ti2, tf2 := c.P.ActionItems("concat", k4)
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
-			if tf3 != nil {
-				c.ActionRaise(tf3)
-			}
-			tk4 := c.P.Kids(tm1)
+			tm3 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			c.P.ActionPushAll(ti2)
+			tk4 := c.P.Kids(tm3)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr69 = any(tn5)
 		}
@@ -13225,10 +13258,11 @@ L18:
 			}
 			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(k4, 2)
-			tf5 := c.P.ActionPushItems(c, "concat", k4)
+			ti5, tf5 := c.P.ActionItems("concat", k4)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
+			c.P.ActionPushAll(ti5)
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
 			tr92 = tnewc_AttrArgs(c, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk6)))
@@ -13356,31 +13390,32 @@ L28:
 			tj6 := 0
 			for ; tj6 < len(ti5); tj6++ {
 				c.P.Units++
-				tbs8, tbe8 := c.P.ActionEnter(c, ti5, tj6)
-				tp9 := c.P.ActionItemAt(ti5, tj6, false)
-				tv10, tf10 := c.P.ActionMember(c, rt.MemberCapture, (tp9), "$a", "a")
-				if tf10 != nil {
-					c.ActionRaise(tf10)
-				}
-				tv11, tf11 := c.P.ActionMember(c, rt.MemberValue, tv10, "Value", "Value")
+				te8 := ti5[tj6]
+				tp9 := (te8)
+				tbs10, tbe10 := c.P.ActionEnter(c, te8)
+				tv11, tf11 := c.P.ActionMember(c, rt.MemberCapture, (tp9), "$a", "a")
 				if tf11 != nil {
 					c.ActionRaise(tf11)
 				}
-				tv12 := tv11
-				tf13 := c.P.ActionPush(c, "map", tv12)
-				if tf13 != nil {
-					c.ActionRaise(tf13)
+				tv12, tf12 := c.P.ActionMember(c, rt.MemberValue, tv11, "Value", "Value")
+				if tf12 != nil {
+					c.ActionRaise(tf12)
 				}
-				c.ActionSetSpan(tbs8, tbe8)
+				tv13 := tv12
+				tf14 := c.P.ActionPush(c, "map", tv13)
+				if tf14 != nil {
+					c.ActionRaise(tf14)
+				}
+				c.ActionSetSpan(tbs10, tbe10)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk14 := c.P.Kids(tm1)
-			tv15, tf15 := c.P.ActionMember(c, rt.MemberField, any(k23), "KwArgs", "KwArgs")
-			if tf15 != nil {
-				c.ActionRaise(tf15)
+			tk15 := c.P.Kids(tm1)
+			tv16, tf16 := c.P.ActionMember(c, rt.MemberField, any(k23), "KwArgs", "KwArgs")
+			if tf16 != nil {
+				c.ActionRaise(tf16)
 			}
-			tr93 = tnewc_AttrArgs(c, any(c.P.ActionHull(c, false, tk14)), tv15)
+			tr93 = tnewc_AttrArgs(c, any(c.P.ActionHull(c, false, tk15)), tv16)
 		}
 		v = tr93
 	}
@@ -14264,22 +14299,23 @@ L35:
 			tj3 := 0
 			for ; tj3 < len(ti2); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
-				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$i", "i")
-				if tf7 != nil {
-					c.ActionRaise(tf7)
+				te5 := ti2[tj3]
+				tp6 := (te5)
+				tbs7, tbe7 := c.P.ActionEnter(c, te5)
+				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$i", "i")
+				if tf8 != nil {
+					c.ActionRaise(tf8)
 				}
-				tv8 := tv7
-				tf9 := c.P.ActionPush(c, "map", tv8)
-				if tf9 != nil {
-					c.ActionRaise(tf9)
+				tv9 := tv8
+				tf10 := c.P.ActionPush(c, "map", tv9)
+				if tf10 != nil {
+					c.ActionRaise(tf10)
 				}
-				c.ActionSetSpan(tbs5, tbe5)
+				c.ActionSetSpan(tbs7, tbe7)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk10 := c.P.Kids(tm1)
-			tr102 = tnewc_s4_e1_OperatorsRule(c, tk10, k28, k10)
+			tk11 := c.P.Kids(tm1)
+			tr102 = tnewc_s4_e1_OperatorsRule(c, tk11, k28, k10)
 		}
 		v = tr102
 	}
@@ -14380,17 +14416,19 @@ L9:
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tm2 := len(c.P.KidStack)
-			tf3 := c.P.ActionPushItems(c, "concat", k1)
+			ti2, tf2 := c.P.ActionItems("concat", k1)
+			if tf2 != nil {
+				c.ActionRaise(tf2)
+			}
+			ti3, tf3 := c.P.ActionItems("concat", k13)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tf4 := c.P.ActionPushItems(c, "concat", k13)
-			if tf4 != nil {
-				c.ActionRaise(tf4)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm2)
-			tk5 := c.P.Kids(tm2)
+			tm4 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti2)
+			c.P.ActionPushAll(ti3)
+			c.P.UnitsSized(len(c.P.KidStack) - tm4)
+			tk5 := c.P.Kids(tm4)
 			tr103 = tnewc_s8_OperatorsSkip(c, tv1, any(c.P.ActionHull(c, false, tk5)), any(k4), k10)
 		}
 		v = tr103
@@ -14516,17 +14554,19 @@ L9:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			ti3, tf3 := c.P.ActionItems("concat", k1)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			ti4, tf4 := c.P.ActionItems("concat", k13)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k13)
-			if tf5 != nil {
-				c.ActionRaise(tf5)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm3)
-			tk6 := c.P.Kids(tm3)
+			tm5 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti3)
+			c.P.ActionPushAll(ti4)
+			c.P.UnitsSized(len(c.P.KidStack) - tm5)
+			tk6 := c.P.Kids(tm5)
 			tr105 = tnewc_s10_OperatorsOperand(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k4), k10)
 		}
 		v = tr105
@@ -14665,21 +14705,24 @@ L9:
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tm4 := len(c.P.KidStack)
-			tf5 := c.P.ActionPushItems(c, "concat", k1)
+			ti4, tf4 := c.P.ActionItems("concat", k1)
+			if tf4 != nil {
+				c.ActionRaise(tf4)
+			}
+			ti5, tf5 := c.P.ActionItems("concat", tv3)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tf6 := c.P.ActionPushItems(c, "concat", tv3)
+			ti6, tf6 := c.P.ActionItems("concat", k13)
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
-			tf7 := c.P.ActionPushItems(c, "concat", k13)
-			if tf7 != nil {
-				c.ActionRaise(tf7)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm4)
-			tk8 := c.P.Kids(tm4)
+			tm7 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti4)
+			c.P.ActionPushAll(ti5)
+			c.P.ActionPushAll(ti6)
+			c.P.UnitsSized(len(c.P.KidStack) - tm7)
+			tk8 := c.P.Kids(tm7)
 			tv9, tf9 := c.P.ActionMember(c, rt.MemberField, any(k4), "Head", "Head")
 			if tf9 != nil {
 				c.ActionRaise(tf9)
@@ -14836,22 +14879,23 @@ L43:
 			tj3 := 0
 			for ; tj3 < len(ti2); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
-				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$o", "o")
-				if tf7 != nil {
-					c.ActionRaise(tf7)
+				te5 := ti2[tj3]
+				tp6 := (te5)
+				tbs7, tbe7 := c.P.ActionEnter(c, te5)
+				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$o", "o")
+				if tf8 != nil {
+					c.ActionRaise(tf8)
 				}
-				tv8 := tv7
-				tf9 := c.P.ActionPush(c, "map", tv8)
-				if tf9 != nil {
-					c.ActionRaise(tf9)
+				tv9 := tv8
+				tf10 := c.P.ActionPush(c, "map", tv9)
+				if tf10 != nil {
+					c.ActionRaise(tf10)
 				}
-				c.ActionSetSpan(tbs5, tbe5)
+				c.ActionSetSpan(tbs7, tbe7)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk10 := c.P.Kids(tm1)
-			tr108 = tnewc_s4_OperatorsLevelBody(c, k1, any(c.P.ActionHull(c, false, tk10)), k18, k36)
+			tk11 := c.P.Kids(tm1)
+			tr108 = tnewc_s4_OperatorsLevelBody(c, k1, any(c.P.ActionHull(c, false, tk11)), k18, k36)
 		}
 		v = tr108
 	}
@@ -14954,17 +14998,19 @@ L9:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			ti3, tf3 := c.P.ActionItems("concat", k1)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			ti4, tf4 := c.P.ActionItems("concat", k13)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k13)
-			if tf5 != nil {
-				c.ActionRaise(tf5)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm3)
-			tk6 := c.P.Kids(tm3)
+			tm5 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti3)
+			c.P.ActionPushAll(ti4)
+			c.P.UnitsSized(len(c.P.KidStack) - tm5)
+			tk6 := c.P.Kids(tm5)
 			tr109 = tnewc_s10_Prefix(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k4), k10)
 		}
 		v = tr109
@@ -15099,17 +15145,19 @@ L9:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", k1)
+			ti3, tf3 := c.P.ActionItems("concat", k1)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			ti4, tf4 := c.P.ActionItems("concat", k13)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", k13)
-			if tf5 != nil {
-				c.ActionRaise(tf5)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm3)
-			tk6 := c.P.Kids(tm3)
+			tm5 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti3)
+			c.P.ActionPushAll(ti4)
+			c.P.UnitsSized(len(c.P.KidStack) - tm5)
+			tk6 := c.P.Kids(tm5)
 			tr111 = tnewc_s10_Postfix(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k4), k10)
 		}
 		v = tr111
@@ -15248,17 +15296,19 @@ L9:
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tm4 := len(c.P.KidStack)
-			tf5 := c.P.ActionPushItems(c, "concat", k1)
+			ti4, tf4 := c.P.ActionItems("concat", k1)
+			if tf4 != nil {
+				c.ActionRaise(tf4)
+			}
+			ti5, tf5 := c.P.ActionItems("concat", k13)
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tf6 := c.P.ActionPushItems(c, "concat", k13)
-			if tf6 != nil {
-				c.ActionRaise(tf6)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm4)
-			tk7 := c.P.Kids(tm4)
+			tm6 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti4)
+			c.P.ActionPushAll(ti5)
+			c.P.UnitsSized(len(c.P.KidStack) - tm6)
+			tk7 := c.P.Kids(tm6)
 			tr113 = tnewc_s20_Infix(c, tv1, tv2, tv3, any(c.P.ActionHull(c, false, tk7)), any(k4), k10)
 		}
 		v = tr113
@@ -17743,40 +17793,43 @@ L24:
 			tj9 := 0
 			for ; tj9 < len(ti8); tj9++ {
 				c.P.Units++
-				tbs11, tbe11 := c.P.ActionEnter(c, ti8, tj9)
-				tp12 := c.P.ActionItemAt(ti8, tj9, false)
-				tv13, tf13 := c.P.ActionBinary(rt.OpNe, (tp12), any(nil))
-				if tf13 != nil {
-					c.ActionRaise(tf13)
+				te11 := ti8[tj9]
+				tp12 := (te11)
+				tbs13, tbe13 := c.P.ActionEnter(c, te11)
+				tv14, tf14 := c.P.ActionBinary(rt.OpNe, (tp12), any(nil))
+				if tf14 != nil {
+					c.ActionRaise(tf14)
 				}
-				tv14 := tv13
-				tb15, tf15 := c.P.ActionFilterKeep(tv14)
-				if tf15 != nil {
-					c.ActionRaise(tf15)
+				tv15 := tv14
+				tb16, tf16 := c.P.ActionFilterKeep(tv15)
+				if tf16 != nil {
+					c.ActionRaise(tf16)
 				}
-				if tb15 {
-					c.P.KidStack = append(c.P.KidStack, ti8[tj9])
+				if tb16 {
+					c.P.KidStack = append(c.P.KidStack, te11)
 				}
-				c.ActionSetSpan(tbs11, tbe11)
+				c.ActionSetSpan(tbs13, tbe13)
 			}
-			tk16 := c.P.Kids(tm7)
-			tn17 := c.P.ActionHullLogical(c, false, tk16)
-			tm18 := len(c.P.KidStack)
-			tf19 := c.P.ActionPushItems(c, "concat", tv2)
+			tk17 := c.P.Kids(tm7)
+			tn18 := c.P.ActionHullLogical(c, false, tk17)
+			ti19, tf19 := c.P.ActionItems("concat", tv2)
 			if tf19 != nil {
 				c.ActionRaise(tf19)
 			}
-			tf20 := c.P.ActionPushItems(c, "concat", any(tn17))
+			ti20, tf20 := c.P.ActionItems("concat", any(tn18))
 			if tf20 != nil {
 				c.ActionRaise(tf20)
 			}
-			tk21 := c.P.Kids(tm18)
-			tn22 := c.P.ActionHullLogical(c, false, tk21)
-			tc23 := any(tn22)
-			if !c.P.ActionConforms(fieldType2, tc23) {
-				c.ActionRaise(c.ActionCastFailed(tc23, fieldType2, 0, 0))
+			tm21 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti19)
+			c.P.ActionPushAll(ti20)
+			tk22 := c.P.Kids(tm21)
+			tn23 := c.P.ActionHullLogical(c, false, tk22)
+			tc24 := any(tn23)
+			if !c.P.ActionConforms(fieldType2, tc24) {
+				c.ActionRaise(c.ActionCastFailed(tc24, fieldType2, 0, 0))
 			}
-			tr130 = tnewc_ActionTuple(c, tc23)
+			tr130 = tnewc_ActionTuple(c, tc24)
 		}
 		v = tr130
 	}
@@ -17961,13 +18014,14 @@ L17:
 	{
 		var tr134 *types.Call
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k4)
-			if tf2 != nil {
-				c.ActionRaise(tf2)
+			ti1, tf1 := c.P.ActionItems("concat", k4)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
 			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk3 := c.P.Kids(tm1)
+			tm2 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			c.P.UnitsSized(len(c.P.KidStack) - tm2)
+			tk3 := c.P.Kids(tm2)
 			tr134 = tnewc_s1_Call(c, conv2(p.Ext.(*tslabs), k1), any(c.P.ActionHull(c, false, tk3)))
 		}
 		v = tr134
@@ -18079,10 +18133,11 @@ L18:
 			}
 			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			ti3, tf3 := c.P.ActionItems("concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.ActionPushAll(ti3)
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr135 = any(tn5)
@@ -18210,13 +18265,14 @@ L25:
 	{
 		var tr137 *types.ListConstructor
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k9)
-			if tf2 != nil {
-				c.ActionRaise(tf2)
+			ti1, tf1 := c.P.ActionItems("concat", k9)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
 			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk3 := c.P.Kids(tm1)
+			tm2 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			c.P.UnitsSized(len(c.P.KidStack) - tm2)
+			tk3 := c.P.Kids(tm2)
 			tr137 = tnewc_s1_e2_ListConstructor(c, conv0(p.Ext.(*tslabs), k1), tk3, k18)
 		}
 		v = tr137
@@ -18363,20 +18419,22 @@ L39:
 	{
 		var tr139 *types.Constructor
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k12)
-			if tf2 != nil {
-				c.ActionRaise(tf2)
+			ti1, tf1 := c.P.ActionItems("concat", k12)
+			if tf1 != nil {
+				c.ActionRaise(tf1)
 			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk3 := c.P.Kids(tm1)
-			tm4 := len(c.P.KidStack)
-			tf5 := c.P.ActionPushItems(c, "concat", k14)
-			if tf5 != nil {
-				c.ActionRaise(tf5)
+			tm2 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti1)
+			c.P.UnitsSized(len(c.P.KidStack) - tm2)
+			tk3 := c.P.Kids(tm2)
+			ti4, tf4 := c.P.ActionItems("concat", k14)
+			if tf4 != nil {
+				c.ActionRaise(tf4)
 			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm4)
-			tk6 := c.P.Kids(tm4)
+			tm5 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti4)
+			c.P.UnitsSized(len(c.P.KidStack) - tm5)
+			tk6 := c.P.Kids(tm5)
 			tr139 = tnewc_s11_e2_Constructor(c, conv2(p.Ext.(*tslabs), k1), tk3, any(c.P.ActionHull(c, false, tk6)), k32, k7)
 		}
 		v = tr139
@@ -18484,10 +18542,11 @@ L18:
 			}
 			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
+			ti3, tf3 := c.P.ActionItems("concat", k4)
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
+			c.P.ActionPushAll(ti3)
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tr140 = any(tn5)
@@ -21433,16 +21492,18 @@ func i214(p *rt.TParser) (*types.SourceItem, bool) {
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPushItems(c, "concat", tv1)
+			ti3, tf3 := c.P.ActionItems("concat", tv1)
+			if tf3 != nil {
+				c.ActionRaise(tf3)
+			}
+			ti4, tf4 := c.P.ActionItems("concat", tv2)
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tf5 := c.P.ActionPushItems(c, "concat", tv2)
-			if tf5 != nil {
-				c.ActionRaise(tf5)
-			}
-			tk6 := c.P.Kids(tm3)
+			tm5 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti3)
+			c.P.ActionPushAll(ti4)
+			tk6 := c.P.Kids(tm5)
 			tn7 := c.P.ActionHullLogical(c, false, tk6)
 			tc8 := any(tn7)
 			if !c.P.ActionConforms(fieldType3, tc8) {
@@ -22087,53 +22148,56 @@ func i225(p *rt.TParser) (*types.SourceBoundary, bool) {
 			tj3 := 0
 			for ; tj3 < len(ti2); tj3++ {
 				c.P.Units++
-				tbs5, tbe5 := c.P.ActionEnter(c, ti2, tj3)
-				tp6 := c.P.ActionItemAt(ti2, tj3, false)
-				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$c", "c")
-				if tf7 != nil {
-					c.ActionRaise(tf7)
-				}
-				tv8, tf8 := c.P.ActionMember(c, rt.MemberField, tv7, "Text", "Text")
+				te5 := ti2[tj3]
+				tp6 := (te5)
+				tbs7, tbe7 := c.P.ActionEnter(c, te5)
+				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$c", "c")
 				if tf8 != nil {
 					c.ActionRaise(tf8)
 				}
-				tv9 := tv8
-				tf10 := c.P.ActionPush(c, "map", tv9)
-				if tf10 != nil {
-					c.ActionRaise(tf10)
+				tv9, tf9 := c.P.ActionMember(c, rt.MemberField, tv8, "Text", "Text")
+				if tf9 != nil {
+					c.ActionRaise(tf9)
 				}
-				c.ActionSetSpan(tbs5, tbe5)
+				tv10 := tv9
+				tf11 := c.P.ActionPush(c, "map", tv10)
+				if tf11 != nil {
+					c.ActionRaise(tf11)
+				}
+				c.ActionSetSpan(tbs7, tbe7)
 			}
-			tk11 := c.P.Kids(tm1)
-			tn12 := c.P.ActionHullLogical(c, false, tk11)
-			tm13 := len(c.P.KidStack)
-			tf14 := c.P.ActionPushItems(c, "concat", any(tn12))
+			tk12 := c.P.Kids(tm1)
+			tn13 := c.P.ActionHullLogical(c, false, tk12)
+			ti14, tf14 := c.P.ActionItems("concat", any(tn13))
 			if tf14 != nil {
 				c.ActionRaise(tf14)
 			}
-			tf15 := c.P.ActionPushItems(c, "concat", k19)
+			ti15, tf15 := c.P.ActionItems("concat", k19)
 			if tf15 != nil {
 				c.ActionRaise(tf15)
 			}
-			tk16 := c.P.Kids(tm13)
-			tn17 := c.P.ActionHullLogical(c, false, tk16)
-			tc18 := any(tn17)
-			if !c.P.ActionConforms(fieldType4, tc18) {
-				c.ActionRaise(c.ActionCastFailed(tc18, fieldType4, 0, 0))
+			tm16 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti14)
+			c.P.ActionPushAll(ti15)
+			tk17 := c.P.Kids(tm16)
+			tn18 := c.P.ActionHullLogical(c, false, tk17)
+			tc19 := any(tn18)
+			if !c.P.ActionConforms(fieldType4, tc19) {
+				c.ActionRaise(c.ActionCastFailed(tc19, fieldType4, 0, 0))
 			}
-			tv19, tf19 := c.P.ActionMember(c, rt.MemberField, any(k22), "Leading", "Leading")
-			if tf19 != nil {
-				c.ActionRaise(tf19)
-			}
-			tv20, tf20 := c.P.ActionMember(c, rt.MemberField, any(k22), "Detached", "Detached")
+			tv20, tf20 := c.P.ActionMember(c, rt.MemberField, any(k22), "Leading", "Leading")
 			if tf20 != nil {
 				c.ActionRaise(tf20)
 			}
-			tv21, tf21 := c.P.ActionMember(c, rt.MemberField, any(k22), "HasNext", "HasNext")
+			tv21, tf21 := c.P.ActionMember(c, rt.MemberField, any(k22), "Detached", "Detached")
 			if tf21 != nil {
 				c.ActionRaise(tf21)
 			}
-			tr165 = tnewc_SourceBoundary(c, tc18, tv19, tv20, tv21)
+			tv22, tf22 := c.P.ActionMember(c, rt.MemberField, any(k22), "HasNext", "HasNext")
+			if tf22 != nil {
+				c.ActionRaise(tf22)
+			}
+			tr165 = tnewc_SourceBoundary(c, tc19, tv20, tv21, tv22)
 		}
 		v = tr165
 	}
@@ -23470,22 +23534,23 @@ L49:
 			tj6 := 0
 			for ; tj6 < len(ti5); tj6++ {
 				c.P.Units++
-				tbs8, tbe8 := c.P.ActionEnter(c, ti5, tj6)
-				tp9 := c.P.ActionItemAt(ti5, tj6, false)
-				tv10, tf10 := c.P.ActionMember(c, rt.MemberCapture, (tp9), "$c", "c")
-				if tf10 != nil {
-					c.ActionRaise(tf10)
+				te8 := ti5[tj6]
+				tp9 := (te8)
+				tbs10, tbe10 := c.P.ActionEnter(c, te8)
+				tv11, tf11 := c.P.ActionMember(c, rt.MemberCapture, (tp9), "$c", "c")
+				if tf11 != nil {
+					c.ActionRaise(tf11)
 				}
-				tv11 := tv10
-				tf12 := c.P.ActionPush(c, "map", tv11)
-				if tf12 != nil {
-					c.ActionRaise(tf12)
+				tv12 := tv11
+				tf13 := c.P.ActionPush(c, "map", tv12)
+				if tf13 != nil {
+					c.ActionRaise(tf13)
 				}
-				c.ActionSetSpan(tbs8, tbe8)
+				c.ActionSetSpan(tbs10, tbe10)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
-			tk13 := c.P.Kids(tm4)
-			tr176 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk2)), tv3, any(c.P.ActionHull(c, false, tk13)), any(true))
+			tk14 := c.P.Kids(tm4)
+			tr176 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk2)), tv3, any(c.P.ActionHull(c, false, tk14)), any(true))
 		}
 		v = tr176
 	}
@@ -23850,7 +23915,7 @@ func i252(p *rt.TParser) (*types.SourceComment, bool) {
 			for ; tj4 < len(ti2); tj4++ {
 				c.P.Units++
 				tp6 := ta3
-				tp7 := c.P.ActionItemAt(ti2, tj4, false)
+				tp7 := (ti2[tj4])
 				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp7), "$c", "c")
 				if tf8 != nil {
 					c.ActionRaise(tf8)
@@ -24132,7 +24197,7 @@ func i254(p *rt.TParser) (*types.SourceComment, bool) {
 			for ; tj4 < len(ti2); tj4++ {
 				c.P.Units++
 				tp6 := ta3
-				tp7 := c.P.ActionItemAt(ti2, tj4, false)
+				tp7 := (ti2[tj4])
 				tv8, tf8 := c.P.ActionMember(c, rt.MemberCapture, (tp7), "$line", "line")
 				if tf8 != nil {
 					c.ActionRaise(tf8)
@@ -24268,7 +24333,7 @@ func i256(p *rt.TParser) (*types.SourceComment, bool) {
 			for ; tj3 < len(ti1); tj3++ {
 				c.P.Units++
 				tp5 := ta2
-				tp6 := c.P.ActionItemAt(ti1, tj3, false)
+				tp6 := (ti1[tj3])
 				tv7, tf7 := c.P.ActionMember(c, rt.MemberCapture, (tp6), "$c", "c")
 				if tf7 != nil {
 					c.ActionRaise(tf7)
@@ -24717,63 +24782,67 @@ L7:
 			tj7 := 0
 			for ; tj7 < len(ti6); tj7++ {
 				c.P.Units++
-				tbs9, tbe9 := c.P.ActionEnter(c, ti6, tj7)
-				tp10 := c.P.ActionItemAt(ti6, tj7, false)
-				tv11, tf11 := c.P.ActionBinary(rt.OpNe, (tp10), any(nil))
-				if tf11 != nil {
-					c.ActionRaise(tf11)
+				te9 := ti6[tj7]
+				tp10 := (te9)
+				tbs11, tbe11 := c.P.ActionEnter(c, te9)
+				tv12, tf12 := c.P.ActionBinary(rt.OpNe, (tp10), any(nil))
+				if tf12 != nil {
+					c.ActionRaise(tf12)
 				}
-				tv12 := tv11
-				tb13, tf13 := c.P.ActionFilterKeep(tv12)
-				if tf13 != nil {
-					c.ActionRaise(tf13)
+				tv13 := tv12
+				tb14, tf14 := c.P.ActionFilterKeep(tv13)
+				if tf14 != nil {
+					c.ActionRaise(tf14)
 				}
-				if tb13 {
-					c.P.KidStack = append(c.P.KidStack, ti6[tj7])
+				if tb14 {
+					c.P.KidStack = append(c.P.KidStack, te9)
 				}
-				c.ActionSetSpan(tbs9, tbe9)
+				c.ActionSetSpan(tbs11, tbe11)
 			}
-			tk14 := c.P.Kids(tm5)
-			tn15 := c.P.ActionHullLogical(c, false, tk14)
-			tm16 := len(c.P.KidStack)
-			ti17, tf17 := c.P.ActionItems("map", k13)
-			if tf17 != nil {
-				c.ActionRaise(tf17)
+			tk15 := c.P.Kids(tm5)
+			tn16 := c.P.ActionHullLogical(c, false, tk15)
+			tm17 := len(c.P.KidStack)
+			ti18, tf18 := c.P.ActionItems("map", k13)
+			if tf18 != nil {
+				c.ActionRaise(tf18)
 			}
-			tj18 := 0
-			for ; tj18 < len(ti17); tj18++ {
+			tj19 := 0
+			for ; tj19 < len(ti18); tj19++ {
 				c.P.Units++
-				tbs20, tbe20 := c.P.ActionEnter(c, ti17, tj18)
-				tp21 := c.P.ActionItemAt(ti17, tj18, false)
-				tv22, tf22 := c.P.ActionMember(c, rt.MemberCapture, (tp21), "$g", "g")
-				if tf22 != nil {
-					c.ActionRaise(tf22)
-				}
-				tv23 := tv22
-				tf24 := c.P.ActionPush(c, "map", tv23)
+				te21 := ti18[tj19]
+				tp22 := (te21)
+				tbs23, tbe23 := c.P.ActionEnter(c, te21)
+				tv24, tf24 := c.P.ActionMember(c, rt.MemberCapture, (tp22), "$g", "g")
 				if tf24 != nil {
 					c.ActionRaise(tf24)
 				}
-				c.ActionSetSpan(tbs20, tbe20)
+				tv25 := tv24
+				tf26 := c.P.ActionPush(c, "map", tv25)
+				if tf26 != nil {
+					c.ActionRaise(tf26)
+				}
+				c.ActionSetSpan(tbs23, tbe23)
 			}
-			tk25 := c.P.Kids(tm16)
-			tn26 := c.P.ActionHullLogical(c, false, tk25)
-			tm27 := len(c.P.KidStack)
-			tf28 := c.P.ActionPushItems(c, "concat", any(tn15))
-			if tf28 != nil {
-				c.ActionRaise(tf28)
-			}
-			tf29 := c.P.ActionPushItems(c, "concat", any(tn26))
+			tk27 := c.P.Kids(tm17)
+			tn28 := c.P.ActionHullLogical(c, false, tk27)
+			ti29, tf29 := c.P.ActionItems("concat", any(tn16))
 			if tf29 != nil {
 				c.ActionRaise(tf29)
 			}
-			tk30 := c.P.Kids(tm27)
-			tn31 := c.P.ActionHullLogical(c, false, tk30)
-			tc32 := any(tn31)
-			if !c.P.ActionConforms(fieldType5, tc32) {
-				c.ActionRaise(c.ActionCastFailed(tc32, fieldType5, 0, 0))
+			ti30, tf30 := c.P.ActionItems("concat", any(tn28))
+			if tf30 != nil {
+				c.ActionRaise(tf30)
 			}
-			tr186 = tc32
+			tm31 := len(c.P.KidStack)
+			c.P.ActionPushAll(ti29)
+			c.P.ActionPushAll(ti30)
+			tk32 := c.P.Kids(tm31)
+			tn33 := c.P.ActionHullLogical(c, false, tk32)
+			tc34 := any(tn33)
+			if !c.P.ActionConforms(fieldType5, tc34) {
+				c.ActionRaise(c.ActionCastFailed(tc34, fieldType5, 0, 0))
+			}
+			tr186 = tc34
 		}
 		v = tr186
 	}

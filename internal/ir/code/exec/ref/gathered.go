@@ -15,8 +15,8 @@ import (
 // element is the null handle, which the model lists as 0.
 type Elem struct{ ID int64 }
 
-// Items is the model's handle of the elements of a list or a tuple (action.Seq) that a case pushes at once:
-// the identifiers of its elements.
+// Items is the model's handle of the elements of a list or a tuple: of those that a case pushes at once
+// (action.Reader) and of those taken off when one is made (action.Seq). It holds their identifiers.
 type Items struct{ IDs []int64 }
 
 // Struct is the model's handle of a struct that a case records as made: a conformance identifier.
@@ -42,7 +42,7 @@ func (m *Model) Made() []int64 { return slices.Clone(m.actionExprs.made) }
 
 func isActionStateOp(name string) bool {
 	switch name {
-	case "act.push", "act.pushAll", "action.kids", "action.dropKids", "action.elemsAbove", "action.keep",
+	case "act.push", "act.pushAll", "action.kids", "action.dropKids", "action.elemsAbove",
 		"act.made", "action.created", "action.dropCreated":
 		return true
 	}
@@ -59,9 +59,6 @@ func (m *Model) allowsActionState(o *code.Op, args []any) (allowed, ok bool) {
 		return isItems, true
 	case "action.dropKids", "action.elemsAbove":
 		return args[0].(int64) >= 0 && args[0].(int64) <= int64(len(s.gathered)), true
-	case "action.keep":
-		items, isItems := args[0].(*Items)
-		return isItems && args[1].(int64) >= 0 && args[1].(int64) < int64(len(items.IDs)), true
 	case "act.made":
 		n, isStruct := args[1].(Struct)
 		return isStruct && !s.recorded[n.ID], true
@@ -112,8 +109,6 @@ func (m *Model) callActionState(o *code.Op, args []any) ([]any, bool) {
 		items := &Items{IDs: slices.Clone(s.gathered[k:])}
 		s.gathered = s.gathered[:k]
 		return []any{items}, true
-	case "action.keep":
-		s.gathered = append(s.gathered, args[0].(*Items).IDs[args[1].(int64)])
 	case "act.made":
 		id := args[1].(Struct).ID
 		if s.recorded == nil {

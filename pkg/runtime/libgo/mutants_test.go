@@ -49,10 +49,11 @@ var goMutants = []goMutant{
 	{"a function is an element", "action_exec.go", "ActionPush", "return p.actionError(11, v, any(fn), 0, 0)", "return nil"},
 	{"nil pushes no element", "action_exec.go", "ActionPush", "p.KidStack = append(p.KidStack, nil)\n", ""},
 	{"a node pushes no element", "action_exec.go", "ActionPush", "p.KidStack = append(p.KidStack, n)\n", "_ = n\n"},
-	{"concat pushes no elements", "action_exec.go", "ActionPushItems", "\t\tp.KidStack = appendSpend(", "\t\t_ = appendSpend("},
-	{"concat takes a value that is not a list", "action_exec.go", "ActionPushItems", "if ok {", "if ok || true {"},
-	{"concat counts the elements it pushes", "action_exec.go", "ActionPushItems", "p.KidStack = appendSpend(p, p.KidStack, items)", "p.unitsSized(len(items))\n\t\tp.KidStack = appendSpend(p, p.KidStack, items)"},
-	{"typed concat counts the elements it pushes", "action_exec.go", "ActionPushItems", "p.KidStack = appendSpend(p.Parser, p.KidStack, items)", "p.unitsSized(len(items))\n\t\tp.KidStack = appendSpend(p.Parser, p.KidStack, items)"},
+	{"concat pushes no elements", "action_value.go", "ActionPushAll", "p.KidStack = p.appendElems(", "_ = p.appendElems("},
+	{"concat takes a value that is not a list", "action_exec.go", "ActionItems", "if ok {", "if ok || true {"},
+	{"concat counts the elements it pushes", "action_value.go", "ActionPushAll", "p.KidStack = p.appendElems(p.KidStack, r)", "p.unitsSized(r.Size()); p.KidStack = p.appendElems(p.KidStack, r)"},
+	{"typed concat pushes no elements", "action_value_lib.go", "ActionPushAll", "p.KidStack = appendSpend(", "_ = appendSpend("},
+	{"typed concat counts the elements it pushes", "action_value_lib.go", "ActionPushAll", "p.KidStack = appendSpend(p.Parser, p.KidStack, items)", "p.unitsSized(len(items)); p.KidStack = appendSpend(p.Parser, p.KidStack, items)"},
 	{"concat takes any value", "action_exec.go", "ActionItems", "return items, p.actionError(12, v, any(fn), 0, 0)", "return items, nil"},
 	{"the text of a string is empty", "action_exec.go", "ActionText", "return x.(string), nil", "return \"\", nil"},
 	{"a list value converts", "action_exec.go", "ActionConvert", "if ok {\n\t\tif ", "if ok {\n\t\tif true || "},
@@ -69,9 +70,9 @@ var goMutants = []goMutant{
 	{"the end of a hull is the earliest", "action_exec.go", "ActionHull", "ee > hi", "ee < hi"},
 	{"a later element replaces the range of a hull", "action_exec.go", "ActionHull", "if first || es < lo {", "if true {"},
 	{"an empty hull is not at the start of the rule", "action_exec.go", "ActionHull", "lo := rs", "lo := 0"},
-	{"foldr passes the elements from the first", "action_exec.go", "ActionItemAt", "if right {", "if false {"},
-	{"the folds pass the elements in each other's order", "action_exec.go", "ActionItemAt", "if right {", "if !right {"},
-	{"an iteration passes a box", "action_exec.go", "ActionItemAt", "return UnboxNode(items[i])", "return items[i]"},
+	// The generated loops of the folds choose the order and open the boxes (TestActionIterationsDetectBrokenTargets).
+	{"a reader reads the elements from the last", "action_value.go", "ActionElem", "return r.elems[i]", "return r.elems[len(r.elems)-1-i]"},
+	{"a reader reads the first element only", "action_value.go", "ActionElem", "return r.elems[i]", "return r.elems[0]"},
 	{"filter takes a result that is not a bool", "action_exec.go", "ActionFilterKeep", "if valKind(v) != 3 {", "if valKind(v) == 0 {"},
 	{"filter drops what it keeps", "action_exec.go", "ActionFilterKeep", "return v.(bool), nil", "return !v.(bool), nil"},
 	{"an element of a list counts no unit", "action_exec.go", "actionElemsConform", "p.unitsSized(1)", ""},
@@ -102,13 +103,21 @@ func TestPrintedOperatorMutants(t *testing.T) {
 		if m.file == "action_value.go" || m.fn == "memberKind" {
 			heads = []string{"func "}
 		}
+		switch {
+		case m.file == "action_value_lib.go":
+			heads = []string{"func (p *TParser) "}
+		case m.fn == "ActionPushAll" || m.fn == "ActionElem":
+			heads = []string{"func (p *Parser) "}
+		}
 		if m.file == "budget.go" || m.file == "value_spend.go" || m.file == "lib.go" || m.fn == "strAdd" {
 			heads = []string{"func (p *Parser) "}
 		}
 		if strings.Contains(m.old, "UnboxValue") || strings.Contains(m.old, "UnboxNode") {
 			heads = heads[:1] // a typed value is never boxed
 		}
-		if strings.Contains(m.old, "(p.Parser,") {
+		if m.file == "action_value_lib.go" {
+			// The head is that of the typed library above.
+		} else if strings.Contains(m.old, "(p.Parser,") {
 			heads = heads[1:] // the typed library passes its embedded parser
 		} else if strings.Contains(m.old, "Spend(p,") {
 			heads = heads[:1]

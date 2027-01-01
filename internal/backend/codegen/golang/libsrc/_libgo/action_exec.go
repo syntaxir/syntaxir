@@ -393,45 +393,19 @@ func (p *Parser) ActionPush(c *ActCtx, fn string, v any) any {
 	return p.actionError(11, v, any(fn), 0, 0)
 }
 
-// ActionPushItems pushes the elements of v, an argument of the built-in function fn that concatenates lists, as the
-// next elements of the list that fn makes in c: none for nil, and those of a list or a tuple as they are. Any other value
-// fails and pushes nothing.
-// ActionPushItems is for generated parsers; not a stable API.
-//
-// Printed from Exec IR function pushItems of internal/ir/code/exec/compose.
-func (p *Parser) ActionPushItems(c *ActCtx, fn string, v any) any {
-	items, ok := p.valItems(v)
-	if ok {
-		p.KidStack = appendSpend(p, p.KidStack, items)
-		return nil
-	}
-	return p.actionError(12, v, any(fn), 0, 0)
-}
-
-// ActionItems returns the elements of v, an argument of the built-in function fn that takes a list: none for nil,
-// and those of a list or a tuple. Any other value fails.
+// ActionItems returns a reader of the elements of v, an argument of the built-in function fn that takes a list: none for
+// nil, and those of a list or a tuple. Any other value fails. It places no element: map, filter, foldl and foldr read each
+// element at the step that counts it (reader.at, reader.fromEnd), and concat checks every argument, in order, before it
+// pushes the elements of the first (act.pushAll), so that a failure leaves no work behind that no unit counted.
 // ActionItems is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function items of internal/ir/code/exec/compose.
-func (p *Parser) ActionItems(fn string, v any) ([]*valueimpl.Node, any) {
-	items, ok := p.valItems(v)
+func (p *Parser) ActionItems(fn string, v any) (ElemReader, any) {
+	items, ok := openReader(v)
 	if ok {
 		return items, nil
 	}
 	return items, p.actionError(12, v, any(fn), 0, 0)
-}
-
-// ActionItemAt returns the element that a built-in function iterating over items (map, filter, foldl, foldr) passes to
-// its function at step i, with a box opened: element i, or element i from the end if right (foldr). It costs
-// nothing; the loop takes the step (seq.step) before it, so that itemAt stays small enough for a target to inline.
-// ActionItemAt is for generated parsers; not a stable API.
-//
-// Printed from Exec IR function itemAt of internal/ir/code/exec/compose.
-func (p *Parser) ActionItemAt(items []*valueimpl.Node, i int, right bool) any {
-	if right {
-		return UnboxNode(items[len(items)-1-i])
-	}
-	return UnboxNode(items[i])
 }
 
 // ActionFilterKeep returns whether filter keeps an element for which its function returned v. A v that is not a bool fails.
@@ -550,7 +524,7 @@ func (p *Parser) ActionMade(c *ActCtx, n *valueimpl.Node, first bool) {
 }
 
 // ActionHull makes the tuple value, if tuple, or the list value of the elements kids in c, which it takes over, and
-// gives it its range: the one that covers the ranges that the elements add (seq.span), and the empty range at the start
+// gives it its range: the one that covers the ranges that the elements add (elem.span), and the empty range at the start
 // of the build range of c (act.span) if none adds one. It counts no compute unit: the code that gathered the elements
 // counts them. The value model does not show the range of a list or a tuple, but a struct that holds one covers it.
 // ActionHull is for generated parsers; not a stable API.
@@ -580,15 +554,15 @@ func (p *Parser) ActionHull(c *ActCtx, tuple bool, kids []*valueimpl.Node) *valu
 	return n
 }
 
-// ActionEnter begins the evaluation of the body of a map or filter lambda for element i of items: the build range of c
-// (act.span) becomes the range that the element adds (seq.span), and stays as it is for an element that adds none. It
+// ActionEnter begins the evaluation of the body of a map or filter lambda for the element e: the build range of c
+// (act.span) becomes the range that the element adds (elem.span), and stays as it is for an element that adds none. It
 // returns the build range before, which act.setSpan restores after the body.
 // ActionEnter is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function enter of internal/ir/code/exec/compose.
-func (p *Parser) ActionEnter(c *ActCtx, items []*valueimpl.Node, i int) (int, int) {
+func (p *Parser) ActionEnter(c *ActCtx, e *valueimpl.Node) (int, int) {
 	rs, re := c.span()
-	es, ee, has := c.elemSpan(items[i])
+	es, ee, has := c.elemSpan(e)
 	if has {
 		c.setSpan(es, ee)
 	}
@@ -733,10 +707,10 @@ func (p *Parser) actionElemsConform(t *FieldType, n *valueimpl.Node) bool {
 		return true
 	}
 	r := readerOf(n)
-	count := r.size()
+	count := r.Size()
 	for j = 0; j < count; j++ {
 		p.unitsSized(1)
-		if !p.ActionConforms(t, UnboxNode(p.readElem(&r, j))) {
+		if !p.ActionConforms(t, UnboxNode(p.ActionElem(r, j))) {
 			return false
 		}
 	}
@@ -751,13 +725,13 @@ func (p *Parser) actionElemsConform(t *FieldType, n *valueimpl.Node) bool {
 func (p *Parser) actionTupleConform(t *FieldType, n *valueimpl.Node) bool {
 	var j int
 	r := readerOf(n)
-	count := r.size()
+	count := r.Size()
 	if count != len(t.Alts) {
 		return false
 	}
 	for j = 0; j < count; j++ {
 		p.unitsSized(1)
-		if !p.ActionConforms(t.Alts[j], UnboxNode(p.readElem(&r, j))) {
+		if !p.ActionConforms(t.Alts[j], UnboxNode(p.ActionElem(r, j))) {
 			return false
 		}
 	}
@@ -990,23 +964,10 @@ func (p *TParser) ActionPush(c *TActCtx, fn string, v any) any {
 	return p.actionError(11, v, any(fn), 0, 0)
 }
 
-// ActionPushItems pushes the elements of v, an argument of the built-in function fn that concatenates lists, as the
-// next elements of the list that fn makes in c: none for nil, and those of a list or a tuple as they are. Any other value
-// fails and pushes nothing.
-// ActionPushItems is for generated parsers; not a stable API.
-//
-// Printed from Exec IR function pushItems of internal/ir/code/exec/compose.
-func (p *TParser) ActionPushItems(c *TActCtx, fn string, v any) any {
-	items, ok := tvalItems(v)
-	if ok {
-		p.KidStack = appendSpend(p.Parser, p.KidStack, items)
-		return nil
-	}
-	return p.actionError(12, v, any(fn), 0, 0)
-}
-
-// ActionItems returns the elements of v, an argument of the built-in function fn that takes a list: none for nil,
-// and those of a list or a tuple. Any other value fails.
+// ActionItems returns a reader of the elements of v, an argument of the built-in function fn that takes a list: none for
+// nil, and those of a list or a tuple. Any other value fails. It places no element: map, filter, foldl and foldr read each
+// element at the step that counts it (reader.at, reader.fromEnd), and concat checks every argument, in order, before it
+// pushes the elements of the first (act.pushAll), so that a failure leaves no work behind that no unit counted.
 // ActionItems is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function items of internal/ir/code/exec/compose.
@@ -1016,19 +977,6 @@ func (p *TParser) ActionItems(fn string, v any) ([]any, any) {
 		return items, nil
 	}
 	return items, p.actionError(12, v, any(fn), 0, 0)
-}
-
-// ActionItemAt returns the element that a built-in function iterating over items (map, filter, foldl, foldr) passes to
-// its function at step i, with a box opened: element i, or element i from the end if right (foldr). It costs
-// nothing; the loop takes the step (seq.step) before it, so that itemAt stays small enough for a target to inline.
-// ActionItemAt is for generated parsers; not a stable API.
-//
-// Printed from Exec IR function itemAt of internal/ir/code/exec/compose.
-func (p *TParser) ActionItemAt(items []any, i int, right bool) any {
-	if right {
-		return items[len(items)-1-i]
-	}
-	return items[i]
 }
 
 // ActionFilterKeep returns whether filter keeps an element for which its function returned v. A v that is not a bool fails.
@@ -1147,7 +1095,7 @@ func (p *TParser) ActionMade(c *TActCtx, n TVal, first bool) {
 }
 
 // ActionHull makes the tuple value, if tuple, or the list value of the elements kids in c, which it takes over, and
-// gives it its range: the one that covers the ranges that the elements add (seq.span), and the empty range at the start
+// gives it its range: the one that covers the ranges that the elements add (elem.span), and the empty range at the start
 // of the build range of c (act.span) if none adds one. It counts no compute unit: the code that gathered the elements
 // counts them. The value model does not show the range of a list or a tuple, but a struct that holds one covers it.
 // ActionHull is for generated parsers; not a stable API.
@@ -1177,15 +1125,15 @@ func (p *TParser) ActionHull(c *TActCtx, tuple bool, kids []any) TVal {
 	return n
 }
 
-// ActionEnter begins the evaluation of the body of a map or filter lambda for element i of items: the build range of c
-// (act.span) becomes the range that the element adds (seq.span), and stays as it is for an element that adds none. It
+// ActionEnter begins the evaluation of the body of a map or filter lambda for the element e: the build range of c
+// (act.span) becomes the range that the element adds (elem.span), and stays as it is for an element that adds none. It
 // returns the build range before, which act.setSpan restores after the body.
 // ActionEnter is for generated parsers; not a stable API.
 //
 // Printed from Exec IR function enter of internal/ir/code/exec/compose.
-func (p *TParser) ActionEnter(c *TActCtx, items []any, i int) (int, int) {
+func (p *TParser) ActionEnter(c *TActCtx, e any) (int, int) {
 	rs, re := c.span()
-	es, ee, has := c.elemSpan(items[i])
+	es, ee, has := c.elemSpan(e)
 	if has {
 		c.setSpan(es, ee)
 	}

@@ -6,7 +6,7 @@ import (
 	sxirinput "syntaxir.dev/sxir/pkg/runtime/input"
 )
 
-// elemSpanByInterface is the operation seq.span read only through TVal, as the typed library read it
+// elemSpanByInterface is the operation elem.span read only through TVal, as the typed library read it
 // before it matched its own nodes by their concrete types.
 func elemSpanByInterface(c *TActCtx, it any) (int, int, bool) {
 	switch t := it.(type) {
@@ -20,7 +20,7 @@ func elemSpanByInterface(c *TActCtx, it any) (int, int, bool) {
 	return 0, 0, false
 }
 
-// TestTypedElemSpanConcreteNodes is the proof that the concrete-type cases of the typed seq.span agree with
+// TestTypedElemSpanConcreteNodes is the proof that the concrete-type cases of the typed elem.span agree with
 // the operation read through TVal for every kind of element: match cells (with and without a range),
 // sequences, error and missing values, the scalars that add the build range, before and after setSpan, and the
 // values that add none. ActionHull and ActionEnter, which read it, then give the hull and the lambda range
@@ -46,7 +46,7 @@ func TestTypedElemSpanConcreteNodes(t *testing.T) {
 			s, e, has := c.elemSpan(it)
 			ws, we, whas := elemSpanByInterface(c, it)
 			if s != ws || e != we || has != whas {
-				t.Errorf("built %v, element %d (%T): seq.span (%d, %d, %v), want (%d, %d, %v)", built, i, it, s, e, has, ws, we, whas)
+				t.Errorf("built %v, element %d (%T): elem.span (%d, %d, %v), want (%d, %d, %v)", built, i, it, s, e, has, ws, we, whas)
 			}
 		}
 	}
@@ -66,7 +66,7 @@ func TestTypedElemSpanConcreteNodes(t *testing.T) {
 	c = &TActCtx{P: p, Start: 20, End: 30}
 	items := []any{p.NewMatch(8, 9, "y", true), p.NewNode(TypeListValue, 5, 6, nil, false)}
 	for i, want := range [][2]int{{8, 9}, {5, 6}} {
-		rs, re := p.ActionEnter(c, items, i)
+		rs, re := p.ActionEnter(c, items[i])
 		if s, e := c.span(); s != want[0] || e != want[1] || rs != 20 || re != 30 {
 			t.Errorf("enter element %d: range (%d, %d) from (%d, %d), want (%d, %d) from (20, 30)", i, s, e, rs, re, want[0], want[1])
 		}

@@ -753,9 +753,9 @@ func (p *Parser) TextEqualLogical(l, r string) bool {
 // map visits and those of the list it builds.
 //
 // NewListLogical is for generated parsers; not a stable API.
-func (c *ActCtx) NewListLogical(items []*valueimpl.Node) *valueimpl.Node {
-	c.P.unitsSized(2 * len(items))
-	return c.NewList(items)
+func (c *ActCtx) NewListLogical(r ElemReader) *valueimpl.Node {
+	c.P.unitsSized(2 * r.Size())
+	return c.NewList(r)
 }
 
 // NewListLogical is the typed NewList that counts as ActCtx.NewListLogical does.

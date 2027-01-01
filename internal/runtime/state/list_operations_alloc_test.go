@@ -9,7 +9,7 @@ import (
 
 // TestListOperationsAllocateNoShifter checks that the list operations of the engine, which are its copy of
 // those of the library of generated parsers, make no shifter per call: on a flat list at distance 0, where
-// no element is shifted and the slice is the node's own, valItems and a reader of the elements allocate nothing. The
+// no element is shifted, opening a reader and reading the elements with it allocate nothing. The
 // reads at a distance and of chunked lists go through the same element operations, whose test
 // (TestElemsAtKeepNoShifter of the value implementation) holds them to keeping no shifter.
 func TestListOperationsAllocateNoShifter(t *testing.T) {
@@ -24,11 +24,11 @@ func TestListOperationsAllocateNoShifter(t *testing.T) {
 		name string
 		op   func() int
 	}{
-		{"valItems", func() int { items, _ := p.valItems(list); return len(items) }},
+		{"openReader", func() int { r, _ := openReader(list); return r.Size() }},
 		{"reader", func() int {
 			r, read := readerOf(list), 0
-			for i := range r.size() {
-				if p.readElem(&r, i) != nil {
+			for i := range r.Size() {
+				if p.ActionElem(r, i) != nil {
 					read++
 				}
 			}

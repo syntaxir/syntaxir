@@ -24,28 +24,29 @@ func action(c Act) (Datum, Fail) {
     return null(Datum), tf3
   }
   let tj4 = 0
-  loop each5 while (tj4 < seq.len(ti3)); post tj4 = (tj4 + 1) {
-    let tbs6, tbe7 = enter(c, ti3, tj4)
-    let tp8 = itemAt(ti3, tj4, false)
-    let tv9, tf9 = member(c, 4, val.unbox(tp8), action.name([$f]), action.field([f of $f]))
-    if (tf9 != null(Fail)) {
-      return null(Datum), tf9
+  loop each5 while (tj4 < reader.len(ti3)); post tj4 = (tj4 + 1) {
+    let te6 = reader.at(ti3, tj4)
+    let tp7 = elem.value(te6)
+    let tbs8, tbe9 = enter(c, te6)
+    let tv10, tf10 = member(c, 4, val.unbox(tp7), action.name([$f]), action.field([f of $f]))
+    if (tf10 != null(Fail)) {
+      return null(Datum), tf10
     }
-    let tv10 = tv9
-    let tf11 = push(c, action.name([map]), tv10)
-    if (tf11 != null(Fail)) {
-      return null(Datum), tf11
+    let tv11 = tv10
+    let tf12 = push(c, action.name([map]), tv11)
+    if (tf12 != null(Fail)) {
+      return null(Datum), tf12
     }
-    act.setSpan(c, tbs6, tbe7)
+    act.setSpan(c, tbs8, tbe9)
   }
-  let tk12 = action.elemsAbove(tm1)
-  let tn13 = hull(c, false, tk12)
-  let tf14 = action.fromObj(tn13)
-  let tn15 = action.struct([Record{Fields}])
-  let tfirst16 = true
-  action.setField([Fields], tn15, tf14)
-  tfirst16 = cover(tn15, tf14, tfirst16)
-  made(c, tn15, tfirst16)
-  return action.fromObj(tn15), null(Fail)
+  let tk13 = action.elemsAbove(tm1)
+  let tn14 = hull(c, false, tk13)
+  let tf15 = action.fromObj(tn14)
+  let tn16 = action.struct([Record{Fields}])
+  let tfirst17 = true
+  action.setField([Fields], tn16, tf15)
+  tfirst17 = cover(tn16, tf15, tfirst17)
+  made(c, tn16, tfirst17)
+  return action.fromObj(tn16), null(Fail)
 }
 

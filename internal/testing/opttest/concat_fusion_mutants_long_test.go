@@ -22,15 +22,11 @@ func TestConcatFusionMutantsFail(t *testing.T) {
 	const gen = "syntaxir.dev/sxir/internal/backend/codegen/common"
 	perElement := mutanttest.Edit{File: "internal/middleend/actionlower/action.go",
 		Old: "l.unbuilt(b, func() { l.mapPush(b, list, call.Args[1].(*ir.Lambda)) })",
-		New: `items := l.fallible(b, "ti", code.C("items", imm(action.OpActionName, "map"), list))
-			l.loop(b, items, func(b *code.Builder, i code.Expr) {
-				l.element(b, items, i, func() {
-					v := l.call(b, call.Args[1].(*ir.Lambda), code.C("itemAt", items, i, code.BoolC(false)))
-					if l.visits {
-						b.Do("seq.step")
-					}
-					l.check(b, code.C("push", code.L(CtxParam), imm(action.OpActionName, "map"), v))
-				})
+		New: `l.each(b, l.items(b, "map", list), call.Args[1].(*ir.Lambda), func(b *code.Builder, _, v code.Expr) {
+				if l.visits {
+					b.Do("seq.step")
+				}
+				l.check(b, code.C("push", code.L(CtxParam), imm(action.OpActionName, "map"), v))
 			})`}
 	before := mutanttest.Edit{File: "internal/middleend/actionlower/action.go",
 		Old: "\t\t\tl.pushes(b, \"list\", vals)\n\t\t\tif l.visits {\n",

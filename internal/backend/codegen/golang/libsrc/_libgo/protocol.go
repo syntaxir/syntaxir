@@ -34,7 +34,9 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // resumed repetition of a Document parse reuses by spans: generated code calls ResumeTake, which returns how many
 // elements the run took, in place of ResumeNext, which handed out their values one at a time, and builds the list of
 // a resumed repetition with ResumeList, whose list shares the spans with the record of the run (record 081).
-// ResumeStart takes whether the repetition builds a list. Generated code of version 135 uses these, so it does not
+// ResumeStart takes whether the repetition builds a list. An action reads a list element by element: ActionItems returns
+// an ElemReader, whose elements ActionElem places one at a time, ActionPushAll, NewList and NewListLogical take one, and
+// ActionItemAt and ActionPushItems are gone. Generated code of version 135 uses these, so it does not
 // build against the library of an earlier version. The node representation gains the elements of the records (Parts
 // and PartsBuilder), which the library uses and generated code does not.
 // Version 127 adds the

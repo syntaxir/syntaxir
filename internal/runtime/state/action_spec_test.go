@@ -16,7 +16,7 @@ var actionOpNames = map[string]ActionOp{
 	"FROMT": TFromT, "NOT": TNot, "LT": TLt, "ADD": TAdd, "EQN": TEqN, "ISNIL": TIsNil,
 	"MEMBER": TMember, "UNARY": TUnary, "BINARY": TBinary, "LOGIC": TLogic, "TEXT": TText,
 	"TEXTEQ": TTextEq, "LENGTH": TLength, "CONVERT": TConvert, "CONFORMS": TConforms,
-	"CASTERR": TCastErr, "KIDS": TKids, "PUSH": TPush, "PUSHALL": TPushAll, "ABOVE": TAbove,
+	"CASTERR": TCastErr, "KIDS": TKids, "PUSH": TPush, "PUSHALL": TPushAll, "ELEMAT": TElemAt,
 	"HULL": THull, "ITEMS": TItems, "ITEMAT": TItemAt, "SEQLEN": TSeqLen, "STEP": TStep,
 	"KEEP": TKeep, "FILTER": TFilter, "COPY": TCopy, "STRUCT": TStruct, "SETFIELD": TSetField,
 	"COVER": TCover, "MADE": TMade, "JUMP": TJump, "JUMPF": TJumpF, "RET": TRet, "RETERR": TRetErr,

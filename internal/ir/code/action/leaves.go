@@ -36,7 +36,6 @@ const (
 	OpActionFromObj      = "action.fromObj"
 	OpActionCopyList     = "action.copyList"
 	OpActionElemsAbove   = "action.elemsAbove"
-	OpActionKeep         = "action.keep"
 	OpActionKids         = "action.kids"
 	OpActionFieldOperand = "action.fieldOperand"
 	OpActionOperand      = "action.operand"
@@ -171,7 +170,7 @@ func DeclareLeaves(m *code.Module) {
 		Reads: reads, Writes: reads, Contract: "Returns whether the strings l and r are equal, comparing them as == compares two strings."})
 	op(&code.Op{Name: OpActionFromStr, ImmType: immTypes[OpActionFromStr], Params: []code.Param{code.P("s", str)}, Results: []code.Type{datum},
 		Contract: "Returns the string s as a value."})
-	obj, seq := code.THandle(Obj), code.THandle(Seq)
+	obj := code.THandle(Obj)
 	op(&code.Op{Name: OpActionFromObj, ImmType: immTypes[OpActionFromObj], Params: []code.Param{code.P("n", obj)}, Results: []code.Type{datum},
 		Contract: "Returns the struct, list value or tuple value n as a value."})
 	op(&code.Op{Name: OpActionStruct, ImmType: immTypes[OpActionStruct], Results: []code.Type{obj}, Reads: reads, Writes: reads, NoReturn: true, Imm: "the struct literal (New)",
@@ -179,8 +178,8 @@ func DeclareLeaves(m *code.Module) {
 	op(&code.Op{Name: OpActionSetField, ImmType: immTypes[OpActionSetField], Params: []code.Param{code.P("n", obj), code.P("v", datum)}, Reads: reads, Writes: reads, NoReturn: true,
 		Imm:      "the name of the field (a string)",
 		Contract: "Sets the field in Imm of the struct n, which an action expression is making, to v. A target that bounds the work charges for the fields it scans and the bytes of the names it compares."})
-	op(&code.Op{Name: OpActionCopyList, ImmType: immTypes[OpActionCopyList], Params: []code.Param{code.P("items", seq)}, Results: []code.Type{datum}, Reads: reads, Writes: reads,
-		Contract: "Returns a new list value of the elements items, which items returned, as they are; a target that bounds the work charges for copying them."})
+	op(&code.Op{Name: OpActionCopyList, ImmType: immTypes[OpActionCopyList], Params: []code.Param{code.P("r", code.THandle(Reader))}, Results: []code.Type{datum}, Reads: reads, Writes: reads,
+		Contract: "Returns a new list value of the elements that r reads, as they are; a target that bounds the work charges for copying them."})
 	m.AddHandle(Operand, Runtime, "An operand of a comparison: a value, or a string field read without making a value of it.")
 	operand := code.THandle(Operand)
 	op(&code.Op{Name: OpActionFieldOperand, ImmType: immTypes[OpActionFieldOperand], Params: []code.Param{code.P("x", datum)}, Results: []code.Type{operand, failT}, Reads: reads, Writes: []string{Runtime, Made},

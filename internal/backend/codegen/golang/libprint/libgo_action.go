@@ -16,7 +16,7 @@ const goActionsFile = "pkg/runtime/libgo/action_exec.go"
 // actionFuncs are the compositions of the operators of action expressions, in the order they are printed.
 var actionFuncs = []struct{ fn, name string }{
 	{"equal", "actionEqual"}, {"index", "actionIndex"}, {"binary", "actionBinary"}, {"unary", "actionUnary"}, {"logic", "actionLogic"},
-	{"member", "actionMember"}, {"push", "actionPush"}, {"pushItems", "actionPushItems"}, {"items", "actionItems"}, {"itemAt", "actionItemAt"}, {"filterKeep", "actionFilterKeep"}, {"length", "actionLength"}, {"text", "actionText"},
+	{"member", "actionMember"}, {"push", "actionPush"}, {"items", "actionItems"}, {"filterKeep", "actionFilterKeep"}, {"length", "actionLength"}, {"text", "actionText"},
 	{"convert", "actionConvert"}, {"cover", "actionCover"}, {"made", "actionMade"}, {"hull", "actionHull"}, {"enter", "actionEnter"},
 	{"conforms", "actionConforms"}, {"valueConforms", "actionValueConforms"}, {"elemsConform", "actionElemsConform"},
 	{"tupleConform", "actionTupleConform"},
@@ -263,11 +263,11 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		return fmt.Sprintf("p.strCmp(%s, %s)", a[0], a[1]), true
 	case "str.eq":
 		return fmt.Sprintf("p.strEq(%s, %s)", a[0], a[1]), true
-	case "seq.items":
+	case "reader.open":
 		if typed {
 			return "tvalItems(" + a[0] + ")", true
 		}
-		return "p.valItems(" + a[0] + ")", true
+		return "openReader(" + a[0] + ")", true
 	case "seq.len":
 		return "len(" + a[0] + ")", true
 	case "list.open":
@@ -367,8 +367,13 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 			return fmt.Sprintf("%s.newSeq(%s, %s)", a[0], a[1], a[2]), true
 		}
 		return fmt.Sprintf("p.NewNodeElems(valueimpl.NewData(seqKind(%s), 0, 0, 0), %s)", a[1], a[2]), true
-	case "seq.span":
-		return fmt.Sprintf("%s.elemSpan(%s[%s])", a[0], a[1], a[2]), true
+	case "elem.span":
+		return fmt.Sprintf("%s.elemSpan(%s)", a[0], a[1]), true
+	case "elem.value":
+		if typed {
+			return a[0], true
+		}
+		return "UnboxNode(" + a[0] + ")", true
 	case "act.span":
 		return a[0] + ".span()", true
 	case "act.setSpan":
@@ -378,10 +383,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 	case "act.push":
 		return fmt.Sprintf("p.KidStack = append(p.KidStack, %s)", a[1]), true
 	case "act.pushAll":
-		if typed {
-			return fmt.Sprintf("p.KidStack = appendSpend(p.Parser, p.KidStack, %s)", a[1]), true
-		}
-		return fmt.Sprintf("p.KidStack = appendSpend(p, p.KidStack, %s)", a[1]), true
+		return "p.ActionPushAll(" + a[1] + ")", true
 	case "node.typeName":
 		if typed {
 			return "tnodeTypeOf(" + a[0] + ").name", true
@@ -398,10 +400,7 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		}
 		return fmt.Sprintf("%s.retype(%s)", a[1], a[0]), true
 	case "seq.at":
-		if typed {
-			return fmt.Sprintf("%s[%s]", a[0], a[1]), true
-		}
-		return fmt.Sprintf("UnboxNode(%s[%s])", a[0], a[1]), true
+		return fmt.Sprintf("%s[%s]", a[0], a[1]), true
 	case "ftype.kind":
 		return "int(" + a[0] + ".Kind)", true
 	case "ftype.elem":
@@ -434,12 +433,17 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 		if typed {
 			return "len(" + a[0] + ")", true
 		}
-		return a[0] + ".size()", true
+		return a[0] + ".Size()", true
 	case "reader.at":
 		if typed {
 			return fmt.Sprintf("%s[%s]", a[0], a[1]), true
 		}
-		return fmt.Sprintf("UnboxNode(p.readElem(&%s, %s))", a[0], a[1]), true
+		return fmt.Sprintf("p.ActionElem(%s, %s)", a[0], a[1]), true
+	case "reader.fromEnd":
+		if typed {
+			return fmt.Sprintf("%s[len(%[1]s)-1-%s]", a[0], a[1]), true
+		}
+		return fmt.Sprintf("p.ActionElem(%s, %[1]s.Size()-1-%s)", a[0], a[1]), true
 	case "seq.step":
 		// The visit of an element that a cast examines, counted and checked before the examination.
 		return "p.unitsSized(1)", true
@@ -530,10 +534,6 @@ func engineValueOp(callee string, a []string) (string, bool) {
 		return a[0] + ".(bool)", true
 	case "val.fail":
 		return fmt.Sprintf("p.actionError(%s, %s, %s, %s, %s)", a[0], a[1], a[2], a[3], a[4]), true
-	case "seq.items":
-		return "p.valItems(" + a[0] + ")", true
-	case "seq.at":
-		return fmt.Sprintf("nodes.UnboxNode(%s[%s])", a[0], a[1]), true
 	case "list.open":
 		return "valOpen(" + a[0] + ")", true
 	case "list.len":
@@ -571,8 +571,8 @@ func engineValueOp(callee string, a []string) (string, bool) {
 		return fmt.Sprintf("setSpan(%s, %s, %s)", a[0], a[1], a[2]), true
 	case "val.seq":
 		return fmt.Sprintf("p.NewNodeElems(valueimpl.NewData(seqKind(%s), 0, 0, 0), %s)", a[1], a[2]), true
-	case "seq.span":
-		return fmt.Sprintf("%s.elemSpan(%s[%s])", a[0], a[1], a[2]), true
+	case "elem.value":
+		return "nodes.UnboxNode(" + a[0] + ")", true
 	case "act.span":
 		return a[0] + ".span()", true
 	case "act.setSpan":
@@ -581,8 +581,6 @@ func engineValueOp(callee string, a []string) (string, bool) {
 		return fmt.Sprintf("%s.made(%s)", a[0], a[1]), true
 	case "act.push":
 		return fmt.Sprintf("p.KidStack = append(p.KidStack, %s)", a[1]), true
-	case "act.pushAll":
-		return fmt.Sprintf("p.KidStack = appendSpend(p, p.KidStack, %s)", a[1]), true
 	case "node.typeName":
 		return a[0] + "[0].Type", true
 	case "node.shape":
@@ -591,8 +589,6 @@ func engineValueOp(callee string, a []string) (string, bool) {
 		return fmt.Sprintf("%s.Type() == %s.Name", a[0], a[1]), true
 	case "node.isMissing":
 		return a[0] + ".Type() == valueimpl.TypeMissing", true
-	case "reader.at":
-		return fmt.Sprintf("nodes.UnboxNode(p.readElem(&%s, %s))", a[0], a[1]), true
 	case "node.hasBase":
 		return "nodes.HasBase(" + a[0] + ")", true
 	case "node.convert":

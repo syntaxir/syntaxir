@@ -4,7 +4,7 @@ package common_test
 // Its functions call the compositions that generated parsers print from Exec IR (the action methods of
 // the parser) as the lowered action expressions do under limit controls: a list or a tuple pushes its elements on
 // kidStack and ends with actionHullLogical, which counts a unit for each, a struct sets its fields and covers
-// their ranges, and an iteration reads the items and steps through them with actionItemAt, counting a unit for
+// their ranges, and an iteration reads the items and opens the box of each, counting a unit for
 // each element it visits. A failure that a composition returns is thrown as FxError,
 // which the scripts report.
 const tsCompose = `
@@ -57,7 +57,7 @@ function fxFold(c: p.Actx, fn: string, right: boolean, acc: p.Value, list: p.Val
   const items = fxItems(c, fn, list);
   for (let i = 0; i < items.length; i++) {
     c.p.units++;
-    acc = f(acc, c.p.actionItemAt(items, i, right));
+    acc = f(acc, p.unboxValue(items[right ? items.length - 1 - i : i]!));
   }
   return acc;
 }
@@ -66,7 +66,7 @@ function fxMap(c: p.Actx, list: p.Value, f: (item: p.Value) => p.Value): p.Value
   const items = fxItems(c, "map", list);
   for (let i = 0; i < items.length; i++) {
     c.p.units++;
-    fxPush(c, "map", f(c.p.actionItemAt(items, i, false)));
+    fxPush(c, "map", f(p.unboxValue(items[i]!)));
   }
   return c.p.actionHullLogical(c, false, c.p.kids(base));
 }
@@ -75,7 +75,7 @@ function fxFilter(c: p.Actx, list: p.Value, f: (item: p.Value) => p.Value): p.Va
   const items = fxItems(c, "filter", list);
   for (let i = 0; i < items.length; i++) {
     c.p.units++;
-    if (fxValue(c.p.actionFilterKeep(f(c.p.actionItemAt(items, i, false))))) {
+    if (fxValue(c.p.actionFilterKeep(f(p.unboxValue(items[i]!))))) {
       c.p.kidStack.push(items[i]!);
     }
   }

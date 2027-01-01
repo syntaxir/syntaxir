@@ -29,7 +29,7 @@ func TestActionIndexMutants(t *testing.T) {
 	}{
 		{"an index materializes the elements", mutanttest.Edit{File: "internal/runtime/state/action_value.go",
 			Old: "e, ed := D(l.list).Elem(i)\n\treturn p.shift(e, l.dist+ed)",
-			New: "items, _ := p.valItems(l.list)\n\treturn p.shift(items[i], l.dist)"}},
+			New: "items := p.appendReader(nil, readerOf(l.list))\n\treturn p.shift(items[i], l.dist)"}},
 		{"an index drops the distance of a shift object of the list", mutanttest.Edit{File: "internal/runtime/state/action_value.go",
 			Old: "return p.shift(e, l.dist+ed)", New: "return p.shift(e, ed)"}},
 		{"an index drops the distance of the path in a chunked list", mutanttest.Edit{File: "internal/runtime/state/action_value.go",

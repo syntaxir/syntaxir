@@ -107,7 +107,11 @@ func TestBudgetActionCollectionHelpersCountNoUnits(t *testing.T) {
 		name string
 		run  func(*state.EvalCtx) error
 	}{
-		{"newList", func(c *state.EvalCtx) error { _ = c.NewList(items); return nil }},
+		{"newList", func(c *state.EvalCtx) error {
+			r, err := c.P.ValueListItems("map", c.ListNode(items))
+			_ = c.NewList(r)
+			return err
+		}},
 		{"listNode", func(c *state.EvalCtx) error { _ = c.ListNode(items); return nil }},
 		{"local copy", func(c *state.EvalCtx) error { _ = c.Keep(); return nil }},
 	}

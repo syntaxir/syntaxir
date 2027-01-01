@@ -17,8 +17,9 @@ import (
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
-// TestEngineValueIterTable runs the iteration table (conform.IterCases) on the engine's compositions itemAt and
-// filterKeep (actionItemAt and actionFilterKeep, printed from Exec IR), as action expressions compiled and run by the engine, which run the loops of the lowered built-ins.
+// TestEngineValueIterTable runs the iteration table (conform.IterCases) on the engine's composition
+// filterKeep (actionFilterKeep, printed from Exec IR) and its instructions ITEMAT and ELEMAT, as action expressions
+// compiled and run by the engine, which run the loops of the lowered built-ins.
 func TestEngineValueIterTable(t *testing.T) {
 	for _, controlled := range []bool{false, true} {
 		prog := &state.SharedProgram{}

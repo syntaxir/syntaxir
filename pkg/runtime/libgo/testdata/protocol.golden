@@ -145,8 +145,8 @@ method (*ActCtx) ActionStruct(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, in
 method (*ActCtx) Cap(int) any
 method (*ActCtx) DropCreated()
 method (*ActCtx) Finish(any) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*ActCtx) NewList([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*ActCtx) NewListLogical([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*ActCtx) NewList(ElemReader) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*ActCtx) NewListLogical(ElemReader) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*ActCtx) RuleFailed(*Rule, any)
 method (*ActCtx) Var(int) any
 method (*BudgetControl) Check()
@@ -166,19 +166,19 @@ method (*Parser) ActionBinary(int, any, any) (any, any)
 method (*Parser) ActionConforms(*FieldType, any) bool
 method (*Parser) ActionConvert(*nodeTypeKinds, any) (any, any)
 method (*Parser) ActionCover(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, any, bool) bool
-method (*Parser) ActionEnter(*ActCtx, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) (int, int)
+method (*Parser) ActionElem(ElemReader, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) ActionEnter(*ActCtx, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) (int, int)
 method (*Parser) ActionFilterKeep(any) (bool, any)
 method (*Parser) ActionHull(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) ActionHullLogical(*ActCtx, bool, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
-method (*Parser) ActionItemAt([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int, bool) any
-method (*Parser) ActionItems(string, any) ([]*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, any)
+method (*Parser) ActionItems(string, any) (ElemReader, any)
 method (*Parser) ActionLength(any) (any, any)
 method (*Parser) ActionLogic(int, any) (bool, any)
 method (*Parser) ActionMade(*ActCtx, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) ActionMember(*ActCtx, int, any, string, string) (any, any)
 method (*Parser) ActionNodeType(string) *nodeTypeKinds
 method (*Parser) ActionPush(*ActCtx, string, any) any
-method (*Parser) ActionPushItems(*ActCtx, string, any) any
+method (*Parser) ActionPushAll(ElemReader)
 method (*Parser) ActionText(any) (string, any)
 method (*Parser) ActionUnary(int, any) (any, any)
 method (*Parser) Anchor(bool, ExpID) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
@@ -422,18 +422,17 @@ method (*TParser) ActionBinary(int, any, any) (any, any)
 method (*TParser) ActionConforms(*FieldType, any) bool
 method (*TParser) ActionConvert(uint16, any) (any, any)
 method (*TParser) ActionCover(TVal, any, bool) bool
-method (*TParser) ActionEnter(*TActCtx, []any, int) (int, int)
+method (*TParser) ActionEnter(*TActCtx, any) (int, int)
 method (*TParser) ActionFilterKeep(any) (bool, any)
 method (*TParser) ActionHull(*TActCtx, bool, []any) TVal
 method (*TParser) ActionHullLogical(*TActCtx, bool, []any) TVal
-method (*TParser) ActionItemAt([]any, int, bool) any
 method (*TParser) ActionItems(string, any) ([]any, any)
 method (*TParser) ActionLength(any) (any, any)
 method (*TParser) ActionLogic(int, any) (bool, any)
 method (*TParser) ActionMade(*TActCtx, TVal, bool)
 method (*TParser) ActionMember(*TActCtx, int, any, string, string) (any, any)
 method (*TParser) ActionPush(*TActCtx, string, any) any
-method (*TParser) ActionPushItems(*TActCtx, string, any) any
+method (*TParser) ActionPushAll([]any)
 method (*TParser) ActionText(any) (string, any)
 method (*TParser) ActionUnary(int, any) (any, any)
 method (*TParser) Anchor(bool, ExpID) (any, bool)
@@ -616,6 +615,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Start() int
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Text() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Type() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Value() any
+method (ElemReader) Size() int
 method (StackRange) Len() int
 method (TNest) Enter() (TNest, bool)
 method (TNest) Later(func(TNest))
@@ -635,6 +635,7 @@ type Class struct{ASCII [2]uint64; Wide []rune; Neg bool}
 type ClassStep struct{C *Class; ID ExpID}
 type Data = syntaxir.dev/sxir/pkg/runtime/value/impl.Data[syntaxir.dev/sxir/pkg/runtime/value/impl.Node]
 type Document struct{State *documentState}
+type ElemReader struct{}
 type Env struct{}
 type ExpID int32
 type ExpMark struct{}

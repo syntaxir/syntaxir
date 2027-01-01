@@ -79,8 +79,7 @@ component made
 
 component gathered
   // The elements gathered for the lists and tuples that action expressions make: a stack, on which
-  // act.push, act.pushAll and action.keep push, from which a list or a tuple takes its elements when it is made
-  // (action.elemsAbove), and from which action.dropKids drops the elements of an action expression that the parser abandons.
+  // act.push and act.pushAll push, from which a list or a tuple takes its elements when it is made (action.elemsAbove), and from which action.dropKids drops the elements of an action expression that the parser abandons.
 
 register pos int
   // The position of the parse in the input.
@@ -199,14 +198,14 @@ handle ExprState of suspended
   // The record of the suspended loop of an expression.
 
 handle Seq of value
-  // The elements of a list or a tuple, as seq.items returns them.
+  // The elements of a list or a tuple that an action expression makes, as action.elemsAbove returns them.
 
 handle List of value
   // An opened list or tuple, none of whose elements is placed, as list.open returns it.
 
 handle Reader of value
-  // A reader of the elements of a list or a tuple, as node.reader returns it. It may keep the place
-  // of its last read, which no result shows.
+  // A reader of the elements of a list or a tuple, as reader.open and node.reader return it. It may keep
+  // the place of its last read, which no result shows.
 
 handle Fail of value
   // The failure of an action expression, as val.fail makes it: a value of the target that the caller reports.
@@ -224,7 +223,7 @@ handle Str of value
   // A string of the target that is not a value, as text returns it.
 
 handle Elem of value
-  // An element of a list or a tuple that an action expression makes, as a Seq holds it.
+  // An element of a list or a tuple, as a Seq holds it and a Reader reads it.
 
 handle NodeType of value
   // A named node type, to which a conversion converts a value.
@@ -3749,13 +3748,6 @@ host op str.eq(l Datum, r Datum) bool
   requires:
     // l and r are strings.
 
-op seq.items(x Datum) (Seq, bool)
-  component value
-  cost <= 0
-  contract:
-    // Returns the elements of x and true if x is nil (no elements), a list or a tuple, and false otherwise.
-  law: pure: equal arguments give equal results
-
 op list.open(x Datum) (List, bool)
   component value
   cost <= 0
@@ -3768,8 +3760,7 @@ op list.len(list List) int
   component value
   cost <= 0
   contract:
-    // Returns the number of the elements of list: the number that seq.len returns for the elements seq.items returns
-    // for the value that list.open opened.
+    // Returns the number of the elements of list.
   requires:
     // list came from list.open, which returned true.
   law: pure: equal arguments give equal results
@@ -3778,8 +3769,7 @@ op list.at(list List, i int) Datum
   component value
   cost <= 0
   contract:
-    // Returns element i of list as a value, as seq.at returns element i of the elements that seq.items returns for
-    // the value that list.open opened: the value a box holds, and nil for a missing element. It places element i alone: in
+    // Returns element i of list as a value: the value a box holds, and nil for a missing element. It places element i alone: in
     // constant time for the elements of a flat list, and in time logarithmic in their number for a chunked list, which it
     // descends.
   requires:
@@ -4031,16 +4021,14 @@ op act.push(c Act, e Elem)
     // Pushes e on the elements gathered, as the next element of the innermost list or tuple that c is
     // making.
 
-op act.pushAll(c Act, items Seq)
+op act.pushAll(c Act, r Reader)
   component gathered
   writes gathered
   noreturn
   cost <= 0 + 1*seq_len
   contract:
-    // Pushes the elements of items in order, as act.push pushes each. A target that bounds the work charges one
-    // unit for each element it copies.
-  requires:
-    // items came from seq.items.
+    // Pushes the elements that r reads in order, as act.push pushes each (a box stays a box), onto the elements
+    // gathered and nowhere else. A target that bounds the work charges one unit for each element it copies.
 
 op action.kids() int
   component gathered
@@ -4073,17 +4061,6 @@ op action.elemsAbove(mark int) Seq
   requires:
     // mark came from action.kids and is at most the number of the elements gathered.
 
-op action.keep(items Seq, i int)
-  component gathered
-  writes gathered
-  noreturn
-  cost <= 0
-  contract:
-    // Pushes element i of items as it is (a box stays a box), as act.push pushes an element, as the next
-    // element of the list that filter makes.
-  requires:
-    // items came from seq.items, and i is at least 0 and less than the number of its elements.
-
 host op val.seq(c Act, tuple bool, kids Seq) Obj
   component value
   noreturn
@@ -4092,16 +4069,21 @@ host op val.seq(c Act, tuple bool, kids Seq) Obj
     // Returns a new tuple value if tuple and a new list value otherwise, made in c, whose elements are kids, which it
     // takes over, and whose range is empty. A target that bounds the work charges for the value it makes.
 
-op seq.span(c Act, items Seq, i int) (int, int, bool)
+op elem.span(c Act, e Elem) (int, int, bool)
   component value
   cost <= 0
   contract:
-    // Returns the start and the end of the range that element i of a list value or a tuple value being made in c
+    // Returns the start and the end of the range that the element e of a list value or a tuple value being made in c
     // adds to the range of the value, as ints, and true if it adds one, and false (and no meaningful range) if it adds none.
     // An element that is a node, a list, a tuple or a struct adds its own range. An int, a string or a bool adds the build
     // range of c (act.span), whatever range a target whose elements are nodes has given its box; nil adds none.
-  requires:
-    // items came from seq.items or is the element list of a value being made in c, and 0 <= i < seq.len(items).
+
+op elem.value(e Elem) Datum
+  component value
+  cost <= 0
+  contract:
+    // Returns the element e as a value: the value a box holds, and nil for a missing element.
+  law: pure: equal arguments give equal results
 
 op ftype.kind(t FType) int
   component value
@@ -4159,6 +4141,13 @@ op node.isMissing(n Obj) bool
   contract:
     // Reports whether n is the error value of a missing token. A target that has no missing tokens reports false.
 
+op reader.open(x Datum) (Reader, bool)
+  component value
+  cost <= 0
+  contract:
+    // Returns a reader of the elements of x and true if x is nil (no elements), a list or a tuple, and false otherwise.
+    // It places no element, so it takes constant time whatever the number of the elements.
+
 op node.reader(n Obj) Reader
   component value
   cost <= 0
@@ -4173,16 +4162,24 @@ op reader.len(r Reader) int
     // Returns the number of the elements that r reads.
   law: pure: equal arguments give equal results
 
-op reader.at(r Reader, i int) Datum
+op reader.at(r Reader, i int) Elem
   component value
   cost <= 0
   contract:
-    // Returns element i of the elements that r reads as a value: the value a box holds, and nil for a missing
-    // element. It places element i alone. Reads of the elements in order, from the first, take constant time each, amortized;
-    // any other read takes time logarithmic in their number.
+    // Returns element i of the elements that r reads. It places element i alone. Reads of the elements in order, from
+    // the first to the last or from the last to the first, take constant time each, amortized; any other read takes time
+    // logarithmic in their number. A caller that uses an element more than once reads it once and keeps it: another read may
+    // place it again.
   requires:
     // 0 <= i < reader.len(r).
-  law: pure: equal arguments give equal results
+
+op reader.fromEnd(r Reader, i int) Elem
+  component value
+  cost <= 0
+  contract:
+    // Returns element reader.len(r)-1-i of the elements that r reads, as reader.at returns it.
+  requires:
+    // 0 <= i < reader.len(r).
 
 host op seq.step()
   component value
@@ -4220,16 +4217,14 @@ op seq.len(items Seq) int
   cost <= 0
   contract:
     // Returns the number of elements.
-  requires:
-    // items came from seq.items.
 
-op seq.at(items Seq, i int) Datum
+op seq.at(items Seq, i int) Elem
   component value
   cost <= 0
   contract:
-    // Returns element i as a value: the value a box holds, and nil for a missing element.
+    // Returns element i.
   requires:
-    // items came from seq.items, and 0 <= i < seq.len(items).
+    // 0 <= i < seq.len(items).
 
 host op action.ctx() Act
   component host

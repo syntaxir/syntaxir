@@ -7,15 +7,15 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/conform"
 )
 
-// The push table (conform.PushCases) on the compositions push and pushItems of the node and the typed library
-// (ActionPush and ActionPushItems, printed from Exec IR), as a generated parser calls them for the
+// The push table (conform.PushCases) on the composition push of the node and the typed library (ActionPush, printed
+// from Exec IR), and on the composition items (ActionItems) with ActionPushAll, as a generated parser calls them for the
 // elements of list, map, a tuple literal and concat.
 
 func TestValuePushTable(t *testing.T) {
 	for _, controlled := range []bool{false, true} {
-		// The library's pushItems counts no unit: the code of an action counts the elements that concat
+		// The library's act.pushAll counts no unit: the code of an action counts the elements that concat
 		// builds itself (UNITSOF, units.items), which the action charge goldens check. So the table's units,
-		// which a target whose pushItems counts them charges, are not checked here, and under limit
+		// which a target whose act.pushAll counts them charges, are not checked here, and under limit
 		// controls the library must count nothing.
 		c, vals := nodeBuiltinFixture(controlled)
 		if err := conform.RunPushes("node", false, func(call, value string) (string, int, int) {
@@ -28,7 +28,7 @@ func TestValuePushTable(t *testing.T) {
 				if call == conform.CallPush {
 					c.fxPush(conform.PushFn(call), vals[value])
 				} else {
-					c.fxPushItems(vals[value])
+					c.fxPushAll(vals[value])
 				}
 				return nil
 			}, memberCanon)
@@ -64,7 +64,7 @@ func TestValuePushTable(t *testing.T) {
 				if call == conform.CallPush {
 					tc.fxPush(conform.PushFn(call), tvals[value])
 				} else {
-					tc.fxPushItems(tvals[value])
+					tc.fxPushAll(tvals[value])
 				}
 				return nil
 			}, tmemberCanon)

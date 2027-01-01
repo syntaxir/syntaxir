@@ -277,3 +277,29 @@ func TestActionLowersNoFunctionValue(t *testing.T) {
 		}
 	}
 }
+
+// TestActionConcatChecksBeforeCopying checks, for every target, that a lowered concat checks all its arguments before
+// it copies the elements of the first one: an argument that is no list then leaves no copies behind that no unit
+// counted.
+func TestActionConcatChecksBeforeCopying(t *testing.T) {
+	arg := func(v any) core.ActionExpr {
+		return &core.Builtin{Func: "text", Args: []core.ActionExpr{&core.Const{Value: v}}}
+	}
+	l, err := actionlower.Lower(&core.Builtin{Func: "concat", Args: []core.ActionExpr{arg(1), arg(2), arg(3)}}, actionlower.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := code.FuncString(l.Func)
+	if n := strings.Count(text, "items("); n != 3 {
+		t.Errorf("%d checks of an argument, want 3", n)
+	}
+	if n := strings.Count(text, "act.pushAll("); n != 3 {
+		t.Errorf("%d copies of an argument, want 3", n)
+	}
+	if strings.LastIndex(text, "items(") > strings.Index(text, "act.pushAll(") {
+		t.Error("an argument is checked after another is copied")
+	}
+	if t.Failed() {
+		t.Log(text)
+	}
+}

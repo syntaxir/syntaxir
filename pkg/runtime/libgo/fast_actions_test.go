@@ -8,7 +8,7 @@ import (
 )
 
 // TestFastListAndStruct checks that FastElems, FastList and FastStruct make the elements, the list and the struct that
-// the general operations of an action make: ActionPushItems, ActionHull, and ActionStruct with its fields set and the
+// the general operations of an action make: ActionItems with ActionPushAll, ActionHull, and ActionStruct with its fields set and the
 // range of the rule. The lists hold nodes in and out of the order of the input, boxes, which add the range of the rule
 // whatever range they hold, and nothing.
 func TestFastListAndStruct(t *testing.T) {
@@ -32,12 +32,13 @@ func TestFastListAndStruct(t *testing.T) {
 		if g, w := text(got), text(want); g != w {
 			t.Errorf("list %d: FastList makes %s, and ActionHull %s", i, g, w)
 		}
-		c := p.LineCtx(start, end)
-		if failure := p.ActionPushItems(c, "concat", got); failure != nil {
+		items, failure := p.ActionItems("concat", got)
+		if failure != nil {
 			t.Fatal(failure)
 		}
+		p.ActionPushAll(items)
 		if g, w := fmt.Sprint(FastElems(got)), fmt.Sprint(p.Kids(0)); g != w {
-			t.Errorf("list %d: FastElems returns %s, and ActionPushItems pushes %s", i, g, w)
+			t.Errorf("list %d: FastElems returns %s, and ActionPushAll pushes %s", i, g, w)
 		}
 	}
 	if got := FastElems(nil); len(got) != 0 {

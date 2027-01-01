@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// The push table: the compositions push and pushItems, which make the elements of a list or a tuple and push
-// them on the stack that gathers them, on the values of the fixture of the built-in table, and what they push
+// The push table: the composition push, and the composition items with the operation act.pushAll, which push the
+// elements of a list or a tuple on the stack that gathers them, on the values of the fixture of the built-in table, and what they push
 // in the canonical form of MemberCanon. Each target builds the fixture and calls its printed compositions; the
 // tests that do are the ones the mutants of that code name.
 
@@ -15,16 +15,16 @@ const (
 	// CallPush is the composition push for the built-in function list, which pushes x as an element: the
 	// canonical form of a box is "box " and that of the value it holds.
 	CallPush = "push"
-	// CallPushItems is the composition pushItems for the built-in function concat, which pushes the elements of
-	// x; the canonical form is that of a list of the elements it pushed.
-	CallPushItems = "pushItems"
+	// CallPushAll is what the built-in function concat does with an argument x: the composition items checks it, and
+	// act.pushAll pushes its elements; the canonical form is that of a list of the elements it pushed.
+	CallPushAll = "pushAll"
 )
 
 // PushCase is a call Call of the value Value of the fixture, which pushes Pushed elements and returns Want: the
-// canonical form of the element that CallPush pushed or of the list of those CallPushItems pushed, or "error: "
+// canonical form of the element that CallPush pushed or of the list of those CallPushAll pushed, or "error: "
 // and the text of the failure, which pushes none. A Want that ends with "..." is a prefix of a longer result.
 // Units is what a target that bounds the work charges for the call, or -1 where the table does not check it:
-// pushItems charges one unit for each element it pushes.
+// act.pushAll charges one unit for each element it pushes.
 type PushCase struct {
 	Call, Value, Want string
 	Pushed, Units     int
@@ -38,17 +38,17 @@ var PushCases = []PushCase{
 	{CallPush, BuiltinBool, "box true", 1, -1},
 	{CallPush, BuiltinPair, "[1, 2]", 1, 0},
 	{CallPush, BuiltinFunc, "error: list: elements must be values, got ...", 0, -1},
-	{CallPushItems, MemberNil, "[]", 0, 0},
-	{CallPushItems, MemberList, "[]", 0, 0},
-	{CallPushItems, BuiltinPair, "[1, 2]", 2, 2},
-	{CallPushItems, MemberInt, "error: concat: expected a list, got int", 0, -1},
-	{CallPushItems, BuiltinString, "error: concat: expected a list, got string", 0, -1},
+	{CallPushAll, MemberNil, "[]", 0, 0},
+	{CallPushAll, MemberList, "[]", 0, 0},
+	{CallPushAll, BuiltinPair, "[1, 2]", 2, 2},
+	{CallPushAll, MemberInt, "error: concat: expected a list, got int", 0, -1},
+	{CallPushAll, BuiltinString, "error: concat: expected a list, got string", 0, -1},
 }
 
 // PushFn is the name of the built-in function that a call of the push table passes to the composition, as the
 // text of its failure names it.
 func PushFn(call string) string {
-	if call == CallPushItems {
+	if call == CallPushAll {
 		return "concat"
 	}
 	return "list"

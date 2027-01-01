@@ -13,11 +13,11 @@ import (
 
 // What action expressions make, of the conformance suite on the TypeScript library: the elements gathered on the
 // parser's stack for lists and tuples, and the values made. The printer prints act.push, act.pushAll,
-// act.made, action.kids, action.created and the two drops, and the suite runs that printed code. It prints neither
-// action.elemsAbove nor action.keep: the TypeScript target of Exec IR (tsTarget.Op in
-// internal/backend/codegen/typescript/print/exec_lib.go) has no implementation of them and panics on them,
-// which print.OperationMethods reports as unprinted (TestTypeScriptConformancePrintedOps). The bindings run
-// those two on the library's own stack methods (kids, and the stack itself).
+// act.made, action.kids, action.created and the two drops, and the suite runs that printed code. It does not print
+// action.elemsAbove: the TypeScript target of Exec IR (tsTarget.Op in
+// internal/backend/codegen/typescript/print/exec_lib.go) has no implementation of it and panics on it,
+// which print.OperationMethods reports as unprinted (TestTypeScriptConformancePrintedOps). The binding runs
+// it on the library's own stack method (kids).
 
 type tsActionFamily struct {
 	name   string
@@ -44,7 +44,7 @@ func tsActionFree(controlled bool) []string {
 	if !controlled {
 		return nil
 	}
-	return []string{"act.pushAll", "action.dropKids", "action.elemsAbove", "action.keep", "action.dropCreated"}
+	return []string{"act.pushAll", "action.dropKids", "action.elemsAbove", "action.dropCreated"}
 }
 
 func TestTypeScriptConformanceAction(t *testing.T) {

@@ -376,7 +376,31 @@ func gathered(f *code.Func, plain func(code.Expr) (string, bool)) bool {
 // gather returns the statement that makes the list whose statements list begins with, and their number, or 0 if list
 // begins with no list of plain captures.
 func gather(list []code.Stmt, plain func(code.Expr) (string, bool)) (code.Stmt, int) {
-	mark, c := letOf(list[0], "action.kids")
+	// concat checks its arguments, which end the parse if they are no lists, before it pushes the elements of the first.
+	lists := map[string]string{} // the locals of the readers, with the captures whose elements they read
+	checked := func(i int) bool {
+		if i+1 >= len(list) {
+			return false
+		}
+		l, ok := list[i].(*code.Let)
+		if !ok || len(l.Names) != 2 {
+			return false
+		}
+		c, ok := l.Value.(*code.Call)
+		if !ok || c.Callee != "items" || !raises(list[i+1], l.Names[1]) {
+			return false
+		}
+		lists[l.Names[0]], ok = plain(c.Args[1])
+		return ok
+	}
+	first := 0
+	for checked(first) {
+		first += 2
+	}
+	if first == len(list) {
+		return nil, 0
+	}
+	mark, c := letOf(list[first], "action.kids")
 	if c == nil {
 		return nil, 0
 	}
@@ -393,7 +417,7 @@ func gather(list []code.Stmt, plain func(code.Expr) (string, bool)) (code.Stmt, 
 		return ok && l.Name == name
 	}
 	var d directList
-	for i := 1; i < len(list); i++ {
+	for i := first + 1; i < len(list); i++ {
 		if do, ok := list[i].(*code.Do); ok {
 			switch c := do.Call; c.Callee {
 			case "units.add":
@@ -409,6 +433,12 @@ func gather(list []code.Stmt, plain func(code.Expr) (string, bool)) (code.Stmt, 
 					return nil, 0
 				}
 				d.steps = append(d.steps, directStep{units: n, name: name, items: true})
+			case "act.pushAll":
+				items, ok := c.Args[1].(*code.Local)
+				if !ok || lists[items.Name] == "" {
+					return nil, 0
+				}
+				d.steps = append(d.steps, directStep{name: lists[items.Name], items: true})
 			default:
 				return nil, 0
 			}
@@ -427,22 +457,20 @@ func gather(list []code.Stmt, plain func(code.Expr) (string, bool)) (code.Stmt, 
 			}
 			return &code.Let{Names: []string{name}, Value: code.CI(opDirectList, d)}, i + 2
 		}
-		for _, callee := range []string{"push", "pushItems"} {
-			failure, c := letOf(list[i], callee)
-			if c == nil {
-				continue
-			}
-			name, ok := plain(c.Args[2])
-			if !ok || i+1 == len(list) || !raises(list[i+1], failure) {
-				return nil, 0
-			}
-			d.steps = append(d.steps, directStep{name: name, items: callee == "pushItems"})
+		if checked(i) {
 			i++
-			break
+			continue
 		}
-		if _, ok := list[i].(*code.If); !ok {
+		failure, c := letOf(list[i], "push")
+		if c == nil {
 			return nil, 0
 		}
+		name, ok := plain(c.Args[2])
+		if !ok || i+1 == len(list) || !raises(list[i+1], failure) {
+			return nil, 0
+		}
+		d.steps = append(d.steps, directStep{name: name})
+		i++
 	}
 	return nil, 0
 }

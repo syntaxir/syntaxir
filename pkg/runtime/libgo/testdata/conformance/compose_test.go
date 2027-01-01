@@ -1,15 +1,11 @@
 package libgo
 
-import (
-	"slices"
-
-	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
-)
+import "slices"
 
 // The tables call the compositions that generated parsers print from Exec IR (the Action functions of
 // action_exec.go) through these helpers, which compose them as the lowered action expressions do: a list or a tuple
 // pushes its elements on KidStack and ends with ActionHull, a struct sets its fields and covers their
-// ranges, and an iteration reads the items and steps through them with ActionItemAt. A failure that a
+// ranges, and an iteration reads the items and steps through them with ActionElem. A failure that a
 // composition returns is raised as a panic, which memberRead reports.
 
 // fxRaise raises the failure f of a composition.
@@ -68,14 +64,17 @@ func (c *ActCtx) fxMember(x any, name string) any {
 	return fxValue(c.P.ActionMember(c, kind, x, name, field))
 }
 
-func (c *ActCtx) fxItems(fn string, v any) []*valueimpl.Node { return fxValue(c.P.ActionItems(fn, v)) }
+func (c *ActCtx) fxItems(fn string, v any) ElemReader { return fxValue(c.P.ActionItems(fn, v)) }
 
-func (c *ActCtx) fxPushItems(v any) { fxRaise(c.P.ActionPushItems(c, "concat", v)) }
+func (c *ActCtx) fxPushAll(v any) { c.P.ActionPushAll(c.fxItems("concat", v)) }
 
 func (c *ActCtx) fxFold(fn string, right bool, acc, list any, f func(acc, item any) any) any {
 	items := c.fxItems(fn, list)
-	for i := range items {
-		acc = f(acc, c.P.ActionItemAt(items, i, right))
+	for i := range items.Size() {
+		if right {
+			i = items.Size() - 1 - i
+		}
+		acc = f(acc, UnboxNode(c.P.ActionElem(items, i)))
 	}
 	return acc
 }
@@ -83,8 +82,8 @@ func (c *ActCtx) fxFold(fn string, right bool, acc, list any, f func(acc, item a
 func (c *ActCtx) fxMap(list any, f func(item any) any) any {
 	base := len(c.P.KidStack)
 	items := c.fxItems("map", list)
-	for i := range items {
-		c.fxPush("map", f(c.P.ActionItemAt(items, i, false)))
+	for i := range items.Size() {
+		c.fxPush("map", f(UnboxNode(c.P.ActionElem(items, i))))
 	}
 	return c.listNode(c.P.Kids(base))
 }
@@ -92,9 +91,9 @@ func (c *ActCtx) fxMap(list any, f func(item any) any) any {
 func (c *ActCtx) fxFilter(list any, f func(item any) any) any {
 	base := len(c.P.KidStack)
 	items := c.fxItems("filter", list)
-	for i := range items {
-		if fxValue(c.P.ActionFilterKeep(f(c.P.ActionItemAt(items, i, false)))) {
-			c.P.KidStack = append(c.P.KidStack, items[i])
+	for i := range items.Size() {
+		if fxValue(c.P.ActionFilterKeep(f(UnboxNode(c.P.ActionElem(items, i))))) {
+			c.P.KidStack = append(c.P.KidStack, c.P.ActionElem(items, i))
 		}
 	}
 	return c.listNode(c.P.Kids(base))
@@ -117,12 +116,15 @@ func (c *TActCtx) fxMember(x any, name string) any {
 
 func (c *TActCtx) fxItems(fn string, v any) []any { return fxValue(c.P.ActionItems(fn, v)) }
 
-func (c *TActCtx) fxPushItems(v any) { fxRaise(c.P.ActionPushItems(c, "concat", v)) }
+func (c *TActCtx) fxPushAll(v any) { c.P.ActionPushAll(c.fxItems("concat", v)) }
 
 func (c *TActCtx) fxFold(fn string, right bool, acc, list any, f func(acc, item any) any) any {
 	items := c.fxItems(fn, list)
 	for i := range items {
-		acc = f(acc, c.P.ActionItemAt(items, i, right))
+		if right {
+			i = len(items) - 1 - i
+		}
+		acc = f(acc, items[i])
 	}
 	return acc
 }
@@ -131,7 +133,7 @@ func (c *TActCtx) fxMap(list any, f func(item any) any) any {
 	base := len(c.P.KidStack)
 	items := c.fxItems("map", list)
 	for i := range items {
-		c.fxPush("map", f(c.P.ActionItemAt(items, i, false)))
+		c.fxPush("map", f(items[i]))
 	}
 	return c.listNode(c.P.Kids(base))
 }
@@ -140,7 +142,7 @@ func (c *TActCtx) fxFilter(list any, f func(item any) any) any {
 	base := len(c.P.KidStack)
 	items := c.fxItems("filter", list)
 	for i := range items {
-		if fxValue(c.P.ActionFilterKeep(f(c.P.ActionItemAt(items, i, false)))) {
+		if fxValue(c.P.ActionFilterKeep(f(items[i]))) {
 			c.P.KidStack = append(c.P.KidStack, items[i])
 		}
 	}

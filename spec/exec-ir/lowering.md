@@ -116,8 +116,9 @@ inequality of two calls of `text` compares the two strings with `action.textEqua
 
 A tuple literal and a call of `list` take the mark of the elements gathered (the component `gathered`) with `action.kids`, push the
 value of each element with `push`, take the elements gathered above the
-mark with `action.elemsAbove` and make the tuple or list value of them with `hull`. A call of `concat` pushes the
-elements of each argument with `pushItems`; when every argument is a call of `list`
+mark with `action.elemsAbove` and make the tuple or list value of them with `hull`. A call of `concat` evaluates
+its arguments, opens each in order with `items`, which fails for a value that is not a list, a tuple or nil, and then
+pushes the elements of each with `act.pushAll`, so that it copies nothing when an argument is no list; when every argument is a call of `list`
 or such a call of `concat`, the elements of the arguments are pushed as `list` pushes them, without making the lists
 of the arguments; a call of `map` among them pushes its elements as `map` pushes them, below. A target that counts
 compute units counts the elements of such a list too. Except for a `map` of a projected capture (below), it does so
@@ -132,28 +133,29 @@ that the literal does not give; a value is kept in a local before the next one i
 gives the fields in another order.
 
 A built-in function that takes a function (`map`, `filter`, `foldl` and `foldr`) evaluates its arguments other than
-the lambda in the order written, reads the elements of its list argument with `items`, which fails for a value that
-is not a list, a tuple or nil, and loops over them. Each step of the loop counts the visit with `seq.step` (below), takes the
-element with `itemAt` and evaluates the body of the lambda in place, with its parameters bound to locals of the loop;
-a parameter is read with `val.unbox`, since it may hold a box. `map` takes the mark of the elements gathered with
+the lambda in the order written, opens its list argument with `items`, which fails for a value that
+is not a list, a tuple or nil and places no element, and loops over the elements. Each step of the loop counts the visit with `seq.step` (below), reads the
+element with `reader.at` and evaluates the body of the lambda in place, with its parameters bound to locals of the loop:
+the parameter of an element to its value, `elem.value`. A parameter is read with `val.unbox`, since it may hold a box. An iteration that ends at an element has placed none after it, so
+the work of the reads is counted by the steps taken. `map` takes the mark of the elements gathered with
 `action.kids` after its list argument, pushes the value of the body for each element with `push` and makes the list
 value of the values above the mark with `hull`. `filter` does the same, but calls `filterKeep` on the value of the
-body and pushes the element itself, as it is, with `action.keep` when it keeps it. In each step of `map` and
+body and pushes the element itself, as it is, with `act.push` when it keeps it. In each step of `map` and
 `filter`, the build range of the body is the element's: `enter` sets it after `seq.step` and returns the build range
-before, into two locals, and `act.setSpan` restores it after the `push` or the `action.keep` of the step. `foldl` and `foldr` keep the
+before, into two locals, and `act.setSpan` restores it after the `push` or the `act.push` of the step. `foldl` and `foldr` keep the
 accumulator, their first argument, in a local, bind it and the element to the parameters, and assign the value of the
-body to it; `foldr` takes the elements from the last. A call `map($x, (e) => e.$f)` of a projected capture `x`, a
+body to it; `foldr` reads the elements from the last, with `reader.fromEnd`. A call `map($x, (e) => e.$f)` of a projected capture `x`, a
 capture whose elements the target keeps as the captures `f` of the elements, makes a list value of the elements of
 `x` as they are with `action.copyList`; when it is an argument of a `concat` whose arguments are pushed as they are
-made, its elements are pushed with `pushItems`, as those of an argument of `concat`. A target that counts compute
-units then calls `units.items(x, 2)` before `pushItems`: it counts two units for each element of `x`, the visit of
+made, its elements are pushed with `act.pushAll`, as those of an argument of `concat`. A target that counts compute
+units then calls `units.items(x, 2)` before `act.pushAll`: it counts two units for each element of `x`, the visit of
 `map` and the element of the list that `map` would build.
 
 A target that counts compute units calls `seq.step` for each element that a loop of `map`, `filter` or a fold visits:
 each visit is an event of one unit. A target that does not count them calls no `seq.step` there. The visits of the
 elements that a cast examines are inside `conforms`, for every target. A variable is read into a local where the action expression
 reads it, since reading it charges the budget; the other leaves are operands of the calls that read them. The
-function takes the context that the action expression is applied to as its one parameter, which `member`, `push`, `pushItems`, `hull` and
+function takes the context that the action expression is applied to as its one parameter, which `member`, `push`, `act.pushAll`, `hull` and
 `made` take. An action expression lowered for its value returns it and has the signature of the callable type `Action`. A function in
 place of an action, which assigns the value as its last statement to a local of the function that the target
 declares, has no results and is never a `Action` handle.
@@ -166,7 +168,7 @@ immediate operand of the type that the table names:
 | `action.const` | the constant | Returns the constant. |
 | `action.read` | the capture, local or variable | Returns its value. |
 | `action.readText` | the capture | Returns the text of a capture whose slot holds the range of its match (a text slot of a function that keeps the text of its text captures), as `text` returns the text of the value it stands for. |
-| `action.name` | a name | Returns the name, an operand of `member`, `push` and `pushItems`. |
+| `action.name` | a name | Returns the name, an operand of `member`, `push` and `items`. |
 | `action.field` | a member and the name it reads | Returns the name of the field or the capture that the member reads, an operand of `member`. A target whose comparison of names charges less for the same string data than for equal bytes cuts it from the name of the member, so that the charge does not depend on whether equal literals share their data. |
 | `action.nodeType` | the name of a named node type | Returns the node type, an operand of `convert`. |
 | `action.castType` | the cast | Returns the checked type of the cast, an operand of `conforms`. |
@@ -177,7 +179,7 @@ immediate operand of the type that the table names:
 | `action.struct` | the struct literal | Returns a new struct of the type of the literal with no field set, an empty range and the literal's layout: the names of its fields in the order the literal writes them. |
 | `action.setField` | the name of the field | Sets the field of a struct that the action expression is making to a value. |
 | `action.fromObj` | none | Returns a struct, list value or tuple value as a value. |
-| `action.copyList` | none | Returns a new list value of the elements that `items` returned, as they are; a target that bounds the work charges for copying them. |
+| `action.copyList` | none | Returns a new list value of the elements that the reader it is given reads, as they are; a target that bounds the work charges for copying them. |
 | `action.new`*N* | the struct literal | Returns the struct that the constructor of its type makes of the values of its N declared fields. |
 | `action.new`*N*`e`*M* | the struct literal | `action.new`*N* for a final struct whose fields of the mask *M* are given as the elements of a list value that only the constructor reads: the target converts the elements to the field, or makes the list value of them as `hull` does but charging nothing. |
 | `action.fieldOperand` | the name of the member | Reads the field of a value as `member` does and returns it as an operand of `action.compare`, with the failure of the read; a string field stays a string. |

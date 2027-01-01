@@ -49,7 +49,7 @@ func TestEngineValueHullTable(t *testing.T) {
 			if kind == "tuple" {
 				n = c.TupleNode(kids)
 			} else {
-				n = c.NewList(kids)
+				n = c.NewList(ElemReader{elems: kids})
 			}
 			rng := fmt.Sprintf("%d-%d", nodes.D(n).Start, nodes.D(n).End)
 			var before uint64

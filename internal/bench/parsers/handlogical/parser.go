@@ -405,10 +405,11 @@ func e17(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start i
 			}
 			c.P.UnitsSized(1)
 			c.P.UnitsOfItems(rt.UnboxNode(x2), 2)
-			tf3 := c.P.ActionPushItems(c, "concat", rt.UnboxNode(x2))
+			ti3, tf3 := c.P.ActionItems("concat", rt.UnboxNode(x2))
 			if tf3 != nil {
 				c.RuleFailed(r, tf3)
 			}
+			c.P.ActionPushAll(ti3)
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tm6 := len(c.P.KidStack)
@@ -417,31 +418,32 @@ func e17(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start i
 				c.RuleFailed(r, tf7)
 			}
 			tj8 := 0
-			for ; tj8 < len(ti7); tj8++ {
+			for ; tj8 < ti7.Size(); tj8++ {
 				c.P.Units++
-				tbs10, tbe10 := c.P.ActionEnter(c, ti7, tj8)
-				tp11 := c.P.ActionItemAt(ti7, tj8, false)
-				ts12, tf12 := c.P.ActionText(rt.UnboxValue(tp11))
-				if tf12 != nil {
-					c.RuleFailed(r, tf12)
-				}
-				tv13, tf13 := c.P.ActionBinary(rt.OpNe, any(ts12), any("0"))
+				te10 := c.P.ActionElem(ti7, tj8)
+				tp11 := rt.UnboxNode(te10)
+				tbs12, tbe12 := c.P.ActionEnter(c, te10)
+				ts13, tf13 := c.P.ActionText(rt.UnboxValue(tp11))
 				if tf13 != nil {
 					c.RuleFailed(r, tf13)
 				}
-				tv14 := tv13
-				tb15, tf15 := c.P.ActionFilterKeep(tv14)
-				if tf15 != nil {
-					c.RuleFailed(r, tf15)
+				tv14, tf14 := c.P.ActionBinary(rt.OpNe, any(ts13), any("0"))
+				if tf14 != nil {
+					c.RuleFailed(r, tf14)
 				}
-				if tb15 {
-					c.P.KidStack = append(c.P.KidStack, ti7[tj8])
+				tv15 := tv14
+				tb16, tf16 := c.P.ActionFilterKeep(tv15)
+				if tf16 != nil {
+					c.RuleFailed(r, tf16)
 				}
-				c.ActionSetSpan(tbs10, tbe10)
+				if tb16 {
+					c.P.KidStack = append(c.P.KidStack, te10)
+				}
+				c.ActionSetSpan(tbs12, tbe12)
 			}
-			tk16 := c.P.Kids(tm6)
-			tn17 := c.P.ActionHullLogical(c, false, tk16)
-			tr = any(tn17)
+			tk17 := c.P.Kids(tm6)
+			tn18 := c.P.ActionHullLogical(c, false, tk17)
+			tr = any(tn18)
 		}
 		v = p.FinishRead(tr, p.At(start), p.At(p.Pos))
 	}

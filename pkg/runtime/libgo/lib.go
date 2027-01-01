@@ -3507,10 +3507,8 @@ func (c *ActCtx) ActionSetField(n *valueimpl.Node, name string, v any) {
 	c.P.setValueField(n, name, v)
 }
 
-func (c *ActCtx) NewList(items []*valueimpl.Node) *valueimpl.Node {
-	kids := c.P.Nodes(len(items))
-	copySpend(c.P, kids, items)
-	return c.listNode(kids)
+func (c *ActCtx) NewList(r ElemReader) *valueimpl.Node {
+	return c.listNode(c.P.appendElems(c.P.Nodes(r.Size())[:0], r))
 }
 
 // listNode returns a list value with the child list kids (which it takes over). Its range, which

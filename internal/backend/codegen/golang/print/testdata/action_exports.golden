@@ -9,11 +9,11 @@ Parser.ActionBinary
 Parser.ActionConforms
 Parser.ActionConvert
 Parser.ActionCover
+Parser.ActionElem
 Parser.ActionEnter
 Parser.ActionFilterKeep
 Parser.ActionHull
 Parser.ActionHullLogical
-Parser.ActionItemAt
 Parser.ActionItems
 Parser.ActionLength
 Parser.ActionLogic
@@ -21,7 +21,7 @@ Parser.ActionMade
 Parser.ActionMember
 Parser.ActionNodeType
 Parser.ActionPush
-Parser.ActionPushItems
+Parser.ActionPushAll
 Parser.ActionText
 Parser.ActionUnary
 TActCtx.ActionCastFailed
@@ -37,14 +37,13 @@ TParser.ActionEnter
 TParser.ActionFilterKeep
 TParser.ActionHull
 TParser.ActionHullLogical
-TParser.ActionItemAt
 TParser.ActionItems
 TParser.ActionLength
 TParser.ActionLogic
 TParser.ActionMade
 TParser.ActionMember
 TParser.ActionPush
-TParser.ActionPushItems
+TParser.ActionPushAll
 TParser.ActionText
 TParser.ActionUnary
 const MemberCapture

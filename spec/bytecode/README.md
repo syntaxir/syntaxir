@@ -235,8 +235,9 @@ A failure of a composition ends the evaluation with that failure. A failure in a
 parse (`action in <rule name>: <message>`); in a predicate or a binding it is a failure.
 
 Each evaluation has registers of four files, by the type of what they hold: values (`a`), integers and booleans (`n`,
-a boolean as 0 or 1), sequences of elements (`s`) and strings (`t`). An action expression gives the size of each file; every register
-starts as nil, 0, an empty sequence or the empty string. An instruction has an opcode, a destination D and operands
+a boolean as 0 or 1), readers of the elements of a list or a tuple (`s`) and strings (`t`). A register of the values may
+hold an element of a list or a tuple instead, which is a value or a box; the table writes it `e[A]`. An action expression gives the size of each file; every register
+starts as nil, 0, a reader of no elements or the empty string. An instruction has an opcode, a destination D and operands
 A, B and C; the table names the file of each register operand (`a[A]` is register A of the values) and the pool of
 each pool operand. Lambdas are evaluated in place, so no value of an action expression is a function.
 Each evaluation also has a build range, the range that the values it builds take where they have no other
@@ -274,16 +275,16 @@ of the body until the index reaches the count. Every other jump goes forward, so
 | 27 | `CASTERR` | a[D] = the failure of cast B of a[A] (`action.castError`): `cannot cast <value type> to <type> at input position <N> (line <L>, column <C>)`, where N is the position where the evaluation started, followed by `; cast at grammar position <line>:<column>` when the cast's line is positive. |
 | 28 | `KIDS` | n[D] = the number of gathered elements (`action.kids`). |
 | 29 | `PUSH` | `push`(name B, a[A]). |
-| 30 | `PUSHALL` | `pushItems`(name B, a[A]). |
-| 31 | `ABOVE` | s[D] = the elements gathered above n[A], taken off (`action.elemsAbove`). |
-| 32 | `HULL` | a[D] = `hull`(B = 1, s[A]), counting one compute unit for each element of the list or tuple it builds. |
-| 33 | `ITEMS` | s[D] = `items`(name B, a[A]). |
-| 34 | `ITEMAT` | a[D] = `itemAt`(s[A], n[B], C = 1). |
+| 30 | `PUSHALL` | Gather the elements that s[A] reads, in order (`act.pushAll`). |
+| 31 | `HULL` | a[D] = `hull`(B = 1, the elements gathered above n[A], taken off as `action.elemsAbove` takes them), counting one compute unit for each element of the list or tuple it builds. |
+| 32 | `ITEMS` | s[D] = `items`(name B, a[A]), which places no element. |
+| 33 | `ITEMAT` | a[D] = the value (`elem.value`) of element n[B] of s[A]: `reader.at`, or `reader.fromEnd` if C = 1. |
+| 34 | `ELEMAT` | e[C] = element n[B] of s[A] (`reader.at`), and a[D] = its value (`elem.value`). |
 | 35 | `SEQLEN` | n[D] = the number of elements of s[A]. |
 | 36 | `STEP` | Count one compute unit: the element that `map`, `filter` or a fold visits (`seq.step`). |
-| 37 | `KEEP` | Gather element n[B] of s[A]. |
+| 37 | `KEEP` | Gather the element e[A] as it is (`act.push`). |
 | 38 | `FILTER` | n[D] = `filterKeep`(a[A]). |
-| 39 | `COPY` | a[D] = a new list value of the elements s[A], counting two compute units for each element: the element that `map` visits and the one it builds. |
+| 39 | `COPY` | a[D] = a new list value of the elements that s[A] reads, counting two compute units for each element: the element that `map` visits and the one it builds. |
 | 40 | `STRUCT` | a[D] = a new struct of struct literal A, with as many unset fields as it has and the literal's layout. |
 | 41 | `SETFIELD` | Set field name C of the struct a[A] to a[B]. |
 | 42 | `COVER` | n[D] = `cover`(a[A], a[B], n[C] ≠ 0). |
@@ -298,7 +299,7 @@ of the body until the index reaches the count. Every other jump goes forward, so
 | 51 | `UNITSSINCE` | Count one compute unit for each element gathered above n[A] (`units.since`). |
 | 52 | `LOOP` | n[C] = the number of elements of s[A] and n[B] = 0; continue at instruction D if n[C] is 0. |
 | 53 | `ENDLOOP` | n[B] = n[B] + 1; continue at instruction D if n[B] < n[C]. |
-| 54 | `ENTER` | n[D], n[C] = `enter`(s[A], n[B]): the build range before, and the build range becomes the range that element n[B] of s[A] adds, if it adds one. |
+| 54 | `ENTER` | n[D], n[C] = `enter`(e[A]): the build range before, and the build range becomes the range that the element e[A] adds, if it adds one. |
 | 55 | `LEAVE` | The build range = n[A], n[B] (`act.setSpan`). |
 
 The pools of an action expression hold its constants (nil, an int, a string or a bool), its names (the names of built-in functions,
@@ -322,13 +323,12 @@ E + 1, where the `ENDLOOP` at E is the end of no other loop, continues at L + 1 
 two distinct registers; every `ENDLOOP` ends a loop; the instructions from L + 1 to E, the loop's body, write neither
 n[B] nor n[C]; no instruction outside the body jumps into it; and two loops are apart or one is in the body of the
 other. A body is thus entered only at its start with the index at 0, and goes back at most as many times as the count
-that its `LOOP` fixed, so that evaluation ends. The instructions that take an element of a sequence by an index
-in the loop, `KEEP` and `ENTER`, are in the body of a loop over that sequence: their sequence s[A] and index n[B] are the
-loop's, and no instruction of the body writes s[A], so that the index is below the length of the sequence that the loop
-counted and the element exists. A `LEAVE` is in the body of the loop of an `ENTER` before it that wrote the two registers that
-the `LEAVE` reads, and no other instruction writes them, so that it restores the range that the `ENTER` saved. The
-instruction just before a `HULL` is the `ABOVE` that writes its sequence s[A], and no jump continues at a `HULL`, so that the
-list or tuple takes over elements that no other value holds. The index of `ITEMAT` is not a loop index in general, so the
+that its `LOOP` fixed, so that evaluation ends. A register that `ELEMAT`
+writes an element to, or that `KEEP` or `ENTER` reads one from, holds no value: no instruction names it as one, so that no
+evaluation takes a box for a value. A `LEAVE` is in the body of the loop of an `ENTER` before it that wrote the two registers that
+the `LEAVE` reads, and no other instruction writes them, so that it restores the range that the `ENTER` saved. A
+`HULL` takes its elements off itself, so that the
+list or tuple takes over elements that no other value holds. The index of `ITEMAT` or `ELEMAT` is not a loop index in general, so the
 loader cannot prove it: a runtime checks it when it runs the instruction, and a parse that reads an element that the sequence does not have ends with an error of invalid bytecode. A runtime does not check
 that registers hold what an instruction reads otherwise.
 

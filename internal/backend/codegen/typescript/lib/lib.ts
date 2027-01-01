@@ -7881,23 +7881,9 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
-  // actionPushItems pushes the elements of an argument of the built-in function fn that concatenates lists; it
-  // returns the failure, null if there is none.
-  // Its text is printed from Exec IR (internal/ir/code/exec/compose).
-  actionPushItems(c: Actx, fn: string, v: Value): Value {
-    throw new Error("the printed method replaces this one");
-  }
-
   // actionItems returns the elements of an argument of the built-in function fn that takes a list, and the failure.
   // Its text is printed from Exec IR (internal/ir/code/exec/compose).
   actionItems(fn: string, v: Value): [readonly (Node | null)[], Value] {
-    throw new Error("the printed method replaces this one");
-  }
-
-  // actionItemAt returns the element that map, filter, foldl or foldr passes to its function at step i; the loop
-  // counts the visit.
-  // Its text is printed from Exec IR (internal/ir/code/exec/compose).
-  actionItemAt(items: readonly (Node | null)[], i: number, right: boolean): Value {
     throw new Error("the printed method replaces this one");
   }
 
@@ -7950,10 +7936,10 @@ export class Parser {
     return this.actionHull(c, tuple, kids);
   }
 
-  // actionEnter starts the step of a map or filter body for the element i of items: the build range of c
+  // actionEnter starts the step of a map or filter body for the element e of a list: the build range of c
   // becomes the element's range if it has one, and the method returns the build range it replaces, which
   // the step restores at its end. Its text is printed from Exec IR (internal/ir/code/exec/compose).
-  actionEnter(c: Actx, items: readonly (Node | null)[], i: number): [number, number] {
+  actionEnter(c: Actx, e: Node | null): [number, number] {
     throw new Error("the printed method replaces this one");
   }
 
@@ -10366,13 +10352,13 @@ export class Actx {
   }
 
   // itemStart and itemEnd are the range that the element it adds to a list or a tuple (the operation
-  // seq.span): its own range, the build range for a box, and none (0) for null (or an index past the end).
-  itemStart(it: Node | null | undefined): number {
-    return it == null ? 0 : it.type === typeBox ? this.spanStart() : it.start;
+  // elem.span): its own range, the build range for a box, and none (0) for null.
+  itemStart(it: Node | null): number {
+    return it === null ? 0 : it.type === typeBox ? this.spanStart() : it.start;
   }
 
-  itemEnd(it: Node | null | undefined): number {
-    return it == null ? 0 : it.type === typeBox ? this.spanEnd() : it.end;
+  itemEnd(it: Node | null): number {
+    return it === null ? 0 : it.type === typeBox ? this.spanEnd() : it.end;
   }
 
   // pushAll pushes items on the parser's kidStack in order (the primitive act.pushAll). It counts no
@@ -10545,7 +10531,7 @@ export function intIndex(x: Value, n: number): [number, boolean] {
   return [Number(k), true];
 }
 
-// seqItems is the operation seq.items.
+// seqItems is the operations reader.open and list.open: the elements of a list or a tuple, which a node holds in place.
 export function seqItems(x: Value): [readonly (Node | null)[], boolean] {
   if (x === null) {
     return [noNodes, true];

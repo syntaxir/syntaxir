@@ -7,7 +7,8 @@ import (
 
 // The iteration table: the built-in functions foldl, foldr, map and filter over values of the fixture of the
 // built-in table, each with a function of the table's own, and what each returns in the canonical form of
-// MemberCanon. They walk the list through the compositions itemAt and filterKeep. Each target builds the
+// MemberCanon. They read the list with reader.at and reader.fromEnd, and filter with the composition
+// filterKeep. Each target builds the
 // fixture and calls the methods that a generated parser or a backend calls; the tests that do are the ones
 // the mutants of that code name.
 
