@@ -76,6 +76,10 @@ let checked = 0;
 if (checked === 0) throw new Error("no key was checked");
 `
 
+// keyHashLib is the file that the mutants of TestKeyHashesAreExact change. It is a constant of the package,
+// where the check of the mutants' anchors finds it.
+const keyHashLib = "internal/backend/codegen/typescript/lib/lib.ts"
+
 // TestKeyHashesAreExact checks the arithmetic of the hash of the TypeScript library against the formula of
 // its proof in BigInt: the steps at the ends of the ranges that they are written for, and the hashes of keys
 // whose words lie at the ends of theirs, under every secret made of 0, 1 and the largest number. A library
@@ -84,16 +88,15 @@ func TestKeyHashesAreExact(t *testing.T) {
 	if output, err := runWithLibrary(t, exactHashTypeScriptTest, nil); err != nil {
 		t.Fatalf("node: %v\n%s", err, output)
 	}
-	const lib = "internal/backend/codegen/typescript/lib/lib.ts"
 	for _, m := range []struct {
 		name string
 		edit mutanttest.Edit
 	}{
-		{"no remainder by the prime", mutanttest.Edit{File: lib, Old: "  if (v >= hashPrime) v -= hashPrime;\n"}},
-		{"no remainder by the number of hashes", mutanttest.Edit{File: lib, Old: "  if (v >= hashCount) v -= hashCount;\n"}},
-		{"no second subtraction of the number of hashes", mutanttest.Edit{File: lib, Old: "return v === hashCount ? 1 : v + 1;", New: "return v + 1;"}},
-		{"no fold of a product", mutanttest.Edit{File: lib, Old: "return u - Math.floor(u / 2147483648) * hashPrime;", New: "return u;"}},
-		{"no coefficient before the rule", mutanttest.Edit{File: lib, Old: "this.h1 = n[0]! + rule;", New: "this.h1 = rule;"}},
+		{"no remainder by the prime", mutanttest.Edit{File: keyHashLib, Old: "  if (v >= hashPrime) v -= hashPrime;\n"}},
+		{"no remainder by the number of hashes", mutanttest.Edit{File: keyHashLib, Old: "  if (v >= hashCount) v -= hashCount;\n"}},
+		{"no second subtraction of the number of hashes", mutanttest.Edit{File: keyHashLib, Old: "return v === hashCount ? 1 : v + 1;", New: "return v + 1;"}},
+		{"no fold of a product", mutanttest.Edit{File: keyHashLib, Old: "return u - Math.floor(u / 2147483648) * hashPrime;", New: "return u;"}},
+		{"no coefficient before the rule", mutanttest.Edit{File: keyHashLib, Old: "this.h1 = n[0]! + rule;", New: "this.h1 = rule;"}},
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			if output, err := runWithLibrary(t, exactHashTypeScriptTest, &m.edit); err == nil || !strings.Contains(string(output), "by the formula") {
