@@ -38,8 +38,8 @@ func TestTypedStacksPool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(code), "Stack.Push("); n != 3 {
-		t.Fatalf("the rules push at %d places, want 3", n)
+	if n := strings.Count(string(code), "Stack.Push("); n != 6 {
+		t.Fatalf("the rules push at %d places, want 3 in each tier", n)
 	}
 	dir := t.TempDir()
 	for name, text := range map[string]string{"parser.go": string(code), "stacks_test.go": typedStacksTest, "go.mod": codegentest.GoMod("stacks")} {

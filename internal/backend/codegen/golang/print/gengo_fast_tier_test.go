@@ -484,6 +484,7 @@ func (e fastTierEntry) run(t *testing.T, cases []fastTierCase, lib string) []str
 				if opts.Opt == nil {
 					opts.Opt = map[string]int{}
 				}
+				opts.Opt[print.FastTier] = 0
 				if pkg == fast {
 					opts.Opt[print.FastTier] = 1
 				}
@@ -823,18 +824,18 @@ func TestFastSkipSize(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		bytes := func(opt map[string]int) int {
-			files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: "p", RecognizeOnly: true, Lib: common.LibImport, Opt: opt})
+		bytes := func(fast int) int {
+			files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: "p", RecognizeOnly: true, Lib: common.LibImport, Opt: map[string]int{print.FastTier: fast}})
 			if err != nil {
 				t.Fatal(err)
 			}
 			code := string(codegentest.MergeGenerated(files))
-			if opt != nil && !strings.Contains(code, "p.FastSkip(") {
+			if fast != 0 && !strings.Contains(code, "p.FastSkip(") {
 				t.Fatalf("the fast tier of a chain of %d rules skips no memoized call", n)
 			}
 			return len(code)
 		}
-		return bytes(map[string]int{print.FastTier: 1}) - bytes(nil)
+		return bytes(1) - bytes(0)
 	}
 	s20, s40, s80 := size(20), size(40), size(80)
 	t.Logf("the fast tier of chains of 20, 40 and 80 rules: %d, %d and %d bytes", s20, s40, s80)

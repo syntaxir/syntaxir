@@ -265,7 +265,7 @@ func TestProfileDefinitionsAreValid(t *testing.T) {
 	if ProfileDoc("nosuch") != "" || ProfileValues("nosuch") != nil {
 		t.Errorf("an unknown profile has a description or values")
 	}
-	if v := ProfileValues("size"); v["class-tables"] != 5 || len(v) != 2 {
+	if v := ProfileValues("size"); v["class-tables"] != 5 || len(v) != 3 {
 		t.Errorf("size values %v", v)
 	}
 	// The flags of size are the Flow passes', which the driver links, so it resolves here.
