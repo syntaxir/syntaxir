@@ -1,0 +1,115 @@
+// Package listreads holds the cases and the verdict of the tests that count what the reads of a list cost in
+// the parse of a Document after an edit.
+//
+// An action that reads one list once for each element of another takes what each read asks for and not the
+// list, so the work of the reads is a constant times their number. The tests count that work: the elements placed, which a list under a distance makes a node for, and the
+// bytes allocated, in which a copy of a list of n elements shows with the 8n bytes of its slots. The parses of
+// two lengths of the other list differ by the work of the reads, and the quotient is the work of one read.
+package listreads
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Read is an action that reads the list xs once for each element of ys.
+type Read struct{ Name, Src string }
+
+// Reads returns the reads that take at most one element: an index, a cast to []_, which examines none, and a
+// cast that the first element ends, which fails the predicate that holds it. An error in an action ends the parse, so
+// the last has one predicate for each letter of ys.
+func Reads() []Read {
+	var reads []Read
+	// The list is a repetition of the rule that reads it, or the value of another rule, which a Document can
+	// reuse whole under one distance.
+	for _, list := range []struct{ name, expr string }{{"own list", "x*"}, {"list of a rule", "items"}} {
+		reads = append(reads,
+			Read{"index/" + list.name, `@start
+rule main = "-"* xs:` + list.expr + ` ";" ys:y* $$ => filter($ys, (y) => text($xs[0]) == "a")
+rule items = x*
+rule x = [a-z]
+rule y = [a-z]`},
+			Read{"cast to []_/" + list.name, `@start
+rule main = "-"* xs:` + list.expr + ` ";" ys:y* $$ => filter($ys, (y) => len($xs.(node[[]_])) > 0)
+rule items = x*
+rule x = [a-z]
+rule y = [a-z]`},
+			Read{"cast ended by the first/" + list.name, `type Low = { Text string }
+type High = { Text string }
+@start
+rule main = "-"* xs:` + list.expr + ` ";"` + strings.Repeat(` ("m" ({ len($xs.(node[[]High])) > 0 } / "") / "")`, counts[1]) + ` $$ => len($xs)
+rule items = x*
+rule x = low / high
+rule low Low = t:[a-m] => Low{Text: text($t)}
+rule high High = t:[n-z] => High{Text: text($t)}`})
+	}
+	return reads
+}
+
+// The lengths of the two lists. A copy of the shortest list is some times the bound of the bytes of a read.
+var (
+	lengths = []int{1000, 4000}
+	counts  = [2]int{5, 45}
+)
+
+const (
+	// maxPlacedPerRead bounds the elements that a read places: the one it takes, and the element of ys.
+	maxPlacedPerRead = 3
+	// maxBytesPerRead bounds the bytes that a read allocates, the evaluation of the action for an element of ys
+	// included. A copy of the shortest list takes 8,000.
+	maxBytesPerRead = 4000
+)
+
+// Edit is an edit of a text that holds the list xs of n elements from an offset on.
+type Edit struct{ Name, Text string }
+
+// Edits are an edit that keeps the length of xs, one that moves its second half, and one before the list,
+// which moves all of it.
+var Edits = []Edit{{"same length", "b"}, {"longer list", "bb"}, {"moved list", "-"}}
+
+// Span returns the range that e replaces in a text whose first before bytes precede the list.
+func (e Edit) Span(before, n int) (int, int) {
+	if e.Name == "moved list" {
+		return 0, 0
+	}
+	return before + n/2, before + n/2 + 1
+}
+
+// Row is the work of a parse after an edit.
+type Row struct {
+	Placed, Bytes int // elements placed, bytes allocated
+	Chunked       int // reads of a list built as chunks
+	Result        string
+}
+
+// Problems returns what is wrong with the work of a read, and a report of it. run returns the rows of the two
+// parses that follow two edits e, for a list of n elements that is read reads times.
+func Problems(name string, run func(e Edit, n, reads int) [2]Row) (problems, report []string) {
+	for _, e := range Edits {
+		var first [2]int
+		for i, n := range lengths {
+			few, many := run(e, n, counts[0]), run(e, n, counts[1])
+			for k := range few {
+				what := fmt.Sprintf("%s, %s, %d elements, parse %d", name, e.Name, n, k+2)
+				reads := counts[1] - counts[0]
+				placed, size := many[k].Placed-few[k].Placed, (many[k].Bytes-few[k].Bytes)/reads
+				report = append(report, fmt.Sprintf("%s: %d elements placed by %d reads, %d bytes a read, %d reads of chunks", what, placed, reads, size, many[k].Chunked))
+				if i == 0 {
+					first[k] = placed
+				}
+				if placed > maxPlacedPerRead*reads || placed != first[k] {
+					problems = append(problems, fmt.Sprintf("%s: %d reads place %d elements, and %d in the shortest list", what, reads, placed, first[k]))
+				}
+				if size > maxBytesPerRead {
+					problems = append(problems, fmt.Sprintf("%s: a read allocates %d bytes", what, size))
+				}
+			}
+		}
+	}
+	return problems, report
+}
+
+// Text returns the text of a list of n elements and a list of reads elements.
+func Text(n, reads int) string {
+	return strings.Repeat("a", n) + ";" + strings.Repeat("m", reads)
+}
