@@ -39,17 +39,17 @@ func (o *parseOptions) fastTier() bool {
 	return o.limits.Memory == 0 || o.limits.Memory == sxirruntime.Unlimited
 }
 
-// StartFast starts the host of a fast parse of input with the options opts by the grammar of r, a
-// rule of a recognizer table. It reports false when the exact tier must run the parse: an option is
-// invalid, the input is over its Input limit or the context is already canceled (the exact tier
-// reports each), or the call asks for something that only the exact tier serves (fastTier).
+// StartFast starts the host of a fast parse of input by the grammar of r, a rule of a table of nodes or
+// of a recognizer, with the options o, which the entry point resolved for that grammar (ResolveOptions) and
+// passes to the exact tier too, so that the options of the call apply once. It reports false when the exact
+// tier must run the parse: the input is over its Input limit or the context is already canceled (the exact
+// tier reports each), or the call asks for something that only the exact tier serves (fastTier).
 // Otherwise the host is a parser of the pool, set up and started as the exact tier's parse of a
 // string sets up and starts its own (parseSpend), and FinishFast runs and ends the parse.
 //
 // StartFast is for generated parsers; not a stable API.
-func StartFast(r *Rule, input string, opts []sxirruntime.ParseOption) (p *Parser, ok bool) {
-	o, err := ResolveOptions(r.g, opts)
-	if err != nil || !o.fastTier() {
+func StartFast(r *Rule, input string, o parseOptions) (p *Parser, ok bool) {
+	if !o.fastTier() {
 		return nil, false
 	}
 	defer func() {
@@ -178,9 +178,8 @@ func (p *Parser) runFast(run func() (int, bool), finish func()) (err error, done
 // TFinishFast runs and ends the parse. It reports false when the exact tier must run the parse.
 //
 // TStartFast is for generated parsers; not a stable API.
-func TStartFast(r *TRule, input string, opts []sxirruntime.ParseOption) (p *TParser, ok bool) {
-	o, err := ResolveOptions(r.g, opts)
-	if err != nil || !o.fastTier() {
+func TStartFast(r *TRule, input string, o parseOptions) (p *TParser, ok bool) {
+	if !o.fastTier() {
 		return nil, false
 	}
 	defer func() {

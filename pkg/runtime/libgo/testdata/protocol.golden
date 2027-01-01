@@ -99,7 +99,7 @@ func SetNodeStart(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int)
 func SetNodeText(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, string)
 func SetStorageReport(*syntaxir.dev/sxir/pkg/runtime/value/impl.StorageCounts)
 func SetTInsertion([]*TRule, []*TRule)
-func StartFast(*Rule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*Parser, bool)
+func StartFast(*Rule, string, parseOptions) (*Parser, bool)
 func StructKind(string, ...string) *syntaxir.dev/sxir/pkg/runtime/value/impl.Kind
 func TAs[T any](any) T
 func TBack(*TPubHooks, any) any
@@ -126,7 +126,7 @@ func TPubNodeIn(*TPubHooks, any, any) *TNode[any]
 func TPubNodeVIn(*TPubHooks, any, any) *TValue[any]
 func TRegisterNodeType(string, func(any, TVal) any) uint16
 func TSetNodeType(any, uint16) any
-func TStartFast(*TRule, string, []syntaxir.dev/sxir/pkg/runtime.ParseOption) (*TParser, bool)
+func TStartFast(*TRule, string, parseOptions) (*TParser, bool)
 func TView[T any](*TNode[T]) *TValue[T]
 func TraceRule(*Rule) *Rule
 func TraceRules([]*Rule) []*Rule
