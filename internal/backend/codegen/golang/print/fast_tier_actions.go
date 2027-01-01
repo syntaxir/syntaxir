@@ -543,7 +543,7 @@ func (np *fastNodePrinter) directStmts(d *directAction) (string, string) {
 	}
 	t.Stmt = func(c *code.Call, a []string, dst []string, define bool) (string, bool) {
 		if c.Callee == opDirectList {
-			return c.Imm.(directList).text(dst[0], d.from), true
+			return c.Imm.(directList).text(dst[0], d.from, np.g.Logical), true
 		}
 		return stmt(c, a, dst, define)
 	}
@@ -552,8 +552,9 @@ func (np *fastNodePrinter) directStmts(d *directAction) (string, string) {
 }
 
 // text returns the statements that let dst to the list with a range from the offset from: the elements of the captures
-// that it takes elements of, the events of units, the slice of its elements and the list.
-func (d directList) text(dst, from string) string {
+// that it takes elements of, the events of units, if the parser counts units (logical), the slice of its elements and
+// the list.
+func (d directList) text(dst, from string, logical bool) string {
 	var elems, units, fill strings.Builder
 	at, room := "", "" // the elements before the next one, and all
 	add := func(n string) {
@@ -571,7 +572,7 @@ func (d directList) text(dst, from string) string {
 		return names[name]
 	}
 	count := func(n string) string {
-		if !fastNodeLowerings["actUnits"] {
+		if !logical || !fastNodeLowerings["actUnits"] {
 			return ""
 		}
 		return "p.UnitsSized(" + n + ")\n"
