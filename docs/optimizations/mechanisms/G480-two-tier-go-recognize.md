@@ -20,7 +20,8 @@ them.
 
 With the setting on, the generator prints a second lowering of the Exec-stage table of an entry
 point, the fast tier ([design record 092](../../design/records/092-two-tier-generated-go-parsers.md)):
-of the recognizer's table for Recognize, and of the typed table for ParseValue.
+of the recognizer's table for Recognize, of the table that builds nodes for Parse, and of the typed table
+for ParseValue.
 
 In the fast tier of Recognize, each rule reachable from the start rule gets one function that takes the byte
 position as a local, makes the events of the call, evaluates the body and returns the end of the match with
@@ -61,6 +62,12 @@ at every check and at every host call. Both tiers therefore decide the compute a
 the same events, with the same count. The fast tier reports its outcome only when the exact tier
 would report the same outcome: success, or an interruption by the compute limit, the depth limit or
 the context.
+
+In the fast tier of Parse, one function for each rule matches its body and makes its node, by the operations
+of the exact tier or by ones that make the same node from a range in positions, in the same order and with
+the same units. The captures are locals too. The entry, the memo doors, the walks of sites and the count of
+the units are those of Recognize, with entries of the memo that hold the nodes. An action that fails ends the
+fast parse, as a syntax error does.
 
 In the fast tier of ParseValue, each function also returns the value of its rule, in the form of the exact
 tier's function: a pointer to a struct, the offsets of a string node, the range of a scratch stack or a value
@@ -109,7 +116,7 @@ backends.
 
 The setting `go-fast-tier` is an experiment, off in every profile. With it off, the parser carries no
 fast tier, and Recognize, Parse and ParseValue run the exact tier. Record 212 holds the state and the
-measurements of the first stage, and record 223 those of left recursion.
+measurements of the three entry points, and record 223 those of left recursion.
 
 ## Evidence and Implementation
 
@@ -117,8 +124,8 @@ Record [212](../logs/212-the-go-fast-tier-setting.md) opens the experiment, and 
 [223](../logs/223-growth-loops-of-the-go-fast-tier.md) adds left recursion. The printer of generated Go code
 prints the fast tier from the lowered table with a target of its own; that of the typed table delegates the
 operations on values to the target of the exact tier. The library of generated parsers holds the entries of
-the fast tier and its bail-out (`StartFast`, `FinishFast`, `TStartFast`, `TFinishFast`, `FastBail`), the memo
-doors printed from the Exec IR of the call protocol, and the helpers of its terminals.
+the fast tier and its bail-out (`StartFast`, `FinishFast`, `FinishFastNode`, `TStartFast`, `TFinishFast`,
+`FastBail`), the memo doors printed from the Exec IR of the call protocol, and the helpers of its terminals.
 
 Related mechanisms: none.
 
