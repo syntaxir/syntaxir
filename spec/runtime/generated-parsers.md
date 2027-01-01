@@ -371,11 +371,14 @@ input matches the start rule without building a tree and return the errors that
 are not read by predicates are skipped; actions that predicates read still run and
 can report runtime errors.
 
-A Go `Recognize`, `Parse` or `ParseValue` generated with the setting `go-fast-tier` may parse a string first without
+A Go `Recognize`, `Parse` or `ParseValue` generated with the setting `go-fast-tier`, which the `speed` and `memory`
+profiles turn on, may parse a string first without
 the diagnostics of its errors, and parse it again with them when that parse does not succeed and is not interrupted by
 the `Compute` limit, the `Depth` limit or the context. Actions may then be evaluated twice. Which parse runs is not
 observable: the value, the error, the units of `WithComputeReport` and the decision of every limit are those of one
-parse with the diagnostics. A failing input may therefore take the time of two parses.
+parse with the diagnostics. A failing input may therefore take the time of two parses and allocate the bytes of two,
+of which those of the first are garbage when it ends. A parse with a finite `Memory` limit runs once, with the
+diagnostics.
 
 ### Incremental Documents
 
