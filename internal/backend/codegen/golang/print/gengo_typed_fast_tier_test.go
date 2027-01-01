@@ -134,6 +134,40 @@ rule item = (k:w "=" / "<" k:w ">") / l:"é" / "-"
 rule w = [a-zé]+
 `
 
+// typedFastFails is a grammar of memoized rules with a capture that fail after a call that failed past its start, in
+// a parse that goes on: the memo holds the position where such a body ended, which is that of the failed call. One of
+// the two called rules is printed in its caller.
+const typedFastFails = `type W = node[string]
+type F = { V W }
+type Out = { Items []F }
+@start
+rule main Out = is:(v:a ";" / v:a ":" / v:b ";" / v:b ":" / v:d)* $$ => Out{Items: map($is, (e) => e.$v)}
+rule a F = "-" v:c => F{V: $v}
+rule b F = "=" v:(c / e) => F{V: $v}
+rule c W = ("x" "y") #atomic
+rule e W = ("x" "x" "y") #atomic
+rule d F = v:f => F{V: $v}
+rule f W = ([-=;:xyz]) #atomic
+`
+
+// typedScanCase is the case of codegentest.FastTierCases with the name name for the scan loops of a typed parser. The
+// typed table builds a value for each character of a repetition whose value is a list, and such a loop is neither a
+// stretch nor a scan that the first byte answers. With atomic the rules below the start rule take their match as
+// their value; without it the action of the start rule reads no value, so the loops build none.
+func typedScanCase(name string, atomic bool) fastTierCase {
+	for _, c := range codegentest.FastTierCases() {
+		if c.Name != name {
+			continue
+		}
+		src := regexp.MustCompile(`(?m)^rule [a-z] = .*$`).ReplaceAllString(c.Src, "$0 #atomic")
+		if !atomic {
+			src = strings.Replace(strings.Replace(c.Src, "rule main =", "rule main int =", 1), " $$\n", " $$ => 1\n", 1)
+		}
+		return fastTierCase{name: "typed " + name, src: src, inputs: c.Inputs, fast: true}
+	}
+	panic("no case " + name)
+}
+
 // typedFastCases are the cases of the typed fast tier that TestTypedFastTierMutants prints without a lowering.
 func typedFastCases() map[string]fastTierCase {
 	sites := []string{"", "x", "xy", "qx", "q", "ab!", "ab?ab!z x", "()", "(()]", "((()])", "(", "<>", "<<>>", "<-<->->",
@@ -149,10 +183,18 @@ func typedFastCases() map[string]fastTierCase {
 		"# é\na;\n#x\n b=c;\n.", "a; #x\n.", "a", "a;", "=;.", "a=;.", "a=b\xff;.", "é;😁;é😁=😁é;é!",
 		strings.Repeat("(", 30) + "a," + strings.Repeat("),", 29) + ");.", strings.Repeat("a=b;", 50) + "."}
 	shapes := []string{"a,b.|c-()", "a|bc:é:de-()", "é,é.|é!-()", "a|b!é!!ké=()", "a|b!<é>+éé.()", "a,b.|c:d!é+a.()", "ab|c!é()", "a,|b-()", "a,b|b-()", "a|b:-()", "a|b", "", "a|b!a=+()", "a|b!<a+b.()", "a|b-(", "a|b-+a()", "é;|b-()", "a;b|c-()"}
+	fails := []string{"", "-xy;", "-xz", "=xy:", "=xz", "=xxz", "=xxy:-xx", "-xz=xz-xy;", "-x", "=x", "=xx", "-xy", "-", "a"}
+	// A run of ASCII members that a character past ASCII goes on from, which the stretch of a negated class must take.
+	read := typedScanCase("characters read as bytes", true)
+	read.inputs = slices.Concat(read.inputs, []string{"<abcé>", "<abéc>", "<ab\xff>"})
 	return map[string]fastTierCase{
-		"sites":  {name: "typed sites", src: typedFastSites, inputs: sites, fast: true},
-		"values": {name: "typed values", src: typedFastValues, inputs: values, fast: true},
-		"shapes": {name: "typed shapes", src: typedFastShapes, inputs: shapes, fast: true},
+		"fails":     {name: "typed fails", src: typedFastFails, inputs: fails, fast: true},
+		"empty":     typedScanCase("empty scans", false),
+		"bytes":     read,
+		"stretches": typedScanCase("stretches of scan loops", true),
+		"sites":     {name: "typed sites", src: typedFastSites, inputs: sites, fast: true},
+		"values":    {name: "typed values", src: typedFastValues, inputs: values, fast: true},
+		"shapes":    {name: "typed shapes", src: typedFastShapes, inputs: shapes, fast: true},
 	}
 }
 
@@ -183,7 +225,7 @@ func TestTypedFastTierParity(t *testing.T) {
 		t.Skip("builds and runs generated parsers")
 	}
 	own := typedFastCases()
-	cases := []fastTierCase{own["sites"], own["values"], own["shapes"]}
+	cases := []fastTierCase{own["sites"], own["values"], own["shapes"], own["fails"], own["empty"], own["bytes"], own["stretches"]}
 	for _, name := range []string{"json", "csv", "xml"} {
 		cases = append(cases, corpusFastTierCase(t, name, true))
 	}
@@ -218,18 +260,18 @@ func TestTypedFastTierParity(t *testing.T) {
 var typedFastMutants = map[string]string{
 	"sync": "sites", "readBack": "sites", "units": "sites", "nesting": "sites", "door": "sites",
 	"doorPoll": "sites", "doorIndex": "sites", "doorSync": "sites",
-	"storeEnd": "sites", "storeBegin": "sites", "silent": "sites", "wideRead": "sites", "fold": "sites",
+	"storeEnd": "sites", "storeBegin": fastTierMutantCases["failBegin"], "silent": "sites", "wideRead": "sites", "fold": "sites",
 	"valueEnd":    "values",
 	"captureSync": "shapes", "scopeSync": "shapes",
 	"poll":      fastTierMutantCases["poll"],
-	"failBegin": fastTierMutantCases["failBegin"], "failDepth": fastTierMutantCases["failDepth"],
-	"emptyUnit": fastTierMutantCases["emptyUnit"], "emptyPoll": fastTierMutantCases["emptyPoll"], "emptyWide": fastTierMutantCases["emptyWide"],
+	"failBegin": "fails", "failDepth": fastTierMutantCases["failDepth"],
+	"emptyUnit": "empty", "emptyPoll": "empty", "emptyWide": "empty",
 	"skipFirst": fastTierMutantCases["skipFirst"], "skipMemo": fastTierMutantCases["skipMemo"],
-	"byteMembers": fastTierMutantCases["byteMembers"],
+	"byteMembers": "bytes",
 	"inlineUnit":  fastTierMutantCases["inlineUnit"], "inlinePoll": fastTierMutantCases["inlinePoll"], "inlineMemo": fastTierMutantCases["inlineMemo"],
-	"stretchPoll": fastTierMutantCases["stretchPoll"], "stretchSpan": fastTierMutantCases["stretchSpan"], "stretchWide": fastTierMutantCases["stretchWide"],
-	"stretchLate": fastTierMutantCases["stretchLate"], "stretchAll": fastTierMutantCases["stretchAll"], "stretchSite": fastTierMutantCases["stretchSite"],
-	"stretchEnd": fastTierMutantCases["stretchEnd"],
+	"stretchPoll": "stretches", "stretchSpan": "stretches", "stretchWide": "stretches",
+	"stretchLate": "stretches", "stretchAll": "stretches", "stretchSite": "stretches",
+	"stretchEnd": "stretches",
 }
 
 // TestTypedFastTierMutants checks that the fixture of TestTypedFastTierParity detects each lowering of
