@@ -711,7 +711,8 @@ rule's value, from nine properties of the parser. The amendment restates these:
   Lemma R for a range held across a rule return.
 
 (D1) and (D9) keep their statements. (Amended 2027-01-01: the proof of the route covers the values in these forms. That
-the functions of the two steps have the properties is open and has the tests as evidence; see
+the forms of the two steps keep the properties is proved, given the contracts of their operations, for every table that
+passes the check of its calls and scratch stacks, which every build runs; see
 [Typed Lowering](../../../spec/proofs/lowering.md#typed-lowering).)
 
 #### Reader Inputs
