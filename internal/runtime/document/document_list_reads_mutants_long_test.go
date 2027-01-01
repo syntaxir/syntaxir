@@ -4,6 +4,7 @@ package document_test
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -33,7 +34,11 @@ func TestDocumentListReadsMutants(t *testing.T) {
 	}
 	var batch []mutanttest.Mutant
 	for _, m := range mutants {
-		path, src := mutanttest.Source(t, m.edit.File)
+		path := filepath.Join(codegentest.ModuleRoot(), filepath.FromSlash(m.edit.File))
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
 		mutated, err := m.edit.Apply(string(src))
 		if err != nil {
 			t.Fatal(err)
