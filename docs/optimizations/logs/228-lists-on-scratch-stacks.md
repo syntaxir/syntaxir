@@ -1,10 +1,10 @@
 # 228. Lists on Scratch Stacks
 
-- **Status**: Experiment
+- **Status**: Adopted with [record 256](256-typed-value-registers-by-default.md)
 - **Date**: 2026-12-18
 - **Mechanisms**: [A360](../mechanisms/A360-typed-value-registers.md)
 - **Flags**: `typed-lowering`
-- **Decides**: `typed-lowering` experiment
+- **Decides**: `typed-lowering` adopted
 
 ## Problem and Mechanism
 
@@ -127,5 +127,6 @@ The stacks are storage that a parser keeps between parses, up to the bound that 
 
 ## Decision and Limits
 
-An experiment, off in every profile. The setting is decided for a profile when string nodes are in and a window has
-timed it. The large grammars of the corpus keep many lists in the dynamic form, for the reasons under Applicability.
+This stage stayed off in every profile. With the stage for string nodes, the setting is on in every profile ([record
+256](256-typed-value-registers-by-default.md)). The large grammars of the corpus keep many lists in the dynamic form,
+for the reasons under Applicability.

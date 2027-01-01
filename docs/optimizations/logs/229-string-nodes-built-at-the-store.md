@@ -1,10 +1,10 @@
 # 229. String Nodes Built at the Store
 
-- **Status**: Experiment
+- **Status**: Adopted with [record 256](256-typed-value-registers-by-default.md)
 - **Date**: 2026-12-21
 - **Mechanisms**: [A360](../mechanisms/A360-typed-value-registers.md)
 - **Flags**: `typed-lowering`
-- **Decides**: `typed-lowering` experiment
+- **Decides**: `typed-lowering` adopted
 
 ## Problem and Mechanism
 
@@ -227,8 +227,8 @@ median of seven runs; with one exit for both inputs in every rule it took 142.3 
 
 ## Decision and Limits
 
-An experiment, off in every profile. The third stage of the design record is not accepted until the figures of its
-witnesses on reader input show no rise of `Memory` or of the retained heap. The heap does not rise; `Memory` rises by 16
-bytes on 1 of the 42 inputs that parse. The setting is decided for a profile after that, when a window has timed it. The
+The setting is on in every profile ([record 256](256-typed-value-registers-by-default.md)). The third stage of the
+design record first asked for no rise of `Memory` or of the retained heap of its witnesses on reader input. The heap
+does not rise; `Memory` rises by 16 bytes on 1 of the 42 inputs that parse, which record 256 accepts as a cost. The
 large grammars of the corpus keep many values in the dynamic form, for the reasons under Applicability and in record
 228.

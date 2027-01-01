@@ -1,10 +1,10 @@
 # 227. Typed Value Registers
 
-- **Status**: Experiment
+- **Status**: Adopted with [record 256](256-typed-value-registers-by-default.md)
 - **Date**: 2026-12-17
 - **Mechanisms**: [A360](../mechanisms/A360-typed-value-registers.md)
 - **Flags**: `typed-lowering`
-- **Decides**: `typed-lowering` experiment
+- **Decides**: `typed-lowering` adopted
 
 ## Problem and Mechanism
 
@@ -95,6 +95,7 @@ type that the memo or an entry point calls. The generated `parser.go` of JSON is
 
 ## Decision and Limits
 
-An experiment, off in every profile. The gain is small because most values of these workloads are string nodes held in
-lists, which this stage leaves as they are: of the 35,008 values of the CSV input, 30,000 are fields. The setting is
-decided for a profile when the stages for lists and string nodes are in and a window has timed them.
+This stage alone stayed off in every profile. Its gain is small because most values of these workloads are string nodes
+held in lists, which this stage leaves as they are: of the 35,008 values of the CSV input, 30,000 are fields. With the
+stages for lists and string nodes, the setting is on in every profile ([record
+256](256-typed-value-registers-by-default.md)).

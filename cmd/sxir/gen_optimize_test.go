@@ -257,7 +257,8 @@ func TestGenTypedLoweringOnDocuments(t *testing.T) {
 	}{
 		{[]string{"-types", "-document", "-opt", "typed-lowering"}, true},
 		{[]string{"-types", "-document", "-opt", "typed-lowering", "-no-opt", "typed-lowering"}, false},
-		{[]string{"-types", "-document"}, false},
+		{[]string{"-types", "-document"}, true},
+		{[]string{"-types", "-document", "-no-opt", "typed-lowering"}, false},
 		{[]string{"-types", "-opt", "typed-lowering"}, true},
 		{[]string{"-document", "-opt", "typed-lowering"}, false},
 	} {

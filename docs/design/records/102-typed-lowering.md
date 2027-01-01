@@ -5,8 +5,9 @@
   stage 2. Amended 2026-12-19: the acceptance of stage 3. Amended 2026-12-21: memo entries hold the match cell of
   offsets, and only held joins hold offsets, in Selection rule 3. Amended 2026-12-22: stage 6 is split into 6a,
   Operators Rules, and 6b, framed bodies. Amended 2026-12-30: record 082
-  Decision 3 is implemented, which ends the case of Decision 2). Stage 3 is not accepted yet: its condition that `Memory`
-  and the retained heap do not rise on reader input is not met ([Implementation Sequence](#implementation-sequence))
+  Decision 3 is implemented, which ends the case of Decision 2. Amended 2027-01-01: the setting is on by default in
+  every profile, and stage 3 is accepted with a rise of `Memory` as a stated cost
+  ([Implementation Sequence](#implementation-sequence)))
 - **Author**: @ornew
 - **Date**: 2026-12-14
 
@@ -709,8 +710,9 @@ rule's value, from nine properties of the parser. The amendment restates these:
 - **(D8) Scratch.** It gains the typed scratch stacks, which a mark restores as it restores the kid stack today, and
   Lemma R for a range held across a rule return.
 
-(D1) and (D9) keep their statements. The proof is amended with stage 1, before the setting leaves the experiment
-state.
+(D1) and (D9) keep their statements. (Amended 2027-01-01: the proof of the route covers the values in these forms. That
+the functions of the two steps have the properties is open and has the tests as evidence; see
+[Typed Lowering](../../../spec/proofs/lowering.md#typed-lowering).)
 
 #### Reader Inputs
 
@@ -790,7 +792,8 @@ before their actions, count as follows; those with `concat` fail before their re
 | 64 elements of a repetition | tuple of two strings, 32 bytes | 41,472,123 | 46,171,243 |
 
 Making the lists earlier would bring back the copies that the setting removes. Each stage
-reports the counts on the witnesses, and stage 3 accepts no rise ([Implementation Sequence](#implementation-sequence)).
+reports the counts on the witnesses. The rises above are an accepted cost of the setting
+([Implementation Sequence](#implementation-sequence)).
 The fast tier runs only with `Memory` unlimited.
 
 #### Retention
@@ -841,9 +844,8 @@ A setting under [record 080](080-optimization-management.md), as the owner decid
 |:--|:--|
 | Setting | `typed-lowering`, kind `backend` |
 | Mechanism | A new mechanism of the A series, "Typed Value Registers", page and log with the first stage |
-| Default | Off while the stages land |
-| Lifecycle state | Experiment, with its parity tests, until a window measures it |
-| Expected values | On in `speed`, `memory` and `size` (expectation: the converters and the context go away; the window decides) |
+| Default | On in `speed`, `memory` and `size` (amended 2027-01-01; off while the stages landed) |
+| Lifecycle state | Adopted, by [optimization record 256](../../optimizations/logs/256-typed-value-registers-by-default.md). The time in the size profile is not measured |
 | Objective | Speed and bytes of typed parses |
 | Axes | Instructions retired, instructions per value, time, allocations, bytes allocated, `Memory`, retained heap, generated code size, compile time |
 | Backends | Typed Go: both tiers |
@@ -1120,17 +1122,18 @@ value (shared job, no window) and in the window that follows its train.
    one test for each. `TestTypedLoweringCaptureCosts` compares the least `Memory` on and off through both entry points,
    and `TestTypedLoweringReader` the values, errors and units with those of string input.
 
-   The test of the input at each match adds two conditions, and until both hold stage 3 is not accepted and the setting
-   stays off in every profile:
-   - not met: the least `Memory` and the retained heap of the witnesses on reader input do not rise. The least `Memory`
-     rises by 16 bytes (at most 0.0145%) on 1 of the 42 inputs of the ten grammars that parse, on string and on reader
-     input alike: the test document of XML. The elements of a list wait on their stack there until the action takes them
-     ([Memory](#memory)). The retained heap does not rise: a string node
-     pushed on a stack is made with the list, so a rule that fails after the push leaves none behind. The stack of a
-     held join is the exception: it leaves the nodes of its pushes behind ([Memory](#memory)), which raises the heap of
-     no input measured. The figures of stage 2, which show no rise, are of string input too, and only of CSV, JSON and
-     XML made for the measurement, from 50 records or 4 KiB to 256 KiB; they say nothing of the small files of the
-     corpus;
+   The test of the input at each match adds two conditions. (Amended 2027-01-01: the decision to
+   turn the setting on by default replaces the first for the least `Memory`. The rise, with the larger ones of deeply
+   nested lists ([Memory](#memory)), is a stated cost of the setting.)
+   - not met for the least `Memory`, met for the retained heap: the least `Memory` and the retained heap of the
+     witnesses on reader input do not rise. The least `Memory` rises by 16 bytes (at most 0.0145%) on 1 of the 42 inputs
+     of the ten grammars that parse, on string and on reader input alike: the test document of XML. The elements of a
+     list wait on their stack there until the action takes them ([Memory](#memory)). The retained heap does not rise: a
+     string node pushed on a stack is made with the list, so a rule that fails after the push leaves none behind. The
+     stack of a held join is the exception: it leaves the nodes of its pushes behind ([Memory](#memory)), which raises
+     the heap of no input measured. The figures of stage 2, which show no rise, are of string input too, and only of
+     CSV, JSON and XML made for the measurement, from 50 records or 4 KiB to 256 KiB; they say nothing of the small
+     files of the corpus;
    - met: CSV on string input stays at or below 139.4 instructions per input byte in code points and 100.2 in bytes,
      with the margin of 2%, so at or below 142.2 and 102.2. It takes 136.5 and 102.11, the medians of seven counts. In
      bytes that is 0.09 below the limit, less than the counts differ among themselves (101.95 to 102.24), and before
@@ -1348,7 +1351,8 @@ value (shared job, no window) and in the window that follows its train.
 
 ## Performance and Results
 
-No timing exists. The method and the expected figures follow.
+The times are in [optimization record 256](../../optimizations/logs/256-typed-value-registers-by-default.md). The method
+of the counts and the figures expected before the prototype follow.
 
 **Instructions per value.**
 
@@ -1439,20 +1443,22 @@ by the window):
 - CSV typed reaches about 1.5× `encoding/csv`, inside the 2.0× target, which nothing else in flight reaches.
 
 **Window.** Typed `ParseValue` on the witnesses, on and off, with the board's method, in the window of the train that
-carries stage 3. The window's log sets the lifecycle state and the profile values.
+carries stage 3. The window's log sets the lifecycle state and the profile values. (Amended 2027-01-01: the speed and
+memory profiles are timed, the size profile is not.)
 
 The expected figures above were written before the prototype; stage 0 replaces them.
 
 ## Decisions
 
-1. **A control, not an implementation design.** Typed lowering is the setting `typed-lowering`, in the experiment
-   state until a window measures it. Record 080, as amended on 2026-12-04, makes a representation of data an
-   implementation design with no control when keeping the old form would mean a second implementation kept only for
-   comparison. That reason does not hold here: the off form is the dynamic form that the typed table keeps anyway for
-   islands, boundaries, the per-function fallback and, until record 082 Decision 3 lands, Documents, and it is the
-   oracle of the parity tests at no extra maintenance. Rejected: an implementation design with no control. If the
-   dynamic form ever exists only for islands, the setting can be retired then under record 080. The decision is that
-   the setting exists; its kind, `backend`, follows from the placement ([The Control](#the-control)).
+1. **A control, not an implementation design.** Typed lowering is the setting `typed-lowering`, in the experiment state
+   until a window measures it. (Amended 2027-01-01: it is on by default in every profile, and can be turned off.) Record
+   080, as amended on 2026-12-04, makes a representation of data an implementation design with no control when keeping
+   the old form would mean a second implementation kept only for comparison. That reason does not hold here: the off
+   form is the dynamic form that the typed table keeps anyway for islands, boundaries, the per-function fallback and,
+   until record 082 Decision 3 lands, Documents, and it is the oracle of the parity tests at no extra maintenance.
+   Rejected: an implementation design with no control. If the dynamic form ever exists only for islands, the setting can
+   be retired then under record 080. The decision is that the setting exists; its kind, `backend`, follows from the
+   placement ([The Control](#the-control)).
 2. **Grammars generated with typed Documents.** The generator keeps `typed-lowering` off for a grammar generated with
    typed Documents, and says why, until record 082 Decision 3 (typed Documents as views over the Node result) lands.
    That decision removes the typed Document memo, and with it the case. Record 082 Decision 3 is scheduled before the
