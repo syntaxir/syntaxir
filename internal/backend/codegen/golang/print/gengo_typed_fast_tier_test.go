@@ -150,8 +150,8 @@ var typedFastModes = []struct {
 }
 
 // TestTypedFastTierParity checks the fast tier of ParseValue against the exact tier (fixtureFastTier): the values
-// with their ranges, the errors, the units, the memo and the limits, on the cases of typedFastCases, on JSON and
-// CSV, on the grammars of the recognizer's fast tier (codegentest.FastTierCases), and on those of typedLoweringCases
+// with their ranges, the errors, the units, the memo and the limits, on the cases of typedFastCases, on JSON, CSV and
+// XML, which must have a fast tier, on the grammars of the recognizer's fast tier (codegentest.FastTierCases), and on those of typedLoweringCases
 // and of spanlessCases, whose actions read the ranges of nodes or only move them. Those outside the subset say why.
 func TestTypedFastTierParity(t *testing.T) {
 	t.Parallel()
@@ -160,7 +160,12 @@ func TestTypedFastTierParity(t *testing.T) {
 		t.Skip("builds and runs generated parsers")
 	}
 	own := typedFastCases()
-	cases := []fastTierCase{own["sites"], own["values"], corpusFastTierCase(t, "json", true), corpusFastTierCase(t, "csv", false)}
+	cases := []fastTierCase{own["sites"], own["values"]}
+	for _, name := range []string{"json", "csv", "xml"} {
+		cases = append(cases, corpusFastTierCase(t, name, true))
+	}
+	xml := &cases[len(cases)-1]
+	xml.inputs = append(xml.inputs, xmlPredicateInputs()...)
 	for _, c := range typedLoweringCases {
 		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs})
 	}
