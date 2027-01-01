@@ -35,8 +35,9 @@ type Model struct {
 	// enabled can insert: the parses run the insertion program then (InsertionFlags).
 	HasMissing bool
 	// MissingType reports that the type missing is among the types of the grammar's values: a rule
-	// uses #missing, or a type declaration or a rule's declared type names missing. The typed values
-	// of such a grammar tell a Missing from an Error; only the generators of typed values read it.
+	// uses #missing, or the grammar names missing in a type declaration, a rule's declared type, or
+	// a cast or list constructor of an action or predicate. The typed values of such a grammar tell
+	// a Missing from an Error; only the generators of typed values read it.
 	MissingType   bool
 	RuleList      []*Rule
 	DescTable     []string  // expectation table (starting with fixedDescs)

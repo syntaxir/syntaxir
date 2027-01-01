@@ -58,6 +58,9 @@ func (m *Model) markMissingRules(control *cancel.Control) {
 	for _, td := range control.Types(m.Grammar) {
 		switch t := td.(type) {
 		case *ast.TypeDef:
+			if val := t.NodeValue(); val != nil && usesMissingType(val) {
+				m.MissingType = true
+			}
 			for _, f := range DefFields(t) {
 				if usesMissingType(f.Type) {
 					m.MissingType = true
@@ -74,6 +77,16 @@ func (m *Model) markMissingRules(control *cancel.Control) {
 		if usesMissingType(r.Def.Type) {
 			m.MissingType = true
 		}
+		// The actions and predicates name types in their casts and list constructors.
+		astinspect.WalkRuleActionsControlled(r.Def, func(a ast.ActionExpr) {
+			control.Poll()
+			switch a := a.(type) {
+			case *ast.Cast:
+				m.MissingType = m.MissingType || usesMissingType(a.Type)
+			case *ast.ListConstructor:
+				m.MissingType = m.MissingType || usesMissingType(a.Elem)
+			}
+		}, control)
 		astinspect.WalkExprControlled(r.Def.Expr, func(e ast.Expr) {
 			control.Poll()
 			switch e := e.(type) {
