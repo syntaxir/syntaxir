@@ -35,8 +35,10 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // starts the typed host parser of a batch parse for the fast tier or reports that the exact tier must run
 // it; TFinishFast, which runs the fast tier's start function on the host, ends the parse and converts
 // its value, or reports a bail-out; and the memo doors FastLookup, FastStore and FastSkip of TParser, whose
-// entries hold values. Generated code of version 132 with a fast tier of ParseValue calls them, so it does
-// not build against the library of an earlier version.
+// entries hold values. StartFast and TStartFast take the options that the entry point resolved with
+// ResolveOptions, which it also passes to the exact tier (RunParseResolved, TParseResolved), so that the options of a
+// call apply once; StartFast took the options of the call before. Generated code of version 132 with a fast tier
+// calls them so, and it does not build against the library of an earlier version.
 // Version 127 adds the
 // operations of the fast tier of Parse, which hold the position with the number of continuation bytes before it:
 // FinishFastNode, which runs the tier's start function; the memo doors with a value, FastLookupNode and

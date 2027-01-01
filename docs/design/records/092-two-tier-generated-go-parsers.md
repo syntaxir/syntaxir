@@ -143,27 +143,35 @@ today. It runs the fast tier only when all of these hold:
 - no expectations, trace, profile or other observation is requested;
 - `Memory` resolves to `Unlimited`;
 - the option set is valid. An invalid option, such as `Unlimited` depth on a parser that nests calls on the host
-  stack, keeps the exact tier's error.
+  stack, is the error of the entry point, as without the fast tier.
 
 The position unit of `WithUnit` and the context of `WithContext` do not prevent the fast tier; both are served as
 below. Otherwise the entry point runs the exact tier, which is unchanged.
 
 ```go
 func Recognize(input string, opts ...sxirruntime.ParseOption) error {
-	if p, ok := rt.StartFast(recRules[0], input, opts); ok { // selection above, the host taken and started
+	o, err := rt.ResolveOptions(sxirRecGrammar, opts) // once, for both tiers
+	if err != nil {
+		return err
+	}
+	if p, ok := rt.StartFast(recRules[0], input, o); ok { // selection above, the host taken and started
 		q := fastParser{src: input, p: p}
 		if err, done := rt.FinishFast(p, q.main); done { // accepted, or stopped by the context or a limit
 			return err // after the final check and the report of the units
 		}
 		// a bail-out: fall through
 	}
-	return exactRecognize(input, opts)
+	return exactRecognize(input, o)
 }
 ```
 
+The entry point resolves the options and passes them to both tiers, because the options of a call are functions of the
+caller, which apply once in order: a parse that bails out does not apply them again, and an invalid option is reported
+before either tier runs.
+
 **The host.** The fast tier's state is the generated `fastParser`: the input string, the byte position, `adj`, the
 lookahead depth, and `p`, the **host**. The host is a `*rt.Parser` of the exact tier, which `StartFast` takes from the
-library's pool and starts with the options it resolved, over the input prepared as the exact tier prepares it. The
+library's pool and starts with the resolved options, over the input prepared as the exact tier prepares it. The
 counter, its checks, the observation of the context, the default limit and the nesting limit are therefore those of
 the exact tier: one counter and one implementation of the checks, so the fast tier is exact by construction, and a
 pooled parser per parse is a cost that the exact tier already pays. The fast tier's code touches the host only here:

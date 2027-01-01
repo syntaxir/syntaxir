@@ -17,7 +17,7 @@ import (
 func parseValueEntry(opt map[string]int) fastTierEntry {
 	return fastTierEntry{
 		opts:   common.GenOptions{Types: true, Module: "example.com/generated", Opt: opt},
-		entry:  regexp.MustCompile(`TStartFast\(trules\[(\d+)\], input, opts\); ok \{\n\t*a := &tslabs\{\}\n\t*if v, err, done := (?:rt\.)?TFinishFast\(p, a, (fastTyped\d+(?:Boxed)?), `),
+		entry:  regexp.MustCompile(`TStartFast\(trules\[(\d+)\], input, o\); ok \{\n\t*a := &tslabs\{\}\n\t*if v, err, done := (?:rt\.)?TFinishFast\(p, a, (fastTyped\d+(?:Boxed)?), `),
 		off:    "ParseValue has no fast tier: ",
 		mutate: print.SetTypedFastLowering,
 		calls: `package PKG
@@ -59,12 +59,20 @@ import (
 )
 
 func starts(in string, opts ...sxirruntime.ParseOption) bool {
-	_, ok := libgo.TStartFast(trules[START], in, opts)
+	o, err := libgo.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		return false
+	}
+	_, ok := libgo.TStartFast(trules[START], in, o)
 	return ok
 }
 
 func fastOnly(in string, opts ...sxirruntime.ParseOption) (error, bool) {
-	p, ok := libgo.TStartFast(trules[START], in, opts)
+	o, err := libgo.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		return nil, false
+	}
+	p, ok := libgo.TStartFast(trules[START], in, o)
 	if !ok {
 		return nil, false
 	}
