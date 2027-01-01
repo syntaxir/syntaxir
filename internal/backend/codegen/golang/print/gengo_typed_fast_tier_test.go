@@ -115,6 +115,17 @@ rule word W = ([a-zé😁]+) #atomic @error("a word")
 rule ws = (^ "#" [^\n]* "\n" / [ \n])*
 `
 
+// typedFastShapes is a grammar whose captures and rules have shapes that the operations of the library evaluate: a
+// choice of a tuple and a single value, a captured sequence with a repetition, a repetition of tuples, captures in
+// nested alternatives of a rule without an action, and captures without an element, which are the range of their
+// match. Each value ends at the position, which a literal moves without a store in the host.
+const typedFastShapes = `type Out = { A _; B _; C _ }
+@start
+rule main Out = a:(w "," w "." / w -";" / w) "|" b:(w (":" w)*) c:(w? "!")* d:item e:(-"+" -w -".")? f:(-"(" -")") $$ => Out{A: $a, B: $b, C: list($c, $d, $e, $f)}
+rule item = (k:w "=" / "<" k:w ">") / l:"é" / "-"
+rule w = [a-zé]+
+`
+
 // typedFastCases are the cases of the typed fast tier that TestTypedFastTierMutants prints without a lowering.
 func typedFastCases() map[string]fastTierCase {
 	sites := []string{"", "x", "xy", "qx", "q", "ab!", "ab?ab!z x", "()", "(()]", "((()])", "(", "<>", "<<>>", "<-<->->",
@@ -129,9 +140,11 @@ func typedFastCases() map[string]fastTierCase {
 		"<a>(b)</a>;.", "<é></é>;<a>(<b>(c=d,)</b>,e)</a>;.", "<a>(b)</b>;.", "<a>(%abc)</b>;.", "<a>(%ab)</b>;.", "<a>(%ab)</a>;.", "<a>(b)</a", "(a,b;.", "(a,(b,(c,),),);.",
 		"# é\na;\n#x\n b=c;\n.", "a; #x\n.", "a", "a;", "=;.", "a=;.", "a=b\xff;.", "é;😁;é😁=😁é;é!",
 		strings.Repeat("(", 30) + "a," + strings.Repeat("),", 29) + ");.", strings.Repeat("a=b;", 50) + "."}
+	shapes := []string{"a,b.|c-()", "a|bc:é:de-()", "é,é.|é!-()", "a|b!é!!ké=()", "a|b!<é>+éé.()", "a,b.|c:d!é+a.()", "ab|c!é()", "a,|b-()", "a,b|b-()", "a|b:-()", "a|b", "", "a|b!a=+()", "a|b!<a+b.()", "a|b-(", "a|b-+a()", "é;|b-()", "a;b|c-()"}
 	return map[string]fastTierCase{
 		"sites":  {name: "typed sites", src: typedFastSites, inputs: sites, fast: true},
 		"values": {name: "typed values", src: typedFastValues, inputs: values, fast: true},
+		"shapes": {name: "typed shapes", src: typedFastShapes, inputs: shapes, fast: true},
 	}
 }
 
@@ -160,7 +173,7 @@ func TestTypedFastTierParity(t *testing.T) {
 		t.Skip("builds and runs generated parsers")
 	}
 	own := typedFastCases()
-	cases := []fastTierCase{own["sites"], own["values"]}
+	cases := []fastTierCase{own["sites"], own["values"], own["shapes"]}
 	for _, name := range []string{"json", "csv", "xml"} {
 		cases = append(cases, corpusFastTierCase(t, name, true))
 	}
@@ -194,7 +207,8 @@ var typedFastMutants = map[string]string{
 	"sync": "sites", "readBack": "sites", "units": "sites", "nesting": "sites", "door": "sites",
 	"doorPoll": "sites", "doorIndex": "sites", "doorSync": "sites",
 	"storeEnd": "sites", "storeBegin": "sites", "silent": "sites", "wideRead": "sites", "fold": "sites",
-	"valueEnd":  "values",
+	"valueEnd":    "values",
+	"captureSync": "shapes", "scopeSync": "shapes",
 	"poll":      fastTierMutantCases["poll"],
 	"failBegin": fastTierMutantCases["failBegin"], "failDepth": fastTierMutantCases["failDepth"],
 	"emptyUnit": fastTierMutantCases["emptyUnit"], "emptyPoll": fastTierMutantCases["emptyPoll"], "emptyWide": fastTierMutantCases["emptyWide"],
