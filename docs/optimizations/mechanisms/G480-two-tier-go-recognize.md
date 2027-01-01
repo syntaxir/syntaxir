@@ -90,7 +90,7 @@ builds, in grammars with or without `#stream`. A leader is eligible when it read
 nullable and has a choice as its body, whose alternatives either begin with its left call, in place
 or in a step rule of their own that is no start rule, or do not reach it by left calls; the record
 gives the full conditions.
-Operators Rules, other left recursion, variables, bindings, `#cut`, `#missing`, line anchors, actions that
+Operators Rules, other left recursion, variables, bindings, `#cut`, `#recover`, `#missing`, line anchors, actions that
 a predicate's capture runs, other predicates and other operations keep the exact tier only, and the
 generated Recognize names the first construct outside the subset in its comment.
 
@@ -105,7 +105,8 @@ The ParseValue entry point, for grammars whose rules reachable from the start ru
 a frame. Actions, line anchors and every predicate are within its subset. Operators Rules, left
 recursion, variables, bindings, `#cut`, `#recover`, `#missing` and the operations of `#stream` keep the
 exact tier only, and the generated ParseValue names the first construct outside the subset in its
-comment.
+comment. A ParseValue that converts the nodes of Parse, because the typed parser cannot build every value of
+the grammar, has no fast tier either, and its comment says so.
 
 Each of the three entry points has a fast tier or has none on its own. A call that asks for
 missing-token insertion, expectations, a trace or a profile, or that sets a finite Memory limit, runs
