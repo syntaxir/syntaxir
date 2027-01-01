@@ -1003,8 +1003,9 @@ iteration that it reuses after the edit under one shift, at one unit, at most
 $R$ in all. A shift visits no node of the value and replays no edit for one.
 So the shifts come to at most $U + R$. An action reads a member of a shifted
 node at one shift, a constant, which is work of (W1); the reads of the elements
-of a shifted list and of the children of a shifted node, which build every
-element at its distance, are excluded by the hypothesis.
+of a shifted list and of the children of a shifted node, of which those by
+`map`, `filter`, the folds and `concat` build every element at its distance, are
+excluded by the hypothesis.
 
 *Runs.* By (W2) an attempt to reuse a recorded iteration takes one step and,
 when it reuses one, the merge of its expected items and the shift of its value,
@@ -1234,10 +1235,12 @@ that needs it.
   Lemma 6, which is about the engine. Generated Go places a reused value under a
   shift as the engine does, and its `ParseValue` adds the view of the result, a
   constant; the TypeScript runtime copies a reused value at each reuse.
-- **Reads of shifted values.** A read of the elements of a shifted list or of
-  the children of a shifted node builds every element at its distance, so its
-  work grows with the length of the value, not with the units; Lemma 6 excludes
-  these reads until they take constant work.
+- **Reads of shifted values.** Where `map`, `filter`, a fold or `concat` reads the
+  elements of a shifted list or the children of a shifted node, it builds every
+  element at its distance, so its work grows with the length of the value, not
+  with the units. An index builds the element that it takes and a cast those that
+  it examines. Lemma 6 excludes all of these reads until each takes constant work
+  for each element that it visits.
 
 ### Example (a Lookahead Before a Call)
 

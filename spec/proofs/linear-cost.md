@@ -23010,8 +23010,9 @@ notifications, and the publication of diagnostics. Nor does it cover the
 generated Document runtimes, of which the TypeScript one copies reused values, nor a build of
 the engine that copies reused values for comparison. Nor does it cover the
 reads of the elements of a shifted list or of the children of a shifted node by
-an action, which build every element at its distance: work that no unit counts
-and that grows with the length of the value
+an action, of which those by `map`, `filter`, the folds and `concat` build every
+element at its distance, whether they visit it or not: work that grows with the
+length of the value and not with the units
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 
 ## Lemma 14 (Shared Recovered Errors)
@@ -24338,9 +24339,10 @@ records of scan sites is outside the theorem, which asks (R4) of the
 6. **What a Document parse retains in Lemma 12.** The units of a Document parse are
    not open: Lemma 19 bounds them by a constant times $K (L + 1) \hat{n}$, with no term
    for the edits. Open is the work. Lemma 12 leaves out the reads of the elements of a
-   shifted list and of the children of a shifted node by an action: each read places every
-   element at its distance, so their work is bounded neither by the units nor by what the
-   Document retains, until such a read takes constant work. For the other work, the bound of
+   shifted list and of the children of a shifted node by an action: `map`, `filter`, the folds
+   and `concat` place every element at its distance, whether they visit it or not, so their work
+   is bounded neither by the units nor by what the Document retains, until they place only what
+   they visit, as an index and a cast do. For the other work, the bound of
    Lemma 12 is in terms of $W$ and $Q$, which depend on the history of the Document.
    *Over a sequence of parses* removes the total retained size $W$: over the
    parses since the memo was last dropped, a removed entry counts where a parse
@@ -24365,9 +24367,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    recorded iterations it reuses, the errors it publishes and the text it
    joins. Reaching it leaves these obligations: bound $Q_j$ and
    $\Lambda_j$ by constants of the grammar, or remove the work that they count;
-   make a read of the elements of a shifted list or of the children of a
-   shifted node take constant work, where today it builds every element at its
-   distance; change what a Document stores and counts so that the counted units of a Document
+   make `map`, `filter`, the folds and `concat` build only the elements that they visit
+   of a shifted list or of the children of a shifted node, where today they build every
+   element at its distance; change what a Document stores and counts so that the counted units of a Document
    parse are at most those of a parse from scratch, which is false for some grammars today, as the
    passage after Lemma 12 says, and prove it, which Lemma 19 does not do, since
    it bounds each of the two and does not compare them: the memo entries that a parse stores, the

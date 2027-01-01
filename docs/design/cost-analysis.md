@@ -79,8 +79,8 @@ grammar. The proof gives the form of the bound; the constants themselves are che
   that no unit counts, such as applying edits to stored results, searching the results that earlier parses left and
   moving values. The proof bounds that work only in terms of what the Document retains, and only for the engine, for
   grammars whose start rule reaches no threshold rule other than the scan-only rules, and for parses whose actions do
-  not read the elements of a list, or the children of a node, that an edit moved. Such a read, an index into the list
-  for example, places every element again each time, and no bound covers it. That a parse after edits costs at most a
+  not read the elements of a list, or the children of a node, that an edit moved. Where `map`, `filter`, a
+  fold or `concat` makes such a read, it places every element again each time, and no bound covers it. That a parse after edits costs at most a
   constant factor more than a fresh parse is a
   [target](../../spec/runtime/documents.md#bound-of-a-document-parse), not a result:
   [Document Reparse Cost](../../spec/proofs/document-reparse.md) derives it from assumptions that are still open, and
