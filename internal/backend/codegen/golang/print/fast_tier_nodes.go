@@ -978,6 +978,9 @@ func (n *fastNode) print() {
 // host returns the statements that make the call text of the host with the position in it, and with moves read
 // back a position that the call moved, whose continuation bytes the host counts.
 func (np *fastNodePrinter) host(text string, moves bool) string {
+	if text == "" {
+		return "" // skipped calls without an effect, which need no position
+	}
 	s := text
 	if fastNodeLowerings["nodeSync"] {
 		s = "p.Pos = pos\n" + text
