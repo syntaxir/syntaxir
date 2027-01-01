@@ -1069,6 +1069,9 @@ func (fp *fastPrinter) binaryExpr(t *core.Binary, frame string) (string, string)
 		}
 		return fmt.Sprintf("(%s %s %s)", l, t.Op, r), kind
 	}
+	if !fp.g.Logical {
+		return fmt.Sprintf("(%s %s %s)", l, t.Op, r), "bool"
+	}
 	// A string comparison counts the bytes of its shorter operand, then checks the counter
 	// (Parser.TextEqual, Parser.compareText).
 	size := "min(len(a), len(b))"
