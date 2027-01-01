@@ -146,8 +146,18 @@ func TestUnwritten(t *testing.T) {
 				call(b, 1, func(b *code.Builder) { b.Continue("l") })
 			})
 		}, ""},
+		{"result after failure", func(b *code.Builder) {
+			b.Block("next", func(b *code.Builder) { call(b, 1, func(b *code.Builder) { b.Exit("next") }) })
+		}, "x"},
+		{"result after success", func(b *code.Builder) {
+			call(b, 1, func(b *code.Builder) { b.Exit("body") })
+		}, ""},
 	} {
 		f := code.NewModule("m").AddFunc("f", nil, nil, nil, c.body)
+		f.Body.Label = "body"
+		if strings.HasPrefix(c.name, "result ") { // the end of the body reads x
+			f.Attrs = &prim.Attrs{Result: "x"}
+		}
 		got := unwritten(f, map[string]bool{"x": true}, func(c *code.Call) bool { return c.Imm.(prim.RuleCall).Rule == 1 })
 		if got := strings.Join(slices.Sorted(maps.Keys(got)), " "); got != c.want {
 			t.Errorf("%s: unwritten %q, want %q", c.name, got, c.want)
