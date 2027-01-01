@@ -10,6 +10,7 @@ import (
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/frontend/check"
 	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/action"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
 	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
@@ -584,12 +585,34 @@ func (n *fastNode) captures(b *code.Block) {
 				x.Frame = false
 				c.Imm = x
 				c.Args = n.frame(local(n.v.frameOf[c]), len(x.Names))
+				// The frame holds every capture of its scope, and only those that the action reads are read, so that
+				// unread leaves out the others.
+				reads := n.g.capturesRead(x.Action)
+				for i, name := range x.Names {
+					if !reads[name] {
+						c.Args[i] = code.Null(prim.CodeType(prim.TypeValue))
+					}
+				}
 			}
 		case prim.OpMarkPos:
 			return c.Args[0]
 		}
 		return e
 	})
+}
+
+// capturesRead returns the names of the captures that the text of the action at the action site i reads.
+func (g *Generator) capturesRead(i int) map[string]bool {
+	_, f := g.SiteFunc(i, false)
+	out := map[string]bool{}
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && (c.Callee == action.OpActionRead || c.Callee == action.OpActionReadText) {
+			if r := c.Imm.(action.Read); r.Kind != action.ReadVar {
+				out[r.Name] = true
+			}
+		}
+	})
+	return out
 }
 
 // fastNodePure are the operations that only make a value of their operands, which counts nothing.
