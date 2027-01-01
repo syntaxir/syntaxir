@@ -154,6 +154,19 @@ rule kids = ks:(k:kid)* => map($ks, (x) => x.$k)
 rule kid K = tree / leaf
 rule leaf L = t:word => L{Text: $t}
 rule word W = ([a-z]+) #atomic`, Inputs: []string{"<a/>", "<a></a>", "<a b c>x<d e/>y<f>z</f></a>", "<a><b><c>x</c></b><d/></a>", "<a>x<b>y<c/>z</b>w<d>v</d></a>", "<a><b>x</c></a>", "<a>x<b", "<a b", ""}},
+	// Lists of three and more parts, whose inner parts the printed take and the range of a list rule do not name.
+	{Name: "static lists of many parts", Src: `type W = node[string]
+type L = { Ws []W; Vs []W }
+type Out = { Ls []L }
+@start
+rule main Out = xs:(l:line)* $$ => Out{Ls: map($xs, (x) => x.$l)}
+rule line L = singles / around / called
+rule singles L = a:word "," b:word "," c:word ";" => L{Ws: list($a, $b, $c)}
+rule around L = a:word ":" bs:(w:word ",")* "!" b:word "," c:word "." => L{Ws: concat(list($a), map($bs, (x) => x.$w), list($b), list($c))}
+rule called L = "<" l:many ">" => L{Vs: $l}
+rule many []W = a:word b:num c:word d:num => list($a, $b, $c, $d)
+rule num W = ([0-9]+) #atomic
+rule word W = ([a-zé]+) #atomic`, Inputs: []string{"a,b,c;", "a:!b,c.", "a:b,é,!c,d.", "<a1b2>", "a,b,c;a:b,!c,d.<a1é2>", "a,b;", "a:b,!c.", "<a1b>", ""}},
 	// Lists of single elements, which wait in registers for the action, in the order of the body and against it, after a
 	// repetition and before one, which goes on the stack at once, beside the range of a list rule, beside other lists of
 	// the type with repetitions, and in rules that fail after them.
@@ -362,7 +375,7 @@ var omittedTake = regexp.MustCompile(`tnew_\w+\(.*(any\(nil\).*\.Take\(|\.Take\(
 
 // typedLoweringLists are the numbers of the rules of typedLoweringCases that return a range of elements on a scratch
 // stack, of the cases that have one.
-var typedLoweringLists = map[string]int{"static list rules on a stack": 8, "static nested list rules on a stack": 1, "static single elements": 1}
+var typedLoweringLists = map[string]int{"static list rules on a stack": 8, "static nested list rules on a stack": 1, "static single elements": 1, "static lists of many parts": 1}
 
 // TestTypedLoweringOff compares the units of parsers without typed-lowering with the engine and their values with the
 // route that converts Node trees, on typedLoweringCases. The long tier runs the corpus of the typed parsers too. The

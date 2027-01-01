@@ -77,11 +77,55 @@ func (g *Generator) typedActionStmts(i int, start, scratch string) (string, stri
 	res := fmt.Sprintf("tr%d", g.LoweredActions)
 	f = code.CloneFunc(f)
 	action.Rename(f, map[string]string{at.Result: res})
+	blankInnerParts(f)
 	if g.staticStart = start; tval.ReadsContext(f) {
 		g.staticStart = ""
 	}
 	typ := g.pickRange(m, at.Static)
 	return fmt.Sprintf("var %s %s\n{\n%s}\n", res, typ, g.siteBody(m, f, check.NewScope(), nil)), res
+}
+
+// blankInnerParts gives the parts (tval.part) that only tval.take and tval.join read, between their first and their last
+// range, to the blank identifier. The printed form of the two names only the first and the last range, and a local that
+// nothing names is an error in Go, the local of the part as that of the range in the rule.
+func blankInnerParts(f *code.Func) {
+	inner := map[code.Expr]bool{}
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && (c.Callee == tval.OpTake || c.Callee == tval.OpJoin) && len(c.Args) > 2 {
+			for _, a := range c.Args[1 : len(c.Args)-1] {
+				inner[a] = true
+			}
+		}
+	})
+	if len(inner) == 0 {
+		return
+	}
+	named := map[string]bool{}
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if x, ok := e.(*code.Local); ok && !inner[e] {
+			named[x.Name] = true
+		}
+	})
+	parts := map[string]*code.Call{}
+	code.EachList(f.Body, func(stmts []code.Stmt) []code.Stmt {
+		for i, s := range stmts {
+			let, ok := s.(*code.Let)
+			if !ok || len(let.Names) != 1 || named[let.Names[0]] {
+				continue
+			}
+			if c, ok := let.Value.(*code.Call); ok && c.Callee == tval.OpPart {
+				parts[let.Names[0]] = c
+				stmts[i] = &code.Set{Dst: []code.Place{{}}, Values: []code.Expr{c}}
+			}
+		}
+		return stmts
+	})
+	code.RewriteExprs(f.Body, func(e code.Expr) code.Expr {
+		if x, ok := e.(*code.Local); ok && parts[x.Name] != nil {
+			return parts[x.Name]
+		}
+		return e
+	})
 }
 
 // siteBody prints the body of the function f of the Action module m.
