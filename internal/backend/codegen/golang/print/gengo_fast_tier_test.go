@@ -1,6 +1,7 @@
 package print_test
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"maps"
@@ -440,6 +441,7 @@ func (e fastTierEntry) run(t *testing.T, cases []fastTierCase, lib string) []str
 		}
 	}
 	for i, c := range cases {
+		changed := false // whether the code without the lowering c.mutant differs
 		g, err := parseTest(c.src)
 		if err != nil {
 			t.Fatal(err)
@@ -491,6 +493,13 @@ func (e fastTierEntry) run(t *testing.T, cases []fastTierCase, lib string) []str
 					t.Fatal(err)
 				}
 				code := codegentest.MergeGenerated(files)
+				if pkg == fast && c.mutant != "" {
+					whole, err := codegentest.GenerateRaw(t, g, opts)
+					if err != nil {
+						t.Fatal(err)
+					}
+					changed = changed || !bytes.Equal(code, codegentest.MergeGenerated(whole))
+				}
 				switch {
 				case pkg == exact && strings.Contains(string(code), "StartFast"):
 					t.Fatalf("%s: the parser without go-fast-tier runs the fast tier", c.name)
@@ -531,6 +540,9 @@ func (e fastTierEntry) run(t *testing.T, cases []fastTierCase, lib string) []str
 			if run != "" {
 				write(fast+"/tier_test.go", fill.Replace(e.tier))
 			}
+		}
+		if c.mutant != "" && !changed {
+			t.Errorf("the code of the case of %s is the same without that lowering", c.mutant)
 		}
 	}
 	write("go.mod", codegentest.GoModAt("fixture", lib))
