@@ -283,7 +283,7 @@ func main() {
 // The negative control of TestGeneratedPooledParserCountsAsNew: a library whose pooled parser keeps the
 // peaks of the parse before it.
 var pooledPeaksKept = [][2]string{
-	{"*p = Parser{idx: idx,", "*p = Parser{peaks: p.peaks, idx: idx,"},
+	{"\t*p = Parser{}\n", "\tpeaks := p.peaks\n\t*p = Parser{}\n\tp.peaks = peaks\n"},
 	{"\tp.peaks = stackPeaks{}\n", ""},
 }
 

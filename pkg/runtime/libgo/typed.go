@@ -1338,8 +1338,7 @@ func (p *TParser) recycle() {
 	p.fields.reset(&b)
 	p.matches.reset(&b)
 	p.matchesV.reset(&b)
-	memo := nodeMemo{firstCalls: q.memo.firstCalls}
-	memo.firstCalls.reset(&b)
+	q.memo.firstCalls.reset(&b)
 	trail := keepStack(&b, p.Trail, uint64(unsafe.Sizeof(tundo{})))
 	kids := keepStack(&b, p.KidStack, anyBytes)
 	saved := keepStack(&b, p.Saved, anyBytes)
@@ -1351,10 +1350,14 @@ func (p *TParser) recycle() {
 	arena := keepFlat(&b, q.arena, expIDBytes)
 	idx := q.idx.keep(&b)
 	cold := keepRunCold(&b, q.runCold)
-	*q = Parser{idx: idx, exp: exp, arena: arena, runCold: cold}
-	q.memo = memo
-	*p = TParser{Parser: q, Trail: trail, KidStack: kids, Saved: saved, tmemo: p.tmemo,
-		nodes: p.nodes, vals: p.vals, cframes: p.cframes, fields: p.fields, matches: p.matches, matchesV: p.matchesV, stacks: stacks}
+	// As in release, both are cleared in place.
+	calls := q.memo.firstCalls
+	*q = Parser{}
+	q.idx, q.exp, q.arena, q.runCold, q.memo.firstCalls = idx, exp, arena, cold, calls
+	memo, nodes, vals, cframes, fields, matches, matchesV := p.tmemo, p.nodes, p.vals, p.cframes, p.fields, p.matches, p.matchesV
+	*p = TParser{}
+	p.Parser, p.Trail, p.KidStack, p.Saved, p.stacks = q, trail, kids, saved, stacks
+	p.tmemo, p.nodes, p.vals, p.cframes, p.fields, p.matches, p.matchesV = memo, nodes, vals, cframes, fields, matches, matchesV
 }
 
 // arena allocates values of type T in chunks that are kept from one parse to the next (tpool):

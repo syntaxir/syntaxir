@@ -903,8 +903,11 @@ func (p *Parser) release() {
 	idx := p.idx.keep(&b)
 	decInv := keepFlat(&b, p.decInv, 4)
 	cold := keepRunCold(&b, p.runCold)
-	*p = Parser{idx: idx, decInv: decInv, exp: exp, arena: arena, KidStack: kids,
-		Trail: trail, Saved: saved, memo: p.memo, captureScratch: frames, runCold: cold}
+	// Clearing in place and then setting what stays writes the parser once; a literal is built beside it first.
+	memo := p.memo
+	*p = Parser{}
+	p.idx, p.decInv, p.exp, p.arena, p.memo = idx, decInv, exp, arena, memo
+	p.KidStack, p.Trail, p.Saved, p.captureScratch, p.runCold = kids, trail, saved, frames, cold
 	ppool.Put(p)
 }
 
