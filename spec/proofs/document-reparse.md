@@ -1,6 +1,6 @@
 # Document Reparse Cost
 
-Arata Furukawa · Last revised 2026-12-31
+Arata Furukawa · Last revised 2027-01-01
 
 This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
 after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the [Corollary
@@ -15,8 +15,8 @@ and this proof does not show it.
 ## Setting
 
 $P$ is a parse of a [Document](../runtime/documents.md) of the engine as built for release, on any
-of its backends, whose actions read neither the elements of a shifted list nor the children of a
-shifted node, after any sequence of edits. Work is meant in expectation over the secret of the hash,
+of its backends, that makes no [unfinished read](documents.md#unfinished-reads), after any sequence
+of edits. Work is meant in expectation over the secret of the hash,
 as in both proofs that this one composes, and $\Psi$ is the search factor of $P$ ([Searches by
 Hash](../runtime/parsing.md#searches-by-hash)). Its current text is $t$, of length $n$, and
 $\hat{n} = n + 1$. The Document has no missing-token insertion, and $P$ runs with no change
@@ -69,12 +69,13 @@ Each assumption names the place where it is stated or argued, and what the repos
     ([What the Proof Does Not Show](#what-the-proof-does-not-show)).
 
   The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
-- **A3, two terms of Lemma 6 (false for some parses).** The terms $X_{\text{chain}}$ and
+- **A3, two terms of Lemma 6 (false for some parses in the first, proved in Lemma 8 of Documents for the
+  second).** The terms $X_{\text{chain}}$ and
   $X_{\text{search}}$ are each at most a constant times $\Psi \cdot (U + R)$. The [Corollary of
   Documents](documents.md#corollary-work-of-a-document-parse) takes these two terms of [Lemma
   6](documents.md#lemma-6-work-beyond-the-units) each at most a constant times $\Psi \cdot (U + R)$
-  as its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. Each of
-  the two is bounded by what the Document retains, and neither by a constant times
+  as its hypothesis; the shifts of reused values, one unit each, are part of $U + R$ there. The
+  first is bounded by what the Document retains, and not by a constant times
   $\Psi \cdot (U + R)$ in every parse, by an [example in
   Documents](documents.md#example-work-for-earlier-texts):
   - $X_{\text{chain}}$: by the part *Long chains* of [Lemma 12 of Linear
@@ -86,11 +87,12 @@ Each assumption names the place where it is stated or argued, and what the repos
     at most a constant times $\Psi \cdot (W_r + A)$, plus a constant times $L_s + 1$ for each entry
     that the parse stores. $W_r$ and $Q$ grow with the entries that earlier texts left at a
     position.
-  - $X_{\text{search}}$: by the operations of runs in
-    [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), the search and
-    the check after it pass each recorded iteration of the previous parse at most twice in a parse,
-    so $X_{\text{search}}$ is at most twice the number of those iterations, which the previous parse
-    recorded and $P$ need not reuse.
+  - $X_{\text{search}}$: by
+    [Lemma 8 of Documents](documents.md#lemma-8-retained-work-over-a-sequence-of-parses) it is at
+    most a constant times $(U + R) \log_2 (M + 2)$, with $M$ the greatest number of iterations of
+    a record that $P$ resumes. The logarithm stands for the at most 9 levels of a tree that holds
+    the iterations of a text within the limit on its length, so this part of A3 holds on the ground of that
+    limit alone.
 
   The third term of Lemma 6, $X_{\text{slots}}$, needs no assumption: by
   [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo) it is at most
@@ -101,7 +103,7 @@ Each assumption names the place where it is stated or argued, and what the repos
   The amortized claim of Lemma 12 over the edits of one Document is a separate paragraph of that
   proof; it bounds the sum over the parses of a Document, not one parse.
   [Lemma 8 of Documents](documents.md#lemma-8-retained-work-over-a-sequence-of-parses) bounds the
-  removals and the searches over a sequence of parses by a constant times its $U + R$, and leaves out the
+  removals over a sequence of parses by a constant times the sum of their $U$, and leaves out the
   indexes and the walks of stores along long chains. A3 stays an assumption on the one parse of the theorem.
 - **A4, reused iterations (refuted without A2, open under it).** $R \le c \cdot U_0$. It is an
   assumption on the grammar and the texts, not a property of every parse. The bound fails without
@@ -173,8 +175,11 @@ ranges end at or before $a$: every one of them, since the iteration at $j$ exami
 $P$ reuses $m - i$ iterations at each $i$ with $m - i \ge 16$, and $R = \sum_{k=16}^{m} k$.
 $\square$
 
-So $R / U_0 \ge (m + 1)/(2c) - 120/(c\,m)$ grows without bound, and with it the work of $P$, which
-takes one step for each reused iteration. The grammar is not in the Linear Cost class: its
+So $R / U_0 \ge (m + 1)/(2c) - 120/(c\,m)$ grows without bound, and with it the bound of item 3, which
+holds $R$. It does not show that the work of $P$ grows in this way: the engine takes the iterations
+that one repetition reuses here as one span, in work that grows with the logarithm of their number
+(*Runs* in [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units)). The grammar is not in the
+Linear Cost class: its
 classification is polynomial of degree 2, since the second alternative of `y` starts again inside
 the input that `e*` examined, in the repetition `y*`. It shows that A4 needs a hypothesis of its
 own, not that the theorem fails.
@@ -236,11 +241,11 @@ counterexample shows that A4 does not hold without A2.
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting
   says.
-- **Other backends and reads of shifted values.** The generated Go and TypeScript Documents, a
-  build of the engine that copies reused values, and the reads of the elements of a shifted list
-  or of the children of a shifted node are outside Lemma 6, as
+- **Other backends and unfinished reads.** The generated Go and TypeScript Documents, a
+  build of the engine that copies reused values, and the parses that make an [unfinished
+  read](documents.md#unfinished-reads) are outside Lemma 6, as
   [Open Parts of Documents](documents.md#open-parts) says. The theorem is stated for the engine as
-  built for release, for a parse whose actions make no such read.
+  built for release.
 - **The implementation.** The specification marks the items of the bound as not implemented.
   The [Corollary (Compute of a Document Parse)](linear-cost.md#corollary-compute-of-a-document-parse)
   measures the units of work of a Document parse, its pending edits included,

@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2026-12-31
+Arata Furukawa · Last revised 2027-01-01
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -716,9 +716,9 @@ specification and the implementation of the engine support today:
   separate terms, which are zero where it does not apply (Lemma 6);
 - the bound $D \le c \cdot U_0$ for every outcome but a success with
   missing-token insertion (Lemma 7);
-- a bound on two of those terms over a sequence of parses, the removals of memo
-  entries and the searches in recorded runs, which leaves out the indexes of
-  chains (Lemma 8);
+- a bound on the removals of memo entries over a sequence of parses, which leaves
+  out the indexes of chains, and a bound on the searches in recorded runs in each
+  parse (Lemma 8);
 - item 2, with one more term for the chunks of slots that $P$ adds to its memo, given item 1,
   the bound on $R$ that item 3 sets as
   targets, and a bound on the other terms of Lemma 6 (Corollary).
@@ -729,9 +729,7 @@ and the terms of Lemma 6 that grow with what the Document retains or that the un
 ## Setting of the Cost
 
 $P$ is a parse of a Document of the engine as built for release, on any of
-its three backends, whose actions read neither the elements of a shifted list
-nor the children of a shifted node
-([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)), of
+its three backends, that makes no [unfinished read](#unfinished-reads), of
 its current text $t$ of length $n$, with $\hat{n} = n + 1$. Its **events** and
 **units** are those of [Compute Units](../runtime/parsing.md#compute-units); $U$
 is its total, the units that it counts from the start of `Parse` to its outcome
@@ -778,6 +776,34 @@ lags, walks, indexes and probes the chains of the memo, shifts reused values and
 resumes recorded runs, keeps the edit log, drops it at 65,536 edits and clears
 the reuse state of a parse that does not complete. The proofs below cite the
 rules, not the code.
+
+### Unfinished Reads
+
+An evaluation of `map`, `filter`, `foldl` or `foldr` over a list that the engine
+holds as a tree, as it holds the list of a run that reused iterations, or over a
+list or a node at a distance, places every element before it visits
+the first. An evaluation of `concat` copies the elements of its arguments, one
+argument after the other, before it counts those of its result; it does this with every
+list, in a parse from scratch too. Where such an
+evaluation does not reach its end, because its lambda fails, a later argument of
+`concat` is no list, or the parse is interrupted, no unit counts the elements that it has
+placed or copied beyond those that it has counted. This is an **unfinished
+read**.
+
+An interruption, and a failure outside a predicate and a binding, ends the parse, so a parse makes
+at most one unfinished read in this way, for the lists of one call and of those around it. A failure in a
+predicate or a binding only fails the match ([Types and Errors](../language/actions.md#types-and-errors)), so
+it can happen again at each position: a predicate that is evaluated at each of
+$n$ positions, and whose `map` fails at the first element of a list of $n$ iterations that a
+resumed run built, does work in proportion to $n^2$ and counts a constant times $n$ units.
+Lemma 6 is false of such a parse, so the setting excludes every parse that makes an unfinished read.
+These statements leave it out: Lemma 6, the sum of the work after Lemma 8, the
+[Corollary](#corollary-work-of-a-document-parse) and the
+[theorem](document-reparse.md#theorem-document-reparse-cost) of Document Reparse Cost.
+Lemmas 5, 7 and 8 use no bound on these reads. The
+[Corollary of Linear Cost](linear-cost.md#corollary-compute-of-a-document-parse)
+holds with them: under its conditions on the grammar the sizes of the lists that the actions read are bounded,
+however many elements an evaluation comes to visit.
 
 ## Lemma 5 (Calls Evaluated Again)
 
@@ -908,9 +934,8 @@ either would have answered.
 
 ## Lemma 6 (Work Beyond the Units)
 
-Let $P$ be a parse of a Document of the engine as built for release, whose
-actions read neither the elements of a shifted list nor the children of a
-shifted node, in either position unit, with
+Let $P$ be a parse of a Document of the engine as built for release that makes
+no [unfinished read](#unfinished-reads), in either position unit, with
 or without the recording of expectations and with or without missing-token
 insertion, made by `Parse` without change notifications, that completes, ends
 in a syntax error or a run-time error of an action, or is interrupted, its work
@@ -920,18 +945,18 @@ comparison of change notifications lie outside the bounds
 Let $X_{\text{chain}}$ be the work of removing the entries that lag
 or are out of reach that its lookups and stores meet, of building and probing the
 indexes of chains and of
-the walks of its stores beyond the first 32 entries of a chain; $X_{\text{search}}$ the steps of the searches
-in the recorded runs of the previous parse for the iteration at which a run
-resumes after the edit; and $X_{\text{slots}}$ the work on the slots of
+the walks of its stores beyond the first 32 entries of a chain; $X_{\text{search}}$ the steps that
+its repetitions take along the trees of the recorded runs that they resume, to find the ends of the
+iterations that they reuse and the iteration at which a run resumes after the edit, and to join
+the reused iterations with the new ones; and $X_{\text{slots}}$ the work on the slots of
 its memo table, which finds, makes, moves and packs them. Then the work of $P$ is at most
 
 $$c \cdot \Psi \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_{\text{slots}}$$
 
-for a constant $c$. The first two terms are the work that the list after "Until the
+for a constant $c$. The first two terms are work that the list after "Until the
 bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
-names for the engine, apart from the reads of shifted values and the runtimes that copy reused
-values, which the lemma excludes; each is zero where its work does not arise. The third
+names for the engine; each is zero where its work does not arise. Lemma 8 bounds the second. The third
 is bounded in [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo).
 
 *Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
@@ -998,30 +1023,35 @@ $X_{\text{chain}}$.
 *Shifts.* By (W2) a lookup that returns an entry whose value an edit shifted
 places the value under one shift, at one unit, once, after which the entry
 accounts for every pending edit; there is at most one lookup for each call and
-step, so these come to at most $A$. A run places the value of each recorded
-iteration that it reuses after the edit under one shift, at one unit, at most
+step, so these come to at most $A$. A run places the values of all the recorded
+iterations that it reuses after the edit under one shift, at one unit, so at most
 $R$ in all. A shift visits no node of the value and replays no edit for one.
-So the shifts come to at most $U + R$. An action reads a member of a shifted
-node at one shift, a constant, which is work of (W1); the reads of the elements
-of a shifted list and of the children of a shifted node, of which those by
-`map`, `filter`, the folds and `concat` build every element at its distance, are
-excluded by the hypothesis.
+So the shifts come to at most $U + R$.
 
-*Runs.* By (W2) an attempt to reuse a recorded iteration takes one step and,
-when it reuses one, the merge of its expected items and the shift of its value,
-which the shifts above count; a merge takes at most one plus the number of
-distinct expected items of the grammar for each item, and an iteration records
-at most that number of items, so a constant. Keeping the value of a reused
-iteration takes one step. Ending an evaluated iteration takes a constant, and
-the doubling of the list of the new iterations of a run adds up to less than
-twice their number. Recording a run takes one step for each of its iterations,
-evaluated or reused. An attempt that fails is followed by an evaluated
-iteration or ends the repetition, so the attempts number at most the reused
-and evaluated iterations plus one for each entry of a repetition. So the runs
-come to at most
-$c \cdot (I + R + A) \le c \cdot (U + R)$, apart from the searches for the
-iteration after the edit, $X_{\text{search}}$, and the growth of the stack of
-values, which grows as any parse grows it and is work of (W1).
+*Elements that actions read.* An action reads a member of a shifted
+node at one shift, a constant, which is work of (W1). An index places the one
+element that it takes, in a list held as a tree by a descent of at most a constant number of levels,
+since the iterations of a repetition are at most one more than the units of the
+text, fewer than $2^{32}$ ([Default
+Limits](../runtime/parsing.md#default-limits)). A cast places one element for each element
+that it examines, which its unit pays, with one descent, and none for a list whose elements
+every value fits, as `[]_`. `map`, `filter`, the folds and `concat` place one element
+for each element of their lists. Since $P$ makes no unfinished read, they visit
+or copy each of them, and its unit pays. So all of this is at most
+$c \cdot (U + R)$.
+
+*Runs.* By *Runs* in the proof of
+[Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), which uses no condition
+on the grammar, an evaluation of a repetition that evaluates $v$ iterations, takes over a record of
+$M$ and ends with $m$ does at most a constant times $v + 1$ for its new
+iterations, and at most a constant for each level of a tree for the at most two spans, the at most
+$2(v + 3)$ searches and the at most three cuts and three joins of the iterations and as many of the list.
+The steps along the trees are $X_{\text{search}}$; the others, the merges of the
+expected items and the shifts among them, are at most a constant times $v + 1$. With at most
+$b (A + I)$ evaluations of repetitions, they come to at most
+$c \cdot (I + A) \le c \cdot (U + R)$. The values of the new iterations grow the stack of values
+as in any parse, which is work of (W1), and a resumed run asks for no room for
+the values of its record.
 
 *Decoding.* In `Bytes` positions, decoding a character does at most three units
 of work beyond the examination of the input that the parse makes for it, so at
@@ -1093,12 +1123,24 @@ work of building and probing the indexes of chains and the walks of stores
 beyond the first 32 entries. Let $P_1, \dots, P_m$ be consecutive parses of
 one Document, each as in Lemma 6, that follow its creation or the last drop of
 its memo entries and run records. None of them but possibly $P_m$ drops these.
-Write $U_j$, $R_j$ and so on for the quantities of $P_j$. Then
+Write $U_j$, $R_j$ and so on for the quantities of $P_j$, and let $M_j$ be the
+greatest number of iterations of a record that $P_j$ resumes, or $0$ if it resumes none. Then
 
-$$\sum_{j=1}^{m} \big( X_{\text{removed}, j} + X_{\text{search}, j} \big) \le c \cdot \sum_{j=1}^{m-1} (U_j + R_j)$$
+$$\sum_{j=1}^{m} X_{\text{removed}, j} \le c \cdot \sum_{j=1}^{m-1} U_j$$
+
+and, for each $j$,
+
+$$X_{\text{search}, j} \le c \cdot (U_j + R_j) \cdot \log_2 (M_j + 2)$$
 
 for a constant $c$, however many edits lie between the parses and whatever they
 replace.
+
+The logarithm stands for the levels of the tree that holds a record. A text has
+at most $2^{31} - 1$ units ([Default Limits](../runtime/parsing.md#default-limits)), and a tree
+of at most $2^{31}$ iterations has at most 9 levels. On that ground alone
+$X_{\text{search}, j}$ is at most a constant times $U_j + R_j$, as the searches of
+[Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo) are a constant each; without
+the limit on the text the logarithm stays.
 
 The bound leaves out $X_{\text{index}}$, which no such sum bounds
 ([Example](#example-work-for-earlier-texts)). The argument is that of
@@ -1117,29 +1159,27 @@ seed of a growth, so $P_i$ stores at most a constant times $A_i \le U_i$
 entries, with the $A$ of the proof of Lemma 6. So the entries removed in all the
 parses number at most $c \cdot \sum_{i<m} U_i$.
 
-*Searches.* A repetition searches only a record that it resumes across an edit.
-A record that it resumes whole has no iteration after an edit to look for.
-Resuming a record across an edit removes it from the records that a parse can
-resume, so over all the parses each record is searched by at most one
-repetition. That search passes each iteration of the record at most once, and
-the check of the iterations after the edit passes it at most once more
-([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
-So $\sum_j X_{\text{search}, j}$ is at most twice the number of iterations of
-all the records that $P_1, \dots, P_{m-1}$ made. A record of $P_i$ holds the
-iterations of one evaluation of a repetition in $P_i$, each of which $P_i$
-evaluated or reused there, and an evaluation makes at most one record. So these
-iterations number at most $I_i + R_i$, with the $I$ of the proof of Lemma 6,
-which shows $I_i \le c \cdot (U_i + R_i)$. $\square$
+*Searches.* By *Runs* in the proof of Lemma 6, an evaluation of a repetition
+that evaluates $v$ iterations and resumes a record of $M$ follows at most a constant times
+$v + 1$ paths of trees, each of a part of the record or of its own iterations.
+The levels of the first are at most a constant times $\log_2 (M + 2)$. The levels of the trees of its
+own iterations add at most a constant times
+$v + 1$, and those of the new record of $m$ iterations at most
+$\log_2 (m + 2) \le \log_2 (M + 2) + v + 1$, since $m \le M + v$. So its steps along trees are at most a
+constant times $(v + 1) \log_2 (M + 2)$. With the $A$, the $I$ and the $b$ of the proof of Lemma 6,
+the evaluations number at most $b (A + I)$ and their iterations $I$, and that
+proof shows $A + I \le c \cdot (U_j + R_j)$. $\square$
 
 With Lemma 6 and the bound of
 [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo), the work
 $W_j$ of the parses satisfies
 
-$$\sum_{j=1}^{m} W_j \le c \cdot \sum_{j=1}^{m} \Psi_j \Big( U_j + R_j + D_j + J_j + \frac{\hat{n}_j}{512} \Big) + \sum_{j=1}^{m} X_{\text{index}, j}.$$
+$$\sum_{j=1}^{m} W_j \le c \cdot \sum_{j=1}^{m} \Psi_j \Big( (U_j + R_j) \log_2 (M_j + 2) + D_j + J_j + \frac{\hat{n}_j}{512} \Big) + \sum_{j=1}^{m} X_{\text{index}, j}.$$
 
-So the removals and the searches cost at most a constant factor over the life of
-a Document: each is paid by the parse that stored the entry or recorded the
-iteration. The term $X_{\text{index}}$ is zero in a parse in which no chain comes to hold
+So the removals cost at most a constant factor over the life of
+a Document, paid by the parses that stored the entries, and the searches at most the
+logarithm in each parse, paid by what that parse evaluates and reuses. The term $X_{\text{index}}$ is zero in
+a parse in which no chain comes to hold
 more than 32 entries that stay, those that the parse stores included. Otherwise it is not paid in this way, since
 an index belongs to one parse, and each parse that needs it passes the same entries again to
 build it. The hashes of their keys are paid: an entry whose key holds the values of variables keeps
@@ -1147,15 +1187,16 @@ its hash once an index or an edit has read it, so such a key is hashed at most o
 that a parse stored, and the hash of a key without values takes a constant number of steps, which
 the pass over the entry includes. A store that walks a long chain is not paid in this way either.
 
-No bound of one parse follows: one parse can do all of the work that the sum
-allows, as the same example shows.
+For the removals no bound of one parse follows: one parse can remove all the entries that
+earlier parses stored.
 
 ## Corollary (Work of a Document Parse)
 
 Let $P$ satisfy Lemma 6, and let $\hat{n}$ be one plus the length of its text.
 Then its work is at most $c \cdot \Psi \cdot (U + R + D + J + \hat{n} / 512)$
 wherever $X_{\text{chain}}$ and $X_{\text{search}}$ are each at most a constant
-times $\Psi \cdot (U + R)$, which does not hold of every parse
+times $\Psi \cdot (U + R)$. By Lemma 8 this holds of $X_{\text{search}}$ in every parse, on the
+ground of the limit on the text. It does not hold of $X_{\text{chain}}$ in every parse
 ([Example](#example-work-for-earlier-texts)). This bound is item 3 but for the
 term in $\hat{n}$. If in addition $U \le c \cdot U_0$ and $R \le c \cdot U_0$,
 then the work is at most $c \cdot \Psi \cdot (U_0 + J + \hat{n} / 512)$, which
@@ -1209,10 +1250,11 @@ that needs it.
   way, it is not shown, and it fails without the conditions for linear cost
   ([Counterexample of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).
 - **The terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
-  earlier texts left at a position, and $X_{\text{search}}$ with the recorded
-  iterations of the previous parse. Neither is at most a constant times $U + R$ in every parse
-  ([Example](#example-work-for-earlier-texts)). Over a sequence of parses the removals and the
-  searches are (Lemma 8); the indexes and the walks of stores along long chains are not. $X_{\text{slots}}$ does not grow with what earlier
+  earlier texts left at a position, and is not at most a constant times $U + R$ in every parse
+  ([Example](#example-work-for-earlier-texts)). $X_{\text{search}}$ grows with the logarithm of the
+  recorded iterations, which only the limit on the text bounds (Lemma 8). Over a sequence of parses the
+  removals are at most a constant times the sum of $U$ (Lemma 8); the indexes and the walks of stores along
+  long chains are not. $X_{\text{slots}}$ does not grow with what earlier
   texts left: by [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo)
   it is at most $c \cdot (U + \hat{n} / 512 + 1)$, since the calls and the steps of growths
   number at most $U$. The part in $\hat{n}$ is the chunks of slots that the parse adds
@@ -1235,12 +1277,8 @@ that needs it.
   Lemma 6, which is about the engine. Generated Go places a reused value under a
   shift as the engine does, and its `ParseValue` adds the view of the result, a
   constant; the TypeScript runtime copies a reused value at each reuse.
-- **Reads of shifted values.** Where `map`, `filter`, a fold or `concat` reads the
-  elements of a shifted list or the children of a shifted node, it builds every
-  element at its distance, so its work grows with the length of the value, not
-  with the units. An index builds the element that it takes and a cast those that
-  it examines. Lemma 6 excludes all of these reads until each takes constant work
-  for each element that it visits.
+- **Unfinished reads.** Lemma 6 excludes them, and is false of a parse that makes them
+  at many positions ([Unfinished Reads](#unfinished-reads)).
 
 ### Example (a Lookahead Before a Call)
 
@@ -1293,25 +1331,24 @@ three calls. So the ratio tends to $200/102$ as $W$ grows.
 ### Example (Work for Earlier Texts)
 
 One parse can do work that grows with what earlier parses left, while its units
-and the iterations that it reuses stay constant or grow more slowly. So neither $X_{\text{chain}}$
-nor $X_{\text{search}}$ is at most a constant times $U + R$ in every parse. Where the text left is short, the parse from scratch is cheap too, so items 2 and 3 of the bound
-both fail by this work. The counts are those of the three backends of the engine,
-which agree; those over 600 parses are of the bytecode backend.
+and the iterations that it reuses stay constant. So $X_{\text{chain}}$
+is not at most a constant times $U + R$ in every parse. Where the text left is short, the parse from
+scratch is cheap too, so items 2 and 3 of the bound
+both fail by this work. The term $X_{\text{search}}$ does not grow in this way, but with the logarithm.
 
 *Searches.* Take
 
 ```text
 @start
-rule main = y* $$
-rule y = "x"
+rule main = ([ab] [ab])* [ab]? $$
 ```
 
-and a text of $n$ letters `x`. Parse it, delete all but the first 20 and the last
-20 letters in one edit, and parse again. The repetition reuses the iterations
-before the edit, and then passes the record of each deleted one to find where it
-resumes. At $n = 4000$ this parse counts 2 units, reuses 41 results and passes 3,960
-recorded iterations; at $n = 1000$ it passes 960, with the same units and
-reuse.
+and a text of $2n$ letters. Parse it, delete the first letter and parse again. Each iteration of the
+second parse then starts where no recorded one does, so each of them
+searches the record of $n$ iterations and fails, by a path from the root of its tree: about $n$ times the
+levels of the tree, for at most a constant times $n$ units and no reused
+iteration. So but for the limit on the text no constant times $U + R$ bounds $X_{\text{search}}$, and
+the logarithm in Lemma 8 is needed.
 
 *Indexes.* Take
 
