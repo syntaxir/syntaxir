@@ -774,8 +774,8 @@ in `list($f)` or `concat(list($f), ...)`, in a local that is not counted:
   captured list follows in its list, and one that follows such a part in its list while a later list of the same type
   has such a part too. Nothing offsets these elements: each adds its whole size on the stack. One rule can keep several
   of them, so there is no bound for a level of nesting, and the sum grows with the nesting. Of nested list targets of
-  Python up to 199 levels, 63 depths count more, at most 2,160 bytes in 1,546,897 at 138 levels, and the others less,
-  down to 54,384 bytes less at 188.
+  Python up to 199 levels, 63 depths count more, at most 2,160 bytes in 1,628,817 at 138 levels, and the others the
+  same or less, down to 54,384 bytes less at 188.
 
 An element takes the size of its Go type: 8 bytes for a pointer to a struct, 16 for a union, 24 for a list, 16 for each
 string of a tuple. A string node takes 16, for its two offsets and its match cell. The lists of the ten measured
@@ -1127,8 +1127,8 @@ value (shared job, no window) and in the window that follows its train.
    turn the setting on by default replaces the first for the least `Memory`. The rise, with the larger ones of deeply
    nested lists ([Memory](#memory)), is a stated cost of the setting.)
    - not met for the least `Memory`, met for the retained heap: the least `Memory` and the retained heap of the
-     witnesses on reader input do not rise. The least `Memory` rises by 16 bytes (at most 0.0145%) on 1 of the 42 inputs
-     of the ten grammars that parse, on string and on reader input alike: the test document of XML. The elements of a
+     witnesses on reader input do not rise. The least `Memory` rises by 16 bytes (at most 0.022%) on 1 of the 29 files
+     of the corpus that parse, on string and on reader input alike: the test document of XML. The elements of a
      list wait on their stack there until the action takes them ([Memory](#memory)). The retained heap does not rise: a
      string node pushed on a stack is made with the list, so a rule that fails after the push leaves none behind. The
      stack of a held join is the exception: it leaves the nodes of its pushes behind ([Memory](#memory)), which raises
@@ -1230,8 +1230,10 @@ value (shared job, no window) and in the window that follows its train.
      counts the applications that make the node of their operator, the verification after every pass covers the typed
      Operators Rules of the corpus, and a parser is generated at every bisection limit around the decisions. The stage
      is accepted with equal values, errors, expectations and units, and no witness slower in instructions, counted by
-     `go run ./bench/value-instructions -compare typed-lowering` on the calculator and Minilang. That count has not been
-     taken yet, so the last condition is open.
+     `go run ./bench/value-instructions -compare typed-lowering` on the calculator and Minilang. That condition is
+     met. Counted at `def1762226`, in code points and bytes, with limit controls and without, the calculator takes 30%
+     to 32% fewer instructions with the setting on, Minilang 4.1% to 4.6% fewer, and the left-recursive calculator,
+     which has no Operators Rule, 1.1% to 1.3% fewer.
 
    An Operators Rule with a typed operand line that the flat lowering does not take, or with captures in an operator
    line, waits for 6b.
