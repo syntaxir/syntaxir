@@ -157,7 +157,7 @@ The settings are the same-source controls of the optimizations: the flags of `-o
 | `ordinary-modules` | G260 | backend | adopted (speed, memory, size) | recursive VM, iterative VM | [174](logs/174-the-ordinary-modules-setting.md) |
 | `returned-operators` | G700 | backend | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [253](logs/253-returned-operator-outcomes.md) |
 | `typed-direct-rules` | A060 | backend | adopted (speed, memory, size) | typed Go | [160](logs/160-the-typed-direct-rules-setting.md) |
-| `typed-lowering` | A360 | backend | experiment | typed Go | [227](logs/227-typed-value-registers.md) |
+| `typed-lowering` | A360 | backend | adopted (speed, memory, size) | typed Go | [256](logs/256-typed-value-registers-by-default.md) |
 | `direct-reads` | M080 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [152](logs/152-the-direct-reads-setting.md) |
 | `lazy-input-count` | G230 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [175](logs/175-the-lazy-input-count-setting.md) |
 | `literal-sharing` | G130 | printer | adopted (speed, memory, size) | Go Node, Go recognizer, typed Go | [136](logs/136-measured-effect-of-the-generation-flags.md) |

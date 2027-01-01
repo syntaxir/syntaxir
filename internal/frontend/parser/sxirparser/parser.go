@@ -28,41 +28,41 @@ func tinit() {
 		}
 		switch x.TName() {
 		case "Any":
-			return conv0(s, x)
-		case "BeginInput":
-			return conv1(s, x)
-		case "BeginLine":
-			return conv2(s, x)
-		case "Bottom":
 			return conv3(s, x)
-		case "CaptureRef":
+		case "BeginInput":
 			return conv4(s, x)
-		case "Char":
+		case "BeginLine":
 			return conv5(s, x)
-		case "Cut":
+		case "Bottom":
 			return conv6(s, x)
-		case "DefaultAction":
+		case "CaptureRef":
 			return conv7(s, x)
-		case "EndInput":
+		case "Char":
 			return conv8(s, x)
-		case "EndLine":
+		case "Cut":
 			return conv9(s, x)
-		case "False":
+		case "DefaultAction":
 			return conv10(s, x)
-		case "Ident":
+		case "EndInput":
 			return conv11(s, x)
-		case "Int":
+		case "EndLine":
 			return conv12(s, x)
-		case "Nil":
+		case "False":
 			return conv13(s, x)
-		case "String":
+		case "Ident":
 			return conv14(s, x)
-		case "Top":
+		case "Int":
 			return conv15(s, x)
-		case "True":
+		case "Nil":
 			return conv16(s, x)
-		case "VarRef":
+		case "String":
 			return conv17(s, x)
+		case "Top":
+			return conv18(s, x)
+		case "True":
+			return conv19(s, x)
+		case "VarRef":
+			return conv20(s, x)
 		}
 		return nil
 	}
@@ -97,8 +97,8 @@ func tinit() {
 func tmk_ActionBind(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionBind)
-	v.Name = conv11(a, f0)
-	v.Expr = conv18(a, f1)
+	v.Name = conv14(a, f0)
+	v.Expr = conv2(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -110,8 +110,8 @@ func tmk_ActionBind(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_ActionBlock(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionBlock)
-	v.Actions = convList0(a, f0)
-	v.Comments = convList1(a, f1)
+	v.Actions = convList2(a, f0)
+	v.Comments = convList3(a, f1)
 	v.TSetRanges(0, trOne(f0), nil)
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
@@ -125,7 +125,7 @@ func tmk_ActionBlock(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_ActionGroup(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionGroup)
-	v.Expr = conv18(a, f0)
+	v.Expr = conv2(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -137,7 +137,7 @@ func tmk_ActionGroup(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_ActionTuple(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionTuple)
-	v.Elems = convList2(a, f0)
+	v.Elems = convList4(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -149,7 +149,7 @@ func tmk_ActionTuple(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Atomic(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAtomic)
-	v.X = conv19(a, f0)
+	v.X = conv21(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -161,9 +161,9 @@ func tmk_Atomic(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Attr(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttr)
-	v.Name = conv11(a, f0)
-	v.Args = convList3(a, f1)
-	v.KwArgs = convList4(a, f2)
+	v.Name = conv14(a, f0)
+	v.Args = convList5(a, f1)
+	v.KwArgs = convList6(a, f2)
 	v.TSetRanges(1, trOne(f1), nil)
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
@@ -177,8 +177,8 @@ func tmk_Attr(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_AttrArgs(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttrArgs)
-	v.Args = convList3(a, f0)
-	v.KwArgs = convList4(a, f1)
+	v.Args = convList5(a, f0)
+	v.KwArgs = convList6(a, f1)
 	v.TSetRanges(0, trOne(f0), nil)
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
@@ -192,8 +192,8 @@ func tmk_AttrArgs(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_AttrNamed(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttrNamed)
-	v.Name = conv11(a, f0)
-	v.Value = conv20(a, f1)
+	v.Name = conv14(a, f0)
+	v.Value = conv22(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -205,7 +205,7 @@ func tmk_AttrNamed(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_AttrSlot(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttrSlot)
-	v.Value = conv20(a, f0)
+	v.Value = conv22(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -217,7 +217,7 @@ func tmk_AttrSlot(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Attributed(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tAttributed)
-	v.X = conv19(a, f0)
+	v.X = conv21(a, f0)
 	v.Attr = rt.TAs[*types.Attr](f1)
 	if final {
 		s, e := c.Range()
@@ -231,8 +231,8 @@ func tmk_BinaryOp(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tBinaryOp)
 	v.Op = astString(f0)
-	v.L = conv18(a, f1)
-	v.R = conv18(a, f2)
+	v.L = conv2(a, f1)
+	v.R = conv2(a, f2)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -244,8 +244,8 @@ func tmk_BinaryOp(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_Call(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCall)
-	v.X = conv18(a, f0)
-	v.Args = convList2(a, f1)
+	v.X = conv2(a, f0)
+	v.Args = convList4(a, f1)
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
 		s, e := c.Range()
@@ -258,8 +258,8 @@ func tmk_Call(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Capture(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCapture)
-	v.Name = conv11(a, f0)
-	v.Expr = conv19(a, f1)
+	v.Name = conv14(a, f0)
+	v.Expr = conv21(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -271,8 +271,8 @@ func tmk_Capture(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_CaptureAccess(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCaptureAccess)
-	v.X = conv18(a, f0)
-	v.Capture = conv4(a, f1)
+	v.X = conv2(a, f0)
+	v.Capture = conv7(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -284,8 +284,8 @@ func tmk_CaptureAccess(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Cast(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCast)
-	v.X = conv18(a, f0)
-	v.Type = conv21(a, f1)
+	v.X = conv2(a, f0)
+	v.Type = conv0(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -298,7 +298,7 @@ func tmk_CharClass(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCharClass)
 	v.Not = astBool(f0)
-	v.Items = convList5(a, f1)
+	v.Items = convList7(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -310,8 +310,8 @@ func tmk_CharClass(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_CharRng(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCharRng)
-	v.Start_ = conv5(a, f0)
-	v.End_ = conv5(a, f1)
+	v.Start_ = conv8(a, f0)
+	v.End_ = conv8(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -323,8 +323,8 @@ func tmk_CharRng(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Choice(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tChoice)
-	v.L = conv19(a, f0)
-	v.R = conv19(a, f1)
+	v.L = conv21(a, f0)
+	v.R = conv21(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -336,10 +336,10 @@ func tmk_Choice(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_CommentGap(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCommentGap)
-	v.Trailing = convList6(a, f0)
+	v.Trailing = convList8(a, f0)
 	v.HasTrailing = astBool(f1)
 	v.Leading = astString(f2)
-	v.Detached = convList7(a, f3)
+	v.Detached = convList9(a, f3)
 	v.HasNext = astBool(f4)
 	v.TSetRanges(0, trOne(f0), nil)
 	v.TSetRanges(3, trOne(f3), nil)
@@ -354,7 +354,7 @@ func tmk_CommentGap(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f
 func tmk_CommentGroup(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tCommentGroup)
-	v.Lines = convList8(a, f0)
+	v.Lines = convList1(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -366,10 +366,10 @@ func tmk_CommentGroup(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Constructor(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tConstructor)
-	v.X = conv18(a, f0)
-	v.Inits = convList9(a, f1)
-	v.Args = convList2(a, f2)
-	v.Comments = convList1(a, f3)
+	v.X = conv2(a, f0)
+	v.Inits = convList10(a, f1)
+	v.Args = convList4(a, f2)
+	v.Comments = convList3(a, f3)
 	v.Head = rt.TAs[*types.SourceLead](f4)
 	v.TSetRanges(2, trOne(f2), nil)
 	v.TSetRanges(3, trOne(f3), nil)
@@ -384,7 +384,7 @@ func tmk_Constructor(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, 
 func tmk_Discard(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tDiscard)
-	v.X = conv19(a, f0)
+	v.X = conv21(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -396,9 +396,9 @@ func tmk_Discard(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Field(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tField)
-	v.Name = conv11(a, f0)
-	v.Type = conv21(a, f1)
-	v.Comments = convList1(a, f2)
+	v.Name = conv14(a, f0)
+	v.Type = conv0(a, f1)
+	v.Comments = convList3(a, f2)
 	v.SourceSpan = rt.TAs[*types.FieldBody](f3)
 	v.Source = rt.TAs[*types.SourceItem](f4)
 	v.TSetRanges(2, trOne(f2), nil)
@@ -413,8 +413,8 @@ func tmk_Field(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any
 func tmk_FieldAccess(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFieldAccess)
-	v.X = conv18(a, f0)
-	v.Name = conv11(a, f1)
+	v.X = conv2(a, f0)
+	v.Name = conv14(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -426,8 +426,8 @@ func tmk_FieldAccess(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_FieldBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFieldBody)
-	v.Name = conv11(a, f0)
-	v.Type = conv21(a, f1)
+	v.Name = conv14(a, f0)
+	v.Type = conv0(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -439,13 +439,13 @@ func tmk_FieldBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_File(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any, f6 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tFile)
-	v.Pkg = conv22(a, f0)
-	v.Decls = convList10(a, f1)
-	v.Comments = convList1(a, f2)
-	v.TrailingComments = convList1(a, f3)
+	v.Pkg = conv23(a, f0)
+	v.Decls = convList11(a, f1)
+	v.Comments = convList3(a, f2)
+	v.TrailingComments = convList3(a, f3)
 	v.Text = astString(f4)
 	v.Head = rt.TAs[*types.SourceLead](f5)
-	v.Gaps = convList11(a, f6)
+	v.Gaps = convList12(a, f6)
 	v.TSetRanges(1, trOne(f1), nil)
 	v.TSetRanges(2, trOne(f2), nil)
 	v.TSetRanges(3, trOne(f3), nil)
@@ -471,7 +471,7 @@ func tmk_GapFlag(c *rt.TActCtx, final bool) any {
 func tmk_IgnoreCase(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tIgnoreCase)
-	v.X = conv19(a, f0)
+	v.X = conv21(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -484,9 +484,9 @@ func tmk_Infix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tInfix)
 	v.Assoc = astString(f0)
-	v.Expr = conv19(a, f1)
-	v.Action = conv23(a, f2)
-	v.Comments = convList1(a, f3)
+	v.Expr = conv21(a, f1)
+	v.Action = conv1(a, f2)
+	v.Comments = convList3(a, f3)
 	v.SourceSpan = rt.TAs[*types.OperatorsOperatorBody](f4)
 	v.Source = rt.TAs[*types.SourceItem](f5)
 	v.TSetRanges(3, trOne(f3), nil)
@@ -501,9 +501,9 @@ func tmk_Infix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any
 func tmk_InitField(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tInitField)
-	v.Name = conv11(a, f0)
-	v.Val = conv18(a, f1)
-	v.Comments = convList1(a, f2)
+	v.Name = conv14(a, f0)
+	v.Val = conv2(a, f1)
+	v.Comments = convList3(a, f2)
 	v.SourceSpan = rt.TAs[*types.InitFieldBody](f3)
 	v.Source = rt.TAs[*types.SourceItem](f4)
 	v.TSetRanges(2, trOne(f2), nil)
@@ -518,8 +518,8 @@ func tmk_InitField(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4
 func tmk_InitFieldBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tInitFieldBody)
-	v.Name = conv11(a, f0)
-	v.Val = conv18(a, f1)
+	v.Name = conv14(a, f0)
+	v.Val = conv2(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -531,8 +531,8 @@ func tmk_InitFieldBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_InlineAction(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tInlineAction)
-	v.Expr = conv19(a, f0)
-	v.Action = conv23(a, f1)
+	v.Expr = conv21(a, f0)
+	v.Action = conv1(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -558,8 +558,8 @@ func tmk_InlineComment(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_JoinType(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tJoinType)
-	v.L = conv21(a, f0)
-	v.R = conv21(a, f1)
+	v.L = conv0(a, f0)
+	v.R = conv0(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -571,8 +571,8 @@ func tmk_JoinType(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Lambda(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tLambda)
-	v.Params = convList12(a, f0)
-	v.Body = conv18(a, f1)
+	v.Params = convList0(a, f0)
+	v.Body = conv2(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -584,8 +584,8 @@ func tmk_Lambda(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_LevelCall(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tLevelCall)
-	v.Rule = conv11(a, f0)
-	v.Level = conv11(a, f1)
+	v.Rule = conv14(a, f0)
+	v.Level = conv14(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -597,9 +597,9 @@ func tmk_LevelCall(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_ListConstructor(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tListConstructor)
-	v.Elem = conv21(a, f0)
-	v.Items = convList2(a, f1)
-	v.Comments = convList1(a, f2)
+	v.Elem = conv0(a, f0)
+	v.Items = convList4(a, f1)
+	v.Comments = convList3(a, f2)
 	v.TSetRanges(2, trOne(f2), nil)
 	if final {
 		s, e := c.Range()
@@ -612,7 +612,7 @@ func tmk_ListConstructor(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any 
 func tmk_ListType(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tListType)
-	v.Type = conv21(a, f0)
+	v.Type = conv0(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -625,7 +625,7 @@ func tmk_Lookahead(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tLookahead)
 	v.Op = astString(f0)
-	v.X = conv19(a, f1)
+	v.X = conv21(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -637,8 +637,8 @@ func tmk_Lookahead(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_MeetType(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMeetType)
-	v.L = conv21(a, f0)
-	v.R = conv21(a, f1)
+	v.L = conv0(a, f0)
+	v.R = conv0(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -650,7 +650,7 @@ func tmk_MeetType(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_MissingPragma(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tMissingPragma)
-	v.X = conv19(a, f0)
+	v.X = conv21(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -662,7 +662,7 @@ func tmk_MissingPragma(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_OneOrMore(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOneOrMore)
-	v.X = conv19(a, f0)
+	v.X = conv21(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -674,9 +674,9 @@ func tmk_OneOrMore(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_OperatorsLevel(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsLevel)
-	v.Name = conv11(a, f0)
+	v.Name = conv14(a, f0)
 	v.Operators = convList13(a, f1)
-	v.Comments = convList1(a, f2)
+	v.Comments = convList3(a, f2)
 	v.Head = rt.TAs[*types.SourceLead](f3)
 	v.SourceSpan = rt.TAs[*types.OperatorsLevelBody](f4)
 	v.Source = rt.TAs[*types.SourceItem](f5)
@@ -693,10 +693,10 @@ func tmk_OperatorsLevel(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 an
 func tmk_OperatorsLevelBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsLevelBody)
-	v.Name = conv11(a, f0)
+	v.Name = conv14(a, f0)
 	v.Operators = convList13(a, f1)
 	v.Head = rt.TAs[*types.SourceLead](f2)
-	v.Comments = convList1(a, f3)
+	v.Comments = convList3(a, f3)
 	v.TSetRanges(1, trOne(f1), nil)
 	v.TSetRanges(3, trOne(f3), nil)
 	if final {
@@ -710,9 +710,9 @@ func tmk_OperatorsLevelBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f
 func tmk_OperatorsOperand(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsOperand)
-	v.Expr = conv19(a, f0)
-	v.Action = conv23(a, f1)
-	v.Comments = convList1(a, f2)
+	v.Expr = conv21(a, f0)
+	v.Action = conv1(a, f1)
+	v.Comments = convList3(a, f2)
 	v.SourceSpan = rt.TAs[*types.OperatorsOperandBody](f3)
 	v.Source = rt.TAs[*types.SourceItem](f4)
 	v.TSetRanges(2, trOne(f2), nil)
@@ -727,8 +727,8 @@ func tmk_OperatorsOperand(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 
 func tmk_OperatorsOperandBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsOperandBody)
-	v.Expr = conv19(a, f0)
-	v.Action = conv23(a, f1)
+	v.Expr = conv21(a, f0)
+	v.Action = conv1(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -741,8 +741,8 @@ func tmk_OperatorsOperatorBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsOperatorBody)
 	v.Assoc = astString(f0)
-	v.Expr = conv19(a, f1)
-	v.Action = conv23(a, f2)
+	v.Expr = conv21(a, f1)
+	v.Action = conv1(a, f2)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -755,7 +755,7 @@ func tmk_OperatorsRule(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsRule)
 	v.Items = convList14(a, f0)
-	v.Comments = convList1(a, f1)
+	v.Comments = convList3(a, f1)
 	v.Head = rt.TAs[*types.SourceLead](f2)
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
@@ -769,8 +769,8 @@ func tmk_OperatorsRule(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_OperatorsSkip(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsSkip)
-	v.Expr = conv19(a, f0)
-	v.Comments = convList1(a, f1)
+	v.Expr = conv21(a, f0)
+	v.Comments = convList3(a, f1)
 	v.SourceSpan = rt.TAs[*types.OperatorsSkipBody](f2)
 	v.Source = rt.TAs[*types.SourceItem](f3)
 	v.TSetRanges(1, trOne(f1), nil)
@@ -785,7 +785,7 @@ func tmk_OperatorsSkip(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any
 func tmk_OperatorsSkipBody(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOperatorsSkipBody)
-	v.Expr = conv19(a, f0)
+	v.Expr = conv21(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -797,7 +797,7 @@ func tmk_OperatorsSkipBody(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Optional(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOptional)
-	v.X = conv19(a, f0)
+	v.X = conv21(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -809,7 +809,7 @@ func tmk_Optional(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_OptionalType(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tOptionalType)
-	v.Type = conv21(a, f0)
+	v.Type = conv0(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -822,8 +822,8 @@ func tmk_Pkg(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tPkg)
 	v.Attrs = convList15(a, f0)
-	v.Name = conv11(a, f1)
-	v.Comments = convList1(a, f2)
+	v.Name = conv14(a, f1)
+	v.Comments = convList3(a, f2)
 	v.Source = rt.TAs[*types.SourceMetadata](f3)
 	v.TSetRanges(0, trOne(f0), nil)
 	v.TSetRanges(2, trOne(f2), nil)
@@ -839,8 +839,8 @@ func tmk_PkgBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tPkgBody)
 	v.Attrs = convList15(a, f0)
-	v.AttrComments = convList1(a, f1)
-	v.Name = conv11(a, f2)
+	v.AttrComments = convList3(a, f1)
+	v.Name = conv14(a, f2)
 	v.TSetRanges(0, trOne(f0), nil)
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
@@ -854,9 +854,9 @@ func tmk_PkgBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_Postfix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tPostfix)
-	v.Expr = conv19(a, f0)
-	v.Action = conv23(a, f1)
-	v.Comments = convList1(a, f2)
+	v.Expr = conv21(a, f0)
+	v.Action = conv1(a, f1)
+	v.Comments = convList3(a, f2)
 	v.SourceSpan = rt.TAs[*types.OperatorsOperatorBody](f3)
 	v.Source = rt.TAs[*types.SourceItem](f4)
 	v.TSetRanges(2, trOne(f2), nil)
@@ -871,8 +871,8 @@ func tmk_Postfix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 a
 func tmk_Predicate(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tPredicate)
-	v.Actions = convList0(a, f0)
-	v.Comments = convList1(a, f1)
+	v.Actions = convList2(a, f0)
+	v.Comments = convList3(a, f1)
 	v.TSetRanges(0, trOne(f0), nil)
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
@@ -886,9 +886,9 @@ func tmk_Predicate(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Prefix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tPrefix)
-	v.Expr = conv19(a, f0)
-	v.Action = conv23(a, f1)
-	v.Comments = convList1(a, f2)
+	v.Expr = conv21(a, f0)
+	v.Action = conv1(a, f1)
+	v.Comments = convList3(a, f2)
 	v.SourceSpan = rt.TAs[*types.OperatorsOperatorBody](f3)
 	v.Source = rt.TAs[*types.SourceItem](f4)
 	v.TSetRanges(2, trOne(f2), nil)
@@ -903,8 +903,8 @@ func tmk_Prefix(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 an
 func tmk_Recover(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRecover)
-	v.X = conv19(a, f0)
-	v.Skip = conv19(a, f1)
+	v.X = conv21(a, f0)
+	v.Skip = conv21(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -916,9 +916,9 @@ func tmk_Recover(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_Repeat(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRepeat)
-	v.X = conv19(a, f0)
-	v.Min = conv12(a, f1)
-	v.Max = conv12(a, f2)
+	v.X = conv21(a, f0)
+	v.Min = conv15(a, f1)
+	v.Max = conv15(a, f2)
 	v.Range_ = astBool(f3)
 	if final {
 		s, e := c.Range()
@@ -931,8 +931,8 @@ func tmk_Repeat(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 func tmk_RepeatBounds(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRepeatBounds)
-	v.Min = conv12(a, f0)
-	v.Max = conv12(a, f1)
+	v.Min = conv15(a, f0)
+	v.Max = conv15(a, f1)
 	v.Range_ = astBool(f2)
 	if final {
 		s, e := c.Range()
@@ -946,11 +946,11 @@ func tmk_RuleDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 a
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRuleDef)
 	v.Attrs = convList15(a, f0)
-	v.Name = conv11(a, f1)
-	v.Type = conv21(a, f2)
-	v.Expr = conv19(a, f3)
-	v.Action = conv23(a, f4)
-	v.Comments = convList1(a, f5)
+	v.Name = conv14(a, f1)
+	v.Type = conv0(a, f2)
+	v.Expr = conv21(a, f3)
+	v.Action = conv1(a, f4)
+	v.Comments = convList3(a, f5)
 	v.SourceSpan = rt.TAs[*types.RuleDefBody](f6)
 	v.Source = rt.TAs[*types.SourceItem](f7)
 	v.TSetRanges(0, trOne(f0), nil)
@@ -967,11 +967,11 @@ func tmk_RuleDefBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, 
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRuleDefBody)
 	v.Attrs = convList15(a, f0)
-	v.AttrComments = convList1(a, f1)
-	v.Name = conv11(a, f2)
-	v.Type = conv21(a, f3)
-	v.Expr = conv19(a, f4)
-	v.Action = conv23(a, f5)
+	v.AttrComments = convList3(a, f1)
+	v.Name = conv14(a, f2)
+	v.Type = conv0(a, f3)
+	v.Expr = conv21(a, f4)
+	v.Action = conv1(a, f5)
 	v.TSetRanges(0, trOne(f0), nil)
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
@@ -985,7 +985,7 @@ func tmk_RuleDefBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, 
 func tmk_RuleGroup(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRuleGroup)
-	v.Expr = conv19(a, f0)
+	v.Expr = conv21(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -997,7 +997,7 @@ func tmk_RuleGroup(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_RuleRef(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tRuleRef)
-	v.Name = conv11(a, f0)
+	v.Name = conv14(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -1009,8 +1009,8 @@ func tmk_RuleRef(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_Sequence(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSequence)
-	v.L = conv19(a, f0)
-	v.R = conv19(a, f1)
+	v.L = conv21(a, f0)
+	v.R = conv21(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -1022,9 +1022,9 @@ func tmk_Sequence(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_SourceBoundary(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSourceBoundary)
-	v.Trailing = convList6(a, f0)
+	v.Trailing = convList8(a, f0)
 	v.Leading = astString(f1)
-	v.Detached = convList7(a, f2)
+	v.Detached = convList9(a, f2)
 	v.HasNext = astBool(f3)
 	v.TSetRanges(0, trOne(f0), nil)
 	v.TSetRanges(2, trOne(f2), nil)
@@ -1051,7 +1051,7 @@ func tmk_SourceComment(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_SourceItem(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSourceItem)
-	v.Trailing = convList6(a, f0)
+	v.Trailing = convList8(a, f0)
 	v.Next = rt.TAs[*types.SourceLead](f1)
 	v.TSetRanges(0, trOne(f0), nil)
 	if final {
@@ -1066,7 +1066,7 @@ func tmk_SourceLead(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tSourceLead)
 	v.Leading = astString(f0)
-	v.Detached = convList7(a, f1)
+	v.Detached = convList9(a, f1)
 	v.HasNext = astBool(f2)
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
@@ -1082,8 +1082,8 @@ func tmk_SourceMetadata(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 an
 	v := rt.Alloc(&a.tSourceMetadata)
 	v.Span_ = conv24(a, f0)
 	v.Leading = astString(f1)
-	v.Trailing = convList6(a, f2)
-	v.Detached = convList7(a, f3)
+	v.Trailing = convList8(a, f2)
+	v.Detached = convList9(a, f3)
 	v.Next = rt.TAs[*types.SourceLead](f4)
 	v.TSetRanges(2, trOne(f2), nil)
 	v.TSetRanges(3, trOne(f3), nil)
@@ -1098,7 +1098,7 @@ func tmk_SourceMetadata(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 an
 func tmk_Stream(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tStream)
-	v.X = conv19(a, f0)
+	v.X = conv21(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -1111,7 +1111,7 @@ func tmk_StructType(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tStructType)
 	v.Fields = convList16(a, f0)
-	v.Comments = convList1(a, f1)
+	v.Comments = convList3(a, f1)
 	v.Head = rt.TAs[*types.SourceLead](f2)
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
@@ -1137,9 +1137,9 @@ func tmk_TupleType(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_TypeAlias(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeAlias)
-	v.Name = conv11(a, f0)
-	v.Type = conv21(a, f1)
-	v.Comments = convList1(a, f2)
+	v.Name = conv14(a, f0)
+	v.Type = conv0(a, f1)
+	v.Comments = convList3(a, f2)
 	v.SourceSpan = rt.TAs[*types.TypeAliasBody](f3)
 	v.Source = rt.TAs[*types.SourceItem](f4)
 	v.TSetRanges(2, trOne(f2), nil)
@@ -1154,8 +1154,8 @@ func tmk_TypeAlias(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4
 func tmk_TypeAliasBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeAliasBody)
-	v.Name = conv11(a, f0)
-	v.Type = conv21(a, f1)
+	v.Name = conv14(a, f0)
+	v.Type = conv0(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -1167,7 +1167,7 @@ func tmk_TypeAliasBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_TypeApp(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeApp)
-	v.Name = conv11(a, f0)
+	v.Name = conv14(a, f0)
 	v.Args = convList17(a, f1)
 	v.TSetRanges(1, trOne(f1), nil)
 	if final {
@@ -1181,9 +1181,9 @@ func tmk_TypeApp(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_TypeDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeDef)
-	v.Name = conv11(a, f0)
+	v.Name = conv14(a, f0)
 	v.Type = conv25(a, f1)
-	v.Comments = convList1(a, f2)
+	v.Comments = convList3(a, f2)
 	v.SourceSpan = rt.TAs[*types.TypeDefBody](f3)
 	v.Source = rt.TAs[*types.SourceItem](f4)
 	v.TSetRanges(2, trOne(f2), nil)
@@ -1198,7 +1198,7 @@ func tmk_TypeDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 a
 func tmk_TypeDefBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeDefBody)
-	v.Name = conv11(a, f0)
+	v.Name = conv14(a, f0)
 	v.Type = conv25(a, f1)
 	if final {
 		s, e := c.Range()
@@ -1211,7 +1211,7 @@ func tmk_TypeDefBody(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_TypeGroup(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeGroup)
-	v.Type = conv21(a, f0)
+	v.Type = conv0(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -1223,7 +1223,7 @@ func tmk_TypeGroup(c *rt.TActCtx, final bool, f0 any) any {
 func tmk_TypeRef(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tTypeRef)
-	v.Name = conv11(a, f0)
+	v.Name = conv14(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -1236,7 +1236,7 @@ func tmk_UnaryOp(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tUnaryOp)
 	v.Op = astString(f0)
-	v.X = conv18(a, f1)
+	v.X = conv2(a, f1)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -1248,10 +1248,10 @@ func tmk_UnaryOp(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 func tmk_VarDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tVarDef)
-	v.Name = conv11(a, f0)
-	v.Type = conv21(a, f1)
-	v.Value = conv18(a, f2)
-	v.Comments = convList1(a, f3)
+	v.Name = conv14(a, f0)
+	v.Type = conv0(a, f1)
+	v.Value = conv2(a, f2)
+	v.Comments = convList3(a, f3)
 	v.SourceSpan = rt.TAs[*types.VarDefBody](f4)
 	v.Source = rt.TAs[*types.SourceItem](f5)
 	v.TSetRanges(3, trOne(f3), nil)
@@ -1266,9 +1266,9 @@ func tmk_VarDef(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any, f3 any, f4 an
 func tmk_VarDefBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tVarDefBody)
-	v.Name = conv11(a, f0)
-	v.Type = conv21(a, f1)
-	v.Value = conv18(a, f2)
+	v.Name = conv14(a, f0)
+	v.Type = conv0(a, f1)
+	v.Value = conv2(a, f2)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -1280,7 +1280,7 @@ func tmk_VarDefBody(c *rt.TActCtx, final bool, f0 any, f1 any, f2 any) any {
 func tmk_ZeroOrMore(c *rt.TActCtx, final bool, f0 any) any {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tZeroOrMore)
-	v.X = conv19(a, f0)
+	v.X = conv21(a, f0)
 	if final {
 		s, e := c.Range()
 		v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
@@ -1289,35 +1289,285 @@ func tmk_ZeroOrMore(c *rt.TActCtx, final bool, f0 any) any {
 	return c.MadeOf(v, f0)
 }
 
-func tmk_e1_ActionTuple(c *rt.TActCtx, f0 []any) any {
+func tnew_AttrSlot(p *rt.TParser, start int32, f0 any, end int32) *types.AttrSlot {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tAttrSlot)
+	v.Value = conv22(a, f0)
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_GapFlag(p *rt.TParser, start int32, end int32) *types.GapFlag {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tGapFlag)
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_OperatorsOperandBody(p *rt.TParser, start int32, f0 any, f1 any, end int32) *types.OperatorsOperandBody {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tOperatorsOperandBody)
+	v.Expr = conv21(a, f0)
+	v.Action = conv1(a, f1)
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_OperatorsOperatorBody(p *rt.TParser, start int32, f0 any, f1 any, f2 any, end int32) *types.OperatorsOperatorBody {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tOperatorsOperatorBody)
+	v.Assoc = astString(f0)
+	v.Expr = conv21(a, f1)
+	v.Action = conv1(a, f2)
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_OperatorsSkipBody(p *rt.TParser, start int32, f0 any, end int32) *types.OperatorsSkipBody {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tOperatorsSkipBody)
+	v.Expr = conv21(a, f0)
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_RepeatBounds(p *rt.TParser, start int32, f0 any, f1 any, f2 any, end int32) *types.RepeatBounds {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tRepeatBounds)
+	v.Min = conv15(a, f0)
+	v.Max = conv15(a, f1)
+	v.Range_ = astBool(f2)
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_RuleGroup(p *rt.TParser, start int32, f0 any, end int32) *types.RuleGroup {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tRuleGroup)
+	v.Expr = conv21(a, f0)
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_SourceComment(p *rt.TParser, start int32, f0 any, end int32) *types.SourceComment {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tSourceComment)
+	v.Text = astString(f0)
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s1_ActionGroup(p *rt.TParser, start int32, f0 types.ActionExpr, end int32) *types.ActionGroup {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tActionGroup)
+	v.Expr = f0
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s1_AttrNamed(p *rt.TParser, start int32, f0 *types.Ident, f1 any, end int32) *types.AttrNamed {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tAttrNamed)
+	v.Name = f0
+	v.Value = conv22(a, f1)
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s1_CommentGroup(p *rt.TParser, start int32, f0 []*types.TNode[string], end int32) *types.CommentGroup {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tCommentGroup)
+	v.Lines = f0
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s1_RuleRef(p *rt.TParser, start int32, f0 *types.Ident, end int32) *types.RuleRef {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tRuleRef)
+	v.Name = f0
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s1_TypeGroup(p *rt.TParser, start int32, f0 types.Type, end int32) *types.TypeGroup {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tTypeGroup)
+	v.Type = f0
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s1_VarDefBody(p *rt.TParser, start int32, f0 *types.Ident, f1 any, f2 any, end int32) *types.VarDefBody {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tVarDefBody)
+	v.Name = f0
+	v.Type = conv0(a, f1)
+	v.Value = conv2(a, f2)
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s2_InlineAction(p *rt.TParser, start int32, f0 any, f1 types.Action, end int32) *types.InlineAction {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tInlineAction)
+	v.Expr = conv21(a, f0)
+	v.Action = f1
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s3_ActionBind(p *rt.TParser, start int32, f0 *types.Ident, f1 types.ActionExpr, end int32) *types.ActionBind {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tActionBind)
+	v.Name = f0
+	v.Expr = f1
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s3_CharRng(p *rt.TParser, start int32, f0 *types.Char, f1 *types.Char, end int32) *types.CharRng {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tCharRng)
+	v.Start_ = f0
+	v.End_ = f1
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s3_FieldBody(p *rt.TParser, start int32, f0 *types.Ident, f1 types.Type, end int32) *types.FieldBody {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tFieldBody)
+	v.Name = f0
+	v.Type = f1
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s3_InitFieldBody(p *rt.TParser, start int32, f0 *types.Ident, f1 types.ActionExpr, end int32) *types.InitFieldBody {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tInitFieldBody)
+	v.Name = f0
+	v.Val = f1
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s3_Lambda(p *rt.TParser, start int32, f0 []*types.Ident, f1 types.ActionExpr, end int32) *types.Lambda {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tLambda)
+	v.Params = f0
+	v.Body = f1
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s3_LevelCall(p *rt.TParser, start int32, f0 *types.Ident, f1 *types.Ident, end int32) *types.LevelCall {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tLevelCall)
+	v.Rule = f0
+	v.Level = f1
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s3_TypeAliasBody(p *rt.TParser, start int32, f0 *types.Ident, f1 types.Type, end int32) *types.TypeAliasBody {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tTypeAliasBody)
+	v.Name = f0
+	v.Type = f1
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s3_TypeDefBody(p *rt.TParser, start int32, f0 *types.Ident, f1 types.DefinedType, end int32) *types.TypeDefBody {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tTypeDefBody)
+	v.Name = f0
+	v.Type = f1
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s7_InlineComment(p *rt.TParser, start int32, f0 *types.TNode[string], f1 *types.TNode[string], f2 *types.TNode[string], end int32) *types.InlineComment {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tInlineComment)
+	v.Start_ = f0
+	v.Body = f1
+	v.End_ = f2
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnewc_ActionBlock(c *rt.TActCtx, f0 any, f1 any) *types.ActionBlock {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tActionBlock)
+	v.Actions = convList2(a, f0)
+	v.Comments = convList3(a, f1)
+	v.TSetRanges(0, trOne(f0), nil)
+	v.TSetRanges(1, trOne(f1), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_ActionTuple(c *rt.TActCtx, f0 any) *types.ActionTuple {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tActionTuple)
-	a.spend()
-	v.Elems = convList2e(a, f0)
+	v.Elems = convList4(a, f0)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
-func tmk_e1_CommentGroup(c *rt.TActCtx, f0 []any) any {
+func tnewc_AttrArgs(c *rt.TActCtx, f0 any, f1 any) *types.AttrArgs {
 	a := c.P.Ext.(*tslabs)
-	v := rt.Alloc(&a.tCommentGroup)
-	a.spend()
-	v.Lines = convList8e(a, f0)
+	v := rt.Alloc(&a.tAttrArgs)
+	v.Args = convList5(a, f0)
+	v.KwArgs = convList6(a, f1)
+	v.TSetRanges(0, trOne(f0), nil)
+	v.TSetRanges(1, trOne(f1), nil)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
-func tmk_e2_Constructor(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any) any {
+func tnewc_CharClass(c *rt.TActCtx, f0 any, f1 any) *types.CharClass {
 	a := c.P.Ext.(*tslabs)
-	v := rt.Alloc(&a.tConstructor)
-	v.X = conv18(a, f0)
-	a.spend()
-	v.Inits = convList9e(a, f1)
-	v.Args = convList2(a, f2)
-	v.Comments = convList1(a, f3)
-	v.Head = rt.TAs[*types.SourceLead](f4)
+	v := rt.Alloc(&a.tCharClass)
+	v.Not = astBool(f0)
+	v.Items = convList7(a, f1)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_CommentGap(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 any) *types.CommentGap {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tCommentGap)
+	v.Trailing = convList8(a, f0)
+	v.HasTrailing = astBool(f1)
+	v.Leading = astString(f2)
+	v.Detached = convList9(a, f3)
+	v.HasNext = astBool(f4)
+	v.TSetRanges(0, trOne(f0), nil)
+	v.TSetRanges(3, trOne(f3), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_File(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any, f6 any) *types.File {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tFile)
+	v.Pkg = conv23(a, f0)
+	v.Decls = convList11(a, f1)
+	v.Comments = convList3(a, f2)
+	v.TrailingComments = convList3(a, f3)
+	v.Text = astString(f4)
+	v.Head = rt.TAs[*types.SourceLead](f5)
+	v.Gaps = convList12(a, f6)
+	v.TSetRanges(1, trOne(f1), nil)
 	v.TSetRanges(2, trOne(f2), nil)
 	v.TSetRanges(3, trOne(f3), nil)
 	s, e := c.Range()
@@ -1325,249 +1575,1209 @@ func tmk_e2_Constructor(c *rt.TActCtx, f0 any, f1 []any, f2 any, f3 any, f4 any)
 	return v
 }
 
-func tmk_e2_ListConstructor(c *rt.TActCtx, f0 any, f1 []any, f2 any) any {
+func tnewc_OperatorsOperatorBody(c *rt.TActCtx, f0 any, f1 any, f2 any) *types.OperatorsOperatorBody {
 	a := c.P.Ext.(*tslabs)
-	v := rt.Alloc(&a.tListConstructor)
-	v.Elem = conv21(a, f0)
-	a.spend()
-	v.Items = convList2e(a, f1)
-	v.Comments = convList1(a, f2)
+	v := rt.Alloc(&a.tOperatorsOperatorBody)
+	v.Assoc = astString(f0)
+	v.Expr = conv21(a, f1)
+	v.Action = conv1(a, f2)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_Pkg(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any) *types.Pkg {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tPkg)
+	v.Attrs = convList15(a, f0)
+	v.Name = conv14(a, f1)
+	v.Comments = convList3(a, f2)
+	v.Source = rt.TAs[*types.SourceMetadata](f3)
+	v.TSetRanges(0, trOne(f0), nil)
 	v.TSetRanges(2, trOne(f2), nil)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
-func tmk_e1_OperatorsRule(c *rt.TActCtx, f0 []any, f1 any, f2 any) any {
+func tnewc_Predicate(c *rt.TActCtx, f0 any, f1 any) *types.Predicate {
 	a := c.P.Ext.(*tslabs)
-	v := rt.Alloc(&a.tOperatorsRule)
-	a.spend()
-	v.Items = convList14e(a, f0)
-	v.Comments = convList1(a, f1)
-	v.Head = rt.TAs[*types.SourceLead](f2)
+	v := rt.Alloc(&a.tPredicate)
+	v.Actions = convList2(a, f0)
+	v.Comments = convList3(a, f1)
+	v.TSetRanges(0, trOne(f0), nil)
 	v.TSetRanges(1, trOne(f1), nil)
 	s, e := c.Range()
 	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
 	return v
 }
 
-func convList0(a *tslabs, v any) []types.ActionStmt {
+func tnewc_SourceBoundary(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any) *types.SourceBoundary {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tSourceBoundary)
+	v.Trailing = convList8(a, f0)
+	v.Leading = astString(f1)
+	v.Detached = convList9(a, f2)
+	v.HasNext = astBool(f3)
+	v.TSetRanges(0, trOne(f0), nil)
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_SourceComment(c *rt.TActCtx, f0 any) *types.SourceComment {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tSourceComment)
+	v.Text = astString(f0)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_SourceItem(c *rt.TActCtx, f0 any, f1 any) *types.SourceItem {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tSourceItem)
+	v.Trailing = convList8(a, f0)
+	v.Next = rt.TAs[*types.SourceLead](f1)
+	v.TSetRanges(0, trOne(f0), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_SourceLead(c *rt.TActCtx, f0 any, f1 any, f2 any) *types.SourceLead {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tSourceLead)
+	v.Leading = astString(f0)
+	v.Detached = convList9(a, f1)
+	v.HasNext = astBool(f2)
+	v.TSetRanges(1, trOne(f1), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_TupleType(c *rt.TActCtx, f0 any) *types.TupleType {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tTupleType)
+	v.Types = convList17(a, f0)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_e1_ActionTuple(c *rt.TActCtx, f0 []any) *types.ActionTuple {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tActionTuple)
 	a.spend()
-	if v == nil {
-		return nil
+	v.Elems = convList4e(a, f0)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s10_Field(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 *types.SourceItem) *types.Field {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tField)
+	v.Name = conv14(a, f0)
+	v.Type = conv0(a, f1)
+	v.Comments = convList3(a, f2)
+	v.SourceSpan = rt.TAs[*types.FieldBody](f3)
+	v.Source = f4
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s10_InitField(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 *types.SourceItem) *types.InitField {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tInitField)
+	v.Name = conv14(a, f0)
+	v.Val = conv2(a, f1)
+	v.Comments = convList3(a, f2)
+	v.SourceSpan = rt.TAs[*types.InitFieldBody](f3)
+	v.Source = f4
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s10_OperatorsOperand(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 *types.SourceItem) *types.OperatorsOperand {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tOperatorsOperand)
+	v.Expr = conv21(a, f0)
+	v.Action = conv1(a, f1)
+	v.Comments = convList3(a, f2)
+	v.SourceSpan = rt.TAs[*types.OperatorsOperandBody](f3)
+	v.Source = f4
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s10_Postfix(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 *types.SourceItem) *types.Postfix {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tPostfix)
+	v.Expr = conv21(a, f0)
+	v.Action = conv1(a, f1)
+	v.Comments = convList3(a, f2)
+	v.SourceSpan = rt.TAs[*types.OperatorsOperatorBody](f3)
+	v.Source = f4
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s10_Prefix(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 *types.SourceItem) *types.Prefix {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tPrefix)
+	v.Expr = conv21(a, f0)
+	v.Action = conv1(a, f1)
+	v.Comments = convList3(a, f2)
+	v.SourceSpan = rt.TAs[*types.OperatorsOperatorBody](f3)
+	v.Source = f4
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s10_TypeAlias(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 *types.SourceItem) *types.TypeAlias {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tTypeAlias)
+	v.Name = conv14(a, f0)
+	v.Type = conv0(a, f1)
+	v.Comments = convList3(a, f2)
+	v.SourceSpan = rt.TAs[*types.TypeAliasBody](f3)
+	v.Source = f4
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s10_TypeDef(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 *types.SourceItem) *types.TypeDef {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tTypeDef)
+	v.Name = conv14(a, f0)
+	v.Type = conv25(a, f1)
+	v.Comments = convList3(a, f2)
+	v.SourceSpan = rt.TAs[*types.TypeDefBody](f3)
+	v.Source = f4
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s11_e2_Constructor(c *rt.TActCtx, f0 types.ActionExpr, f1 []any, f2 any, f3 any, f4 *types.SourceLead) *types.Constructor {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tConstructor)
+	v.X = f0
+	a.spend()
+	v.Inits = convList10e(a, f1)
+	v.Args = convList4(a, f2)
+	v.Comments = convList3(a, f3)
+	v.Head = f4
+	v.TSetRanges(2, trOne(f2), nil)
+	v.TSetRanges(3, trOne(f3), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s1_Attr(c *rt.TActCtx, f0 *types.Ident, f1 any, f2 any) *types.Attr {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tAttr)
+	v.Name = f0
+	v.Args = convList5(a, f1)
+	v.KwArgs = convList6(a, f2)
+	v.TSetRanges(1, trOne(f1), nil)
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s1_Call(c *rt.TActCtx, f0 types.ActionExpr, f1 any) *types.Call {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tCall)
+	v.X = f0
+	v.Args = convList4(a, f1)
+	v.TSetRanges(1, trOne(f1), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s1_TypeApp(c *rt.TActCtx, f0 *types.Ident, f1 any) *types.TypeApp {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tTypeApp)
+	v.Name = f0
+	v.Args = convList17(a, f1)
+	v.TSetRanges(1, trOne(f1), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s1_e2_ListConstructor(c *rt.TActCtx, f0 types.Type, f1 []any, f2 any) *types.ListConstructor {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tListConstructor)
+	v.Elem = f0
+	a.spend()
+	v.Items = convList4e(a, f1)
+	v.Comments = convList3(a, f2)
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s20_File(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 any, f5 *types.SourceLead, f6 any) *types.File {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tFile)
+	v.Pkg = conv23(a, f0)
+	v.Decls = convList11(a, f1)
+	v.Comments = convList3(a, f2)
+	v.TrailingComments = convList3(a, f3)
+	v.Text = astString(f4)
+	v.Head = f5
+	v.Gaps = convList12(a, f6)
+	v.TSetRanges(1, trOne(f1), nil)
+	v.TSetRanges(2, trOne(f2), nil)
+	v.TSetRanges(3, trOne(f3), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s20_Infix(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 any, f5 *types.SourceItem) *types.Infix {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tInfix)
+	v.Assoc = astString(f0)
+	v.Expr = conv21(a, f1)
+	v.Action = conv1(a, f2)
+	v.Comments = convList3(a, f3)
+	v.SourceSpan = rt.TAs[*types.OperatorsOperatorBody](f4)
+	v.Source = f5
+	v.TSetRanges(3, trOne(f3), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s20_OperatorsLevel(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 any, f5 *types.SourceItem) *types.OperatorsLevel {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tOperatorsLevel)
+	v.Name = conv14(a, f0)
+	v.Operators = convList13(a, f1)
+	v.Comments = convList3(a, f2)
+	v.Head = rt.TAs[*types.SourceLead](f3)
+	v.SourceSpan = rt.TAs[*types.OperatorsLevelBody](f4)
+	v.Source = f5
+	v.TSetRanges(1, trOne(f1), nil)
+	v.TSetRanges(2, trOne(f2), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s20_VarDef(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 any, f5 *types.SourceItem) *types.VarDef {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tVarDef)
+	v.Name = conv14(a, f0)
+	v.Type = conv0(a, f1)
+	v.Value = conv2(a, f2)
+	v.Comments = convList3(a, f3)
+	v.SourceSpan = rt.TAs[*types.VarDefBody](f4)
+	v.Source = f5
+	v.TSetRanges(3, trOne(f3), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s4_OperatorsLevelBody(c *rt.TActCtx, f0 any, f1 any, f2 *types.SourceLead, f3 any) *types.OperatorsLevelBody {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tOperatorsLevelBody)
+	v.Name = conv14(a, f0)
+	v.Operators = convList13(a, f1)
+	v.Head = f2
+	v.Comments = convList3(a, f3)
+	v.TSetRanges(1, trOne(f1), nil)
+	v.TSetRanges(3, trOne(f3), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s4_PkgBody(c *rt.TActCtx, f0 any, f1 any, f2 *types.Ident) *types.PkgBody {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tPkgBody)
+	v.Attrs = convList15(a, f0)
+	v.AttrComments = convList3(a, f1)
+	v.Name = f2
+	v.TSetRanges(0, trOne(f0), nil)
+	v.TSetRanges(1, trOne(f1), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s4_RuleDefBody(c *rt.TActCtx, f0 any, f1 any, f2 *types.Ident, f3 any, f4 any, f5 any) *types.RuleDefBody {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tRuleDefBody)
+	v.Attrs = convList15(a, f0)
+	v.AttrComments = convList3(a, f1)
+	v.Name = f2
+	v.Type = conv0(a, f3)
+	v.Expr = conv21(a, f4)
+	v.Action = conv1(a, f5)
+	v.TSetRanges(0, trOne(f0), nil)
+	v.TSetRanges(1, trOne(f1), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s4_StructType(c *rt.TActCtx, f0 any, f1 any, f2 *types.SourceLead) *types.StructType {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tStructType)
+	v.Fields = convList16(a, f0)
+	v.Comments = convList3(a, f1)
+	v.Head = f2
+	v.TSetRanges(1, trOne(f1), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s4_e1_OperatorsRule(c *rt.TActCtx, f0 []any, f1 any, f2 *types.SourceLead) *types.OperatorsRule {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tOperatorsRule)
+	a.spend()
+	v.Items = convList14e(a, f0)
+	v.Comments = convList3(a, f1)
+	v.Head = f2
+	v.TSetRanges(1, trOne(f1), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s80_RuleDef(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 any, f4 any, f5 any, f6 any, f7 *types.SourceItem) *types.RuleDef {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tRuleDef)
+	v.Attrs = convList15(a, f0)
+	v.Name = conv14(a, f1)
+	v.Type = conv0(a, f2)
+	v.Expr = conv21(a, f3)
+	v.Action = conv1(a, f4)
+	v.Comments = convList3(a, f5)
+	v.SourceSpan = rt.TAs[*types.RuleDefBody](f6)
+	v.Source = f7
+	v.TSetRanges(0, trOne(f0), nil)
+	v.TSetRanges(5, trOne(f5), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+func tnewc_s8_OperatorsSkip(c *rt.TActCtx, f0 any, f1 any, f2 any, f3 *types.SourceItem) *types.OperatorsSkip {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tOperatorsSkip)
+	v.Expr = conv21(a, f0)
+	v.Comments = convList3(a, f1)
+	v.SourceSpan = rt.TAs[*types.OperatorsSkipBody](f2)
+	v.Source = f3
+	v.TSetRanges(1, trOne(f1), nil)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
+type tstr struct {
+	start, end int
+	c          *rt.TMatch
+}
+
+func tstr_Any(p *rt.TParser, o tstr) *types.Any {
+	if o.c != nil {
+		return rt.TMatchAs[types.Any](p.Ext, o.c)
 	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.ActionStmt{}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Any](v)
+}
+
+func tbox_Any(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
 	}
-	out := rt.AllocSlice(&a.convList0Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = conv26(a, c)
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[1]
+	return m
+}
+
+func toff_Any(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Any(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Any(start, end int, p *rt.TParser) tstr {
+	return tcell_Any(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Any(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[1]
+	return tstr{c: m}
+}
+
+func tstr_BeginInput(p *rt.TParser, o tstr) *types.BeginInput {
+	if o.c != nil {
+		return rt.TMatchAs[types.BeginInput](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.BeginInput](v)
+}
+
+func tbox_BeginInput(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[2]
+	return m
+}
+
+func toff_BeginInput(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_BeginInput(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_BeginInput(start, end int, p *rt.TParser) tstr {
+	return tcell_BeginInput(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_BeginInput(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[2]
+	return tstr{c: m}
+}
+
+func tstr_BeginLine(p *rt.TParser, o tstr) *types.BeginLine {
+	if o.c != nil {
+		return rt.TMatchAs[types.BeginLine](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.BeginLine](v)
+}
+
+func tbox_BeginLine(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[3]
+	return m
+}
+
+func toff_BeginLine(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_BeginLine(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_BeginLine(start, end int, p *rt.TParser) tstr {
+	return tcell_BeginLine(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_BeginLine(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[3]
+	return tstr{c: m}
+}
+
+func tstr_Bottom(p *rt.TParser, o tstr) *types.Bottom {
+	if o.c != nil {
+		return rt.TMatchAs[types.Bottom](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Bottom](v)
+}
+
+func tbox_Bottom(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[4]
+	return m
+}
+
+func toff_Bottom(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Bottom(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Bottom(start, end int, p *rt.TParser) tstr {
+	return tcell_Bottom(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Bottom(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[4]
+	return tstr{c: m}
+}
+
+func tstr_CaptureRef(p *rt.TParser, o tstr) *types.CaptureRef {
+	if o.c != nil {
+		return rt.TMatchAs[types.CaptureRef](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.CaptureRef](v)
+}
+
+func tbox_CaptureRef(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[5]
+	return m
+}
+
+func toff_CaptureRef(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_CaptureRef(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_CaptureRef(start, end int, p *rt.TParser) tstr {
+	return tcell_CaptureRef(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_CaptureRef(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[5]
+	return tstr{c: m}
+}
+
+func tstr_Char(p *rt.TParser, o tstr) *types.Char {
+	if o.c != nil {
+		return rt.TMatchAs[types.Char](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Char](v)
+}
+
+func tbox_Char(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[6]
+	return m
+}
+
+func toff_Char(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Char(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Char(start, end int, p *rt.TParser) tstr {
+	return tcell_Char(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Char(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[6]
+	return tstr{c: m}
+}
+
+func tstr_Cut(p *rt.TParser, o tstr) *types.Cut {
+	if o.c != nil {
+		return rt.TMatchAs[types.Cut](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Cut](v)
+}
+
+func tbox_Cut(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[7]
+	return m
+}
+
+func toff_Cut(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Cut(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Cut(start, end int, p *rt.TParser) tstr {
+	return tcell_Cut(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Cut(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[7]
+	return tstr{c: m}
+}
+
+func tstr_DefaultAction(p *rt.TParser, o tstr) *types.DefaultAction {
+	if o.c != nil {
+		return rt.TMatchAs[types.DefaultAction](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.DefaultAction](v)
+}
+
+func tbox_DefaultAction(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[8]
+	return m
+}
+
+func toff_DefaultAction(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_DefaultAction(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_DefaultAction(start, end int, p *rt.TParser) tstr {
+	return tcell_DefaultAction(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_DefaultAction(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[8]
+	return tstr{c: m}
+}
+
+func tstr_EndInput(p *rt.TParser, o tstr) *types.EndInput {
+	if o.c != nil {
+		return rt.TMatchAs[types.EndInput](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.EndInput](v)
+}
+
+func tbox_EndInput(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[9]
+	return m
+}
+
+func toff_EndInput(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_EndInput(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_EndInput(start, end int, p *rt.TParser) tstr {
+	return tcell_EndInput(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_EndInput(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[9]
+	return tstr{c: m}
+}
+
+func tstr_EndLine(p *rt.TParser, o tstr) *types.EndLine {
+	if o.c != nil {
+		return rt.TMatchAs[types.EndLine](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.EndLine](v)
+}
+
+func tbox_EndLine(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[10]
+	return m
+}
+
+func toff_EndLine(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_EndLine(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_EndLine(start, end int, p *rt.TParser) tstr {
+	return tcell_EndLine(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_EndLine(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[10]
+	return tstr{c: m}
+}
+
+func tstr_False(p *rt.TParser, o tstr) *types.False {
+	if o.c != nil {
+		return rt.TMatchAs[types.False](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.False](v)
+}
+
+func tbox_False(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[11]
+	return m
+}
+
+func toff_False(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_False(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_False(start, end int, p *rt.TParser) tstr {
+	return tcell_False(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_False(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[11]
+	return tstr{c: m}
+}
+
+func tstr_Ident(p *rt.TParser, o tstr) *types.Ident {
+	if o.c != nil {
+		return rt.TMatchAs[types.Ident](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Ident](v)
+}
+
+func tbox_Ident(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[12]
+	return m
+}
+
+func toff_Ident(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Ident(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Ident(start, end int, p *rt.TParser) tstr {
+	return tcell_Ident(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Ident(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[12]
+	return tstr{c: m}
+}
+
+func tstr_Int(p *rt.TParser, o tstr) *types.Int {
+	if o.c != nil {
+		return rt.TMatchAs[types.Int](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Int](v)
+}
+
+func tbox_Int(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[13]
+	return m
+}
+
+func toff_Int(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Int(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Int(start, end int, p *rt.TParser) tstr {
+	return tcell_Int(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Int(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[13]
+	return tstr{c: m}
+}
+
+func tstr_Nil(p *rt.TParser, o tstr) *types.Nil {
+	if o.c != nil {
+		return rt.TMatchAs[types.Nil](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Nil](v)
+}
+
+func tbox_Nil(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[14]
+	return m
+}
+
+func toff_Nil(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Nil(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Nil(start, end int, p *rt.TParser) tstr {
+	return tcell_Nil(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Nil(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[14]
+	return tstr{c: m}
+}
+
+func tstr_String(p *rt.TParser, o tstr) *types.String {
+	if o.c != nil {
+		return rt.TMatchAs[types.String](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.String](v)
+}
+
+func tbox_String(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[15]
+	return m
+}
+
+func toff_String(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_String(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_String(start, end int, p *rt.TParser) tstr {
+	return tcell_String(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_String(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[15]
+	return tstr{c: m}
+}
+
+func tstr_Top(p *rt.TParser, o tstr) *types.Top {
+	if o.c != nil {
+		return rt.TMatchAs[types.Top](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Top](v)
+}
+
+func tbox_Top(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[16]
+	return m
+}
+
+func toff_Top(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Top(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Top(start, end int, p *rt.TParser) tstr {
+	return tcell_Top(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Top(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[16]
+	return tstr{c: m}
+}
+
+func tstr_True(p *rt.TParser, o tstr) *types.True {
+	if o.c != nil {
+		return rt.TMatchAs[types.True](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.True](v)
+}
+
+func tbox_True(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[17]
+	return m
+}
+
+func toff_True(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_True(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_True(start, end int, p *rt.TParser) tstr {
+	return tcell_True(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_True(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[17]
+	return tstr{c: m}
+}
+
+func tstr_VarRef(p *rt.TParser, o tstr) *types.VarRef {
+	if o.c != nil {
+		return rt.TMatchAs[types.VarRef](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.VarRef](v)
+}
+
+func tbox_VarRef(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[18]
+	return m
+}
+
+func toff_VarRef(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_VarRef(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_VarRef(start, end int, p *rt.TParser) tstr {
+	return tcell_VarRef(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_VarRef(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[18]
+	return tstr{c: m}
+}
+
+func tstr0(p *rt.TParser, o tstr) *types.TNode[string] {
+	if o.c != nil {
+		return rt.TMatchAs[types.TNode[string]](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.TNode[string]](v)
+}
+
+func tbox0(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	return m
+}
+
+func toff0(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread0(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread0(start, end int, p *rt.TParser) tstr {
+	return tcell0(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell0(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	return tstr{c: m}
+}
+
+func tlit0(p *rt.TParser, start, end int, text string) tstr {
+	if p.Stream != nil {
+		return tcell0(start, end, p, text)
+	}
+	return tstr{start: start, end: end}
+}
+
+type tstrElem struct {
+	start, end int32
+	c          *rt.TMatch
+}
+
+func tstrElemOf(v any, typ uint16) tstrElem {
+	if c, _ := v.(*rt.TMatch); c != nil && (typ == 0 || c.Nt == typ) {
+		return tstrElem{c: c}
+	}
+	return tstrElem{start: -1}
+}
+
+func convList0Take(p *rt.TParser, out []*types.Ident, start int) []*types.Ident {
+	a := p.Ext.(*tslabs)
+	elems := a.convList0Stack.From(start, len(out))
+	if p.Stream != nil {
+		for i := range elems {
+			if c := elems[i].c; c != nil {
+				out[i] = rt.TMatchAs[types.Ident](a, c)
+			}
+		}
+		return out
+	}
+	for i := range elems {
+		e := &elems[i]
+		if e.c != nil {
+			out[i] = tstr_Ident(p, tstr{c: e.c})
+		} else if e.start >= 0 {
+			v := a.TAllocMatch()
+			v.Value = p.Text(int(e.start), int(e.end))
+			v.Span = sxirinput.Span{Start: p.At(int(e.start)), End: p.At(int(e.end))}
+			out[i] = rt.TNodeAs[types.Ident](v)
+		}
 	}
 	return out
 }
 
-func convList1(a *tslabs, v any) []types.Comment {
-	a.spend()
-	if v == nil {
-		return nil
+func convList1Take(p *rt.TParser, out []*types.TNode[string], start int) []*types.TNode[string] {
+	a := p.Ext.(*tslabs)
+	elems := a.convList1Stack.From(start, len(out))
+	if p.Stream != nil {
+		for i := range elems {
+			if c := elems[i].c; c != nil {
+				out[i] = rt.TMatchAs[types.TNode[string]](a, c)
+			}
+		}
+		return out
 	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.Comment{}
-	}
-	out := rt.AllocSlice(&a.convList1Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = conv27(a, c)
-	}
-	return out
-}
-
-func convList2(a *tslabs, v any) []types.ActionExpr {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.ActionExpr{}
-	}
-	return convList2e(a, n.Kids)
-}
-
-func convList2e(a *tslabs, kids []any) []types.ActionExpr {
-	out := rt.AllocSlice(&a.convList2Chunk, len(kids))
-	for i, c := range kids {
-		a.spend()
-		out[i] = conv18(a, c)
+	for i := range elems {
+		e := &elems[i]
+		if e.c != nil {
+			out[i] = tstr0(p, tstr{c: e.c})
+		} else if e.start >= 0 {
+			v := a.TAllocMatch()
+			v.Value = p.Text(int(e.start), int(e.end))
+			v.Span = sxirinput.Span{Start: p.At(int(e.start)), End: p.At(int(e.end))}
+			out[i] = rt.TNodeAs[types.TNode[string]](v)
+		}
 	}
 	return out
 }
 
-func convList3(a *tslabs, v any) []types.AttrValue {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.AttrValue{}
-	}
-	out := rt.AllocSlice(&a.convList3Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = conv20(a, c)
-	}
-	return out
-}
-
-func convList4(a *tslabs, v any) []*types.AttrNamed {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []*types.AttrNamed{}
-	}
-	out := rt.AllocSlice(&a.convList4Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = rt.TAs[*types.AttrNamed](c)
-	}
-	return out
-}
-
-func convList5(a *tslabs, v any) []types.CharClassItem {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.CharClassItem{}
-	}
-	out := rt.AllocSlice(&a.convList5Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = conv28(a, c)
-	}
-	return out
-}
-
-func convList6(a *tslabs, v any) []string {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []string{}
-	}
-	out := rt.AllocSlice(&a.convList6Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = astString(c)
-	}
-	return out
-}
-
-func convList7(a *tslabs, v any) []*types.SourceComment {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []*types.SourceComment{}
-	}
-	out := rt.AllocSlice(&a.convList7Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = rt.TAs[*types.SourceComment](c)
-	}
-	return out
-}
-
-func convList8(a *tslabs, v any) []*types.TNode[string] {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []*types.TNode[string]{}
-	}
-	return convList8e(a, n.Kids)
-}
-
-func convList8e(a *tslabs, kids []any) []*types.TNode[string] {
-	out := rt.AllocSlice(&a.convList8Chunk, len(kids))
-	for i, c := range kids {
-		a.spend()
-		out[i] = (*types.TNode[string])(rt.TPubMatch(a, c))
-	}
-	return out
-}
-
-func convList9(a *tslabs, v any) []*types.InitField {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []*types.InitField{}
-	}
-	return convList9e(a, n.Kids)
-}
-
-func convList9e(a *tslabs, kids []any) []*types.InitField {
-	out := rt.AllocSlice(&a.convList9Chunk, len(kids))
-	for i, c := range kids {
-		a.spend()
-		out[i] = rt.TAs[*types.InitField](c)
-	}
-	return out
-}
-
-func convList10(a *tslabs, v any) []types.Decl {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []types.Decl{}
-	}
-	out := rt.AllocSlice(&a.convList10Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = conv29(a, c)
-	}
-	return out
-}
-
-func convList11(a *tslabs, v any) []*types.CommentGap {
-	a.spend()
-	if v == nil {
-		return nil
-	}
-	n, _ := v.(*rt.TSeq)
-	if n == nil {
-		return []*types.CommentGap{}
-	}
-	out := rt.AllocSlice(&a.convList11Chunk, len(n.Kids))
-	for i, c := range n.Kids {
-		a.spend()
-		out[i] = rt.TAs[*types.CommentGap](c)
-	}
-	return out
-}
-
-func convList12(a *tslabs, v any) []*types.Ident {
+func convList0(a *tslabs, v any) []*types.Ident {
 	a.spend()
 	if v == nil {
 		return nil
@@ -1576,10 +2786,222 @@ func convList12(a *tslabs, v any) []*types.Ident {
 	if n == nil {
 		return []*types.Ident{}
 	}
+	out := rt.AllocSlice(&a.convList0Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = conv14(a, c)
+	}
+	return out
+}
+
+func convList1(a *tslabs, v any) []*types.TNode[string] {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []*types.TNode[string]{}
+	}
+	out := rt.AllocSlice(&a.convList1Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = (*types.TNode[string])(rt.TPubMatch(a, c))
+	}
+	return out
+}
+
+func convList2(a *tslabs, v any) []types.ActionStmt {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []types.ActionStmt{}
+	}
+	out := rt.AllocSlice(&a.convList2Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = conv26(a, c)
+	}
+	return out
+}
+
+func convList3(a *tslabs, v any) []types.Comment {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []types.Comment{}
+	}
+	out := rt.AllocSlice(&a.convList3Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = conv27(a, c)
+	}
+	return out
+}
+
+func convList4(a *tslabs, v any) []types.ActionExpr {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []types.ActionExpr{}
+	}
+	return convList4e(a, n.Kids)
+}
+
+func convList4e(a *tslabs, kids []any) []types.ActionExpr {
+	out := rt.AllocSlice(&a.convList4Chunk, len(kids))
+	for i, c := range kids {
+		a.spend()
+		out[i] = conv2(a, c)
+	}
+	return out
+}
+
+func convList5(a *tslabs, v any) []types.AttrValue {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []types.AttrValue{}
+	}
+	out := rt.AllocSlice(&a.convList5Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = conv22(a, c)
+	}
+	return out
+}
+
+func convList6(a *tslabs, v any) []*types.AttrNamed {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []*types.AttrNamed{}
+	}
+	out := rt.AllocSlice(&a.convList6Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = rt.TAs[*types.AttrNamed](c)
+	}
+	return out
+}
+
+func convList7(a *tslabs, v any) []types.CharClassItem {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []types.CharClassItem{}
+	}
+	out := rt.AllocSlice(&a.convList7Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = conv28(a, c)
+	}
+	return out
+}
+
+func convList8(a *tslabs, v any) []string {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []string{}
+	}
+	out := rt.AllocSlice(&a.convList8Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = astString(c)
+	}
+	return out
+}
+
+func convList9(a *tslabs, v any) []*types.SourceComment {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []*types.SourceComment{}
+	}
+	out := rt.AllocSlice(&a.convList9Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = rt.TAs[*types.SourceComment](c)
+	}
+	return out
+}
+
+func convList10(a *tslabs, v any) []*types.InitField {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []*types.InitField{}
+	}
+	return convList10e(a, n.Kids)
+}
+
+func convList10e(a *tslabs, kids []any) []*types.InitField {
+	out := rt.AllocSlice(&a.convList10Chunk, len(kids))
+	for i, c := range kids {
+		a.spend()
+		out[i] = rt.TAs[*types.InitField](c)
+	}
+	return out
+}
+
+func convList11(a *tslabs, v any) []types.Decl {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []types.Decl{}
+	}
+	out := rt.AllocSlice(&a.convList11Chunk, len(n.Kids))
+	for i, c := range n.Kids {
+		a.spend()
+		out[i] = conv29(a, c)
+	}
+	return out
+}
+
+func convList12(a *tslabs, v any) []*types.CommentGap {
+	a.spend()
+	if v == nil {
+		return nil
+	}
+	n, _ := v.(*rt.TSeq)
+	if n == nil {
+		return []*types.CommentGap{}
+	}
 	out := rt.AllocSlice(&a.convList12Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = conv11(a, c)
+		out[i] = rt.TAs[*types.CommentGap](c)
 	}
 	return out
 }
@@ -1668,369 +3090,12 @@ func convList17(a *tslabs, v any) []types.Type {
 	out := rt.AllocSlice(&a.convList17Chunk, len(n.Kids))
 	for i, c := range n.Kids {
 		a.spend()
-		out[i] = conv21(a, c)
+		out[i] = conv0(a, c)
 	}
 	return out
 }
 
-func conv0(a *tslabs, v any) *types.Any {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[1] {
-		return nil
-	}
-	return rt.TMatchAs[types.Any](a, x)
-}
-
-func conv1(a *tslabs, v any) *types.BeginInput {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[2] {
-		return nil
-	}
-	return rt.TMatchAs[types.BeginInput](a, x)
-}
-
-func conv2(a *tslabs, v any) *types.BeginLine {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[3] {
-		return nil
-	}
-	return rt.TMatchAs[types.BeginLine](a, x)
-}
-
-func conv3(a *tslabs, v any) *types.Bottom {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[4] {
-		return nil
-	}
-	return rt.TMatchAs[types.Bottom](a, x)
-}
-
-func conv4(a *tslabs, v any) *types.CaptureRef {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[5] {
-		return nil
-	}
-	return rt.TMatchAs[types.CaptureRef](a, x)
-}
-
-func conv5(a *tslabs, v any) *types.Char {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[6] {
-		return nil
-	}
-	return rt.TMatchAs[types.Char](a, x)
-}
-
-func conv6(a *tslabs, v any) *types.Cut {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[7] {
-		return nil
-	}
-	return rt.TMatchAs[types.Cut](a, x)
-}
-
-func conv7(a *tslabs, v any) *types.DefaultAction {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[8] {
-		return nil
-	}
-	return rt.TMatchAs[types.DefaultAction](a, x)
-}
-
-func conv8(a *tslabs, v any) *types.EndInput {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[9] {
-		return nil
-	}
-	return rt.TMatchAs[types.EndInput](a, x)
-}
-
-func conv9(a *tslabs, v any) *types.EndLine {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[10] {
-		return nil
-	}
-	return rt.TMatchAs[types.EndLine](a, x)
-}
-
-func conv10(a *tslabs, v any) *types.False {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[11] {
-		return nil
-	}
-	return rt.TMatchAs[types.False](a, x)
-}
-
-func conv11(a *tslabs, v any) *types.Ident {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[12] {
-		return nil
-	}
-	return rt.TMatchAs[types.Ident](a, x)
-}
-
-func conv12(a *tslabs, v any) *types.Int {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[13] {
-		return nil
-	}
-	return rt.TMatchAs[types.Int](a, x)
-}
-
-func conv13(a *tslabs, v any) *types.Nil {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[14] {
-		return nil
-	}
-	return rt.TMatchAs[types.Nil](a, x)
-}
-
-func conv14(a *tslabs, v any) *types.String {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[15] {
-		return nil
-	}
-	return rt.TMatchAs[types.String](a, x)
-}
-
-func conv15(a *tslabs, v any) *types.Top {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[16] {
-		return nil
-	}
-	return rt.TMatchAs[types.Top](a, x)
-}
-
-func conv16(a *tslabs, v any) *types.True {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[17] {
-		return nil
-	}
-	return rt.TMatchAs[types.True](a, x)
-}
-
-func conv17(a *tslabs, v any) *types.VarRef {
-	a.spend()
-	x, _ := v.(*rt.TMatch)
-	if x == nil || x.Nt != types.SXIRNodeTypes[18] {
-		return nil
-	}
-	return rt.TMatchAs[types.VarRef](a, x)
-}
-
-func conv18(a *tslabs, v any) types.ActionExpr {
-	switch x := v.(type) {
-	case *types.BinaryOp:
-		return x
-	case *types.UnaryOp:
-		return x
-	case *types.FieldAccess:
-		return x
-	case *types.CaptureAccess:
-		return x
-	case *types.Cast:
-		return x
-	case *types.Call:
-		return x
-	case *types.Constructor:
-		return x
-	case *types.ListConstructor:
-		return x
-	case *types.ActionTuple:
-		return x
-	case *types.ActionGroup:
-		return x
-	case *types.Lambda:
-		return x
-	case *rt.TMatch:
-		switch x.Nt {
-		case types.SXIRNodeTypes[13]:
-			return conv12(a, v)
-		case types.SXIRNodeTypes[15]:
-			return conv14(a, v)
-		case types.SXIRNodeTypes[17]:
-			return conv16(a, v)
-		case types.SXIRNodeTypes[11]:
-			return conv10(a, v)
-		case types.SXIRNodeTypes[14]:
-			return conv13(a, v)
-		case types.SXIRNodeTypes[5]:
-			return conv4(a, v)
-		case types.SXIRNodeTypes[18]:
-			return conv17(a, v)
-		}
-	}
-	return rt.TAs[types.ActionExpr](rt.TPubIn(types.SXIRHooks, a, v))
-}
-
-func conv19(a *tslabs, v any) types.RuleExpr {
-	switch x := v.(type) {
-	case *types.RuleRef:
-		return x
-	case *types.LevelCall:
-		return x
-	case *types.RuleGroup:
-		return x
-	case *types.InlineAction:
-		return x
-	case *types.Sequence:
-		return x
-	case *types.Choice:
-		return x
-	case *types.Discard:
-		return x
-	case *types.Lookahead:
-		return x
-	case *types.CharClass:
-		return x
-	case *types.Optional:
-		return x
-	case *types.ZeroOrMore:
-		return x
-	case *types.OneOrMore:
-		return x
-	case *types.Repeat:
-		return x
-	case *types.Capture:
-		return x
-	case *types.Predicate:
-		return x
-	case *types.Atomic:
-		return x
-	case *types.Stream:
-		return x
-	case *types.MissingPragma:
-		return x
-	case *types.IgnoreCase:
-		return x
-	case *types.Recover:
-		return x
-	case *types.Attributed:
-		return x
-	case *types.OperatorsRule:
-		return x
-	case *rt.TMatch:
-		switch x.Nt {
-		case types.SXIRNodeTypes[16]:
-			return conv15(a, v)
-		case types.SXIRNodeTypes[4]:
-			return conv3(a, v)
-		case types.SXIRNodeTypes[3]:
-			return conv2(a, v)
-		case types.SXIRNodeTypes[2]:
-			return conv1(a, v)
-		case types.SXIRNodeTypes[10]:
-			return conv9(a, v)
-		case types.SXIRNodeTypes[9]:
-			return conv8(a, v)
-		case types.SXIRNodeTypes[1]:
-			return conv0(a, v)
-		case types.SXIRNodeTypes[7]:
-			return conv6(a, v)
-		case types.SXIRNodeTypes[15]:
-			return conv14(a, v)
-		}
-	}
-	return rt.TAs[types.RuleExpr](rt.TPubIn(types.SXIRHooks, a, v))
-}
-
-func conv20(a *tslabs, v any) types.AttrValue {
-	switch x := v.(type) {
-	case *types.RuleRef:
-		return x
-	case *types.LevelCall:
-		return x
-	case *types.RuleGroup:
-		return x
-	case *types.InlineAction:
-		return x
-	case *types.Sequence:
-		return x
-	case *types.Choice:
-		return x
-	case *types.Discard:
-		return x
-	case *types.Lookahead:
-		return x
-	case *types.CharClass:
-		return x
-	case *types.Optional:
-		return x
-	case *types.ZeroOrMore:
-		return x
-	case *types.OneOrMore:
-		return x
-	case *types.Repeat:
-		return x
-	case *types.Capture:
-		return x
-	case *types.Predicate:
-		return x
-	case *types.Atomic:
-		return x
-	case *types.Stream:
-		return x
-	case *types.MissingPragma:
-		return x
-	case *types.IgnoreCase:
-		return x
-	case *types.Recover:
-		return x
-	case *types.Attributed:
-		return x
-	case *types.OperatorsRule:
-		return x
-	case *rt.TMatch:
-		switch x.Nt {
-		case types.SXIRNodeTypes[13]:
-			return conv12(a, v)
-		case types.SXIRNodeTypes[15]:
-			return conv14(a, v)
-		case types.SXIRNodeTypes[17]:
-			return conv16(a, v)
-		case types.SXIRNodeTypes[11]:
-			return conv10(a, v)
-		case types.SXIRNodeTypes[14]:
-			return conv13(a, v)
-		case types.SXIRNodeTypes[16]:
-			return conv15(a, v)
-		case types.SXIRNodeTypes[4]:
-			return conv3(a, v)
-		case types.SXIRNodeTypes[3]:
-			return conv2(a, v)
-		case types.SXIRNodeTypes[2]:
-			return conv1(a, v)
-		case types.SXIRNodeTypes[10]:
-			return conv9(a, v)
-		case types.SXIRNodeTypes[9]:
-			return conv8(a, v)
-		case types.SXIRNodeTypes[1]:
-			return conv0(a, v)
-		case types.SXIRNodeTypes[7]:
-			return conv6(a, v)
-		}
-	}
-	return rt.TAs[types.AttrValue](rt.TPubIn(types.SXIRHooks, a, v))
-}
-
-func conv21(a *tslabs, v any) types.Type {
+func conv0(a *tslabs, v any) types.Type {
 	switch x := v.(type) {
 	case *types.TypeRef:
 		return x
@@ -2053,21 +3118,13 @@ func conv21(a *tslabs, v any) types.Type {
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[4]:
-			return conv3(a, v)
+			return conv6(a, v)
 		}
 	}
 	return rt.TAs[types.Type](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
-func conv22(a *tslabs, v any) types.PkgDecl {
-	switch x := v.(type) {
-	case *types.Pkg:
-		return x
-	}
-	return rt.TAs[types.PkgDecl](rt.TPubIn(types.SXIRHooks, a, v))
-}
-
-func conv23(a *tslabs, v any) types.Action {
+func conv1(a *tslabs, v any) types.Action {
 	switch x := v.(type) {
 	case *types.BinaryOp:
 		return x
@@ -2096,24 +3153,389 @@ func conv23(a *tslabs, v any) types.Action {
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[13]:
-			return conv12(a, v)
+			return conv15(a, v)
 		case types.SXIRNodeTypes[15]:
-			return conv14(a, v)
-		case types.SXIRNodeTypes[17]:
-			return conv16(a, v)
-		case types.SXIRNodeTypes[11]:
-			return conv10(a, v)
-		case types.SXIRNodeTypes[14]:
-			return conv13(a, v)
-		case types.SXIRNodeTypes[5]:
-			return conv4(a, v)
-		case types.SXIRNodeTypes[18]:
 			return conv17(a, v)
-		case types.SXIRNodeTypes[8]:
+		case types.SXIRNodeTypes[17]:
+			return conv19(a, v)
+		case types.SXIRNodeTypes[11]:
+			return conv13(a, v)
+		case types.SXIRNodeTypes[14]:
+			return conv16(a, v)
+		case types.SXIRNodeTypes[5]:
 			return conv7(a, v)
+		case types.SXIRNodeTypes[18]:
+			return conv20(a, v)
+		case types.SXIRNodeTypes[8]:
+			return conv10(a, v)
 		}
 	}
 	return rt.TAs[types.Action](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func conv2(a *tslabs, v any) types.ActionExpr {
+	switch x := v.(type) {
+	case *types.BinaryOp:
+		return x
+	case *types.UnaryOp:
+		return x
+	case *types.FieldAccess:
+		return x
+	case *types.CaptureAccess:
+		return x
+	case *types.Cast:
+		return x
+	case *types.Call:
+		return x
+	case *types.Constructor:
+		return x
+	case *types.ListConstructor:
+		return x
+	case *types.ActionTuple:
+		return x
+	case *types.ActionGroup:
+		return x
+	case *types.Lambda:
+		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[13]:
+			return conv15(a, v)
+		case types.SXIRNodeTypes[15]:
+			return conv17(a, v)
+		case types.SXIRNodeTypes[17]:
+			return conv19(a, v)
+		case types.SXIRNodeTypes[11]:
+			return conv13(a, v)
+		case types.SXIRNodeTypes[14]:
+			return conv16(a, v)
+		case types.SXIRNodeTypes[5]:
+			return conv7(a, v)
+		case types.SXIRNodeTypes[18]:
+			return conv20(a, v)
+		}
+	}
+	return rt.TAs[types.ActionExpr](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func conv3(a *tslabs, v any) *types.Any {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[1] {
+		return nil
+	}
+	return rt.TMatchAs[types.Any](a, x)
+}
+
+func conv4(a *tslabs, v any) *types.BeginInput {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[2] {
+		return nil
+	}
+	return rt.TMatchAs[types.BeginInput](a, x)
+}
+
+func conv5(a *tslabs, v any) *types.BeginLine {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[3] {
+		return nil
+	}
+	return rt.TMatchAs[types.BeginLine](a, x)
+}
+
+func conv6(a *tslabs, v any) *types.Bottom {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[4] {
+		return nil
+	}
+	return rt.TMatchAs[types.Bottom](a, x)
+}
+
+func conv7(a *tslabs, v any) *types.CaptureRef {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[5] {
+		return nil
+	}
+	return rt.TMatchAs[types.CaptureRef](a, x)
+}
+
+func conv8(a *tslabs, v any) *types.Char {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[6] {
+		return nil
+	}
+	return rt.TMatchAs[types.Char](a, x)
+}
+
+func conv9(a *tslabs, v any) *types.Cut {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[7] {
+		return nil
+	}
+	return rt.TMatchAs[types.Cut](a, x)
+}
+
+func conv10(a *tslabs, v any) *types.DefaultAction {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[8] {
+		return nil
+	}
+	return rt.TMatchAs[types.DefaultAction](a, x)
+}
+
+func conv11(a *tslabs, v any) *types.EndInput {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[9] {
+		return nil
+	}
+	return rt.TMatchAs[types.EndInput](a, x)
+}
+
+func conv12(a *tslabs, v any) *types.EndLine {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[10] {
+		return nil
+	}
+	return rt.TMatchAs[types.EndLine](a, x)
+}
+
+func conv13(a *tslabs, v any) *types.False {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[11] {
+		return nil
+	}
+	return rt.TMatchAs[types.False](a, x)
+}
+
+func conv14(a *tslabs, v any) *types.Ident {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[12] {
+		return nil
+	}
+	return rt.TMatchAs[types.Ident](a, x)
+}
+
+func conv15(a *tslabs, v any) *types.Int {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[13] {
+		return nil
+	}
+	return rt.TMatchAs[types.Int](a, x)
+}
+
+func conv16(a *tslabs, v any) *types.Nil {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[14] {
+		return nil
+	}
+	return rt.TMatchAs[types.Nil](a, x)
+}
+
+func conv17(a *tslabs, v any) *types.String {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[15] {
+		return nil
+	}
+	return rt.TMatchAs[types.String](a, x)
+}
+
+func conv18(a *tslabs, v any) *types.Top {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[16] {
+		return nil
+	}
+	return rt.TMatchAs[types.Top](a, x)
+}
+
+func conv19(a *tslabs, v any) *types.True {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[17] {
+		return nil
+	}
+	return rt.TMatchAs[types.True](a, x)
+}
+
+func conv20(a *tslabs, v any) *types.VarRef {
+	a.spend()
+	x, _ := v.(*rt.TMatch)
+	if x == nil || x.Nt != types.SXIRNodeTypes[18] {
+		return nil
+	}
+	return rt.TMatchAs[types.VarRef](a, x)
+}
+
+func conv21(a *tslabs, v any) types.RuleExpr {
+	switch x := v.(type) {
+	case *types.RuleRef:
+		return x
+	case *types.LevelCall:
+		return x
+	case *types.RuleGroup:
+		return x
+	case *types.InlineAction:
+		return x
+	case *types.Sequence:
+		return x
+	case *types.Choice:
+		return x
+	case *types.Discard:
+		return x
+	case *types.Lookahead:
+		return x
+	case *types.CharClass:
+		return x
+	case *types.Optional:
+		return x
+	case *types.ZeroOrMore:
+		return x
+	case *types.OneOrMore:
+		return x
+	case *types.Repeat:
+		return x
+	case *types.Capture:
+		return x
+	case *types.Predicate:
+		return x
+	case *types.Atomic:
+		return x
+	case *types.Stream:
+		return x
+	case *types.MissingPragma:
+		return x
+	case *types.IgnoreCase:
+		return x
+	case *types.Recover:
+		return x
+	case *types.Attributed:
+		return x
+	case *types.OperatorsRule:
+		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[16]:
+			return conv18(a, v)
+		case types.SXIRNodeTypes[4]:
+			return conv6(a, v)
+		case types.SXIRNodeTypes[3]:
+			return conv5(a, v)
+		case types.SXIRNodeTypes[2]:
+			return conv4(a, v)
+		case types.SXIRNodeTypes[10]:
+			return conv12(a, v)
+		case types.SXIRNodeTypes[9]:
+			return conv11(a, v)
+		case types.SXIRNodeTypes[1]:
+			return conv3(a, v)
+		case types.SXIRNodeTypes[7]:
+			return conv9(a, v)
+		case types.SXIRNodeTypes[15]:
+			return conv17(a, v)
+		}
+	}
+	return rt.TAs[types.RuleExpr](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func conv22(a *tslabs, v any) types.AttrValue {
+	switch x := v.(type) {
+	case *types.RuleRef:
+		return x
+	case *types.LevelCall:
+		return x
+	case *types.RuleGroup:
+		return x
+	case *types.InlineAction:
+		return x
+	case *types.Sequence:
+		return x
+	case *types.Choice:
+		return x
+	case *types.Discard:
+		return x
+	case *types.Lookahead:
+		return x
+	case *types.CharClass:
+		return x
+	case *types.Optional:
+		return x
+	case *types.ZeroOrMore:
+		return x
+	case *types.OneOrMore:
+		return x
+	case *types.Repeat:
+		return x
+	case *types.Capture:
+		return x
+	case *types.Predicate:
+		return x
+	case *types.Atomic:
+		return x
+	case *types.Stream:
+		return x
+	case *types.MissingPragma:
+		return x
+	case *types.IgnoreCase:
+		return x
+	case *types.Recover:
+		return x
+	case *types.Attributed:
+		return x
+	case *types.OperatorsRule:
+		return x
+	case *rt.TMatch:
+		switch x.Nt {
+		case types.SXIRNodeTypes[13]:
+			return conv15(a, v)
+		case types.SXIRNodeTypes[15]:
+			return conv17(a, v)
+		case types.SXIRNodeTypes[17]:
+			return conv19(a, v)
+		case types.SXIRNodeTypes[11]:
+			return conv13(a, v)
+		case types.SXIRNodeTypes[14]:
+			return conv16(a, v)
+		case types.SXIRNodeTypes[16]:
+			return conv18(a, v)
+		case types.SXIRNodeTypes[4]:
+			return conv6(a, v)
+		case types.SXIRNodeTypes[3]:
+			return conv5(a, v)
+		case types.SXIRNodeTypes[2]:
+			return conv4(a, v)
+		case types.SXIRNodeTypes[10]:
+			return conv12(a, v)
+		case types.SXIRNodeTypes[9]:
+			return conv11(a, v)
+		case types.SXIRNodeTypes[1]:
+			return conv3(a, v)
+		case types.SXIRNodeTypes[7]:
+			return conv9(a, v)
+		}
+	}
+	return rt.TAs[types.AttrValue](rt.TPubIn(types.SXIRHooks, a, v))
+}
+
+func conv23(a *tslabs, v any) types.PkgDecl {
+	switch x := v.(type) {
+	case *types.Pkg:
+		return x
+	}
+	return rt.TAs[types.PkgDecl](rt.TPubIn(types.SXIRHooks, a, v))
 }
 
 func conv24(a *tslabs, v any) types.SourceSpan {
@@ -2183,19 +3605,19 @@ func conv26(a *tslabs, v any) types.ActionStmt {
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[13]:
-			return conv12(a, v)
+			return conv15(a, v)
 		case types.SXIRNodeTypes[15]:
-			return conv14(a, v)
-		case types.SXIRNodeTypes[17]:
-			return conv16(a, v)
-		case types.SXIRNodeTypes[11]:
-			return conv10(a, v)
-		case types.SXIRNodeTypes[14]:
-			return conv13(a, v)
-		case types.SXIRNodeTypes[5]:
-			return conv4(a, v)
-		case types.SXIRNodeTypes[18]:
 			return conv17(a, v)
+		case types.SXIRNodeTypes[17]:
+			return conv19(a, v)
+		case types.SXIRNodeTypes[11]:
+			return conv13(a, v)
+		case types.SXIRNodeTypes[14]:
+			return conv16(a, v)
+		case types.SXIRNodeTypes[5]:
+			return conv7(a, v)
+		case types.SXIRNodeTypes[18]:
+			return conv20(a, v)
 		}
 	}
 	return rt.TAs[types.ActionStmt](rt.TPubIn(types.SXIRHooks, a, v))
@@ -2218,7 +3640,7 @@ func conv28(a *tslabs, v any) types.CharClassItem {
 	case *rt.TMatch:
 		switch x.Nt {
 		case types.SXIRNodeTypes[6]:
-			return conv5(a, v)
+			return conv8(a, v)
 		}
 	}
 	return rt.TAs[types.CharClassItem](rt.TPubIn(types.SXIRHooks, a, v))
@@ -2367,24 +3789,51 @@ type tslabs struct {
 	tZeroOrMore            rt.Chunk[types.ZeroOrMore]
 	pubMatch               rt.Chunk[rt.TNode[string]]
 	pubMatchV              rt.Chunk[rt.TValue[string]]
-	convList0Chunk         rt.Chunk[types.ActionStmt]
-	convList1Chunk         rt.Chunk[types.Comment]
-	convList2Chunk         rt.Chunk[types.ActionExpr]
-	convList3Chunk         rt.Chunk[types.AttrValue]
-	convList4Chunk         rt.Chunk[*types.AttrNamed]
-	convList5Chunk         rt.Chunk[types.CharClassItem]
-	convList6Chunk         rt.Chunk[string]
-	convList7Chunk         rt.Chunk[*types.SourceComment]
-	convList8Chunk         rt.Chunk[*types.TNode[string]]
-	convList9Chunk         rt.Chunk[*types.InitField]
-	convList10Chunk        rt.Chunk[types.Decl]
-	convList11Chunk        rt.Chunk[*types.CommentGap]
-	convList12Chunk        rt.Chunk[*types.Ident]
+	convList0Chunk         rt.Chunk[*types.Ident]
+	convList1Chunk         rt.Chunk[*types.TNode[string]]
+	convList2Chunk         rt.Chunk[types.ActionStmt]
+	convList3Chunk         rt.Chunk[types.Comment]
+	convList4Chunk         rt.Chunk[types.ActionExpr]
+	convList5Chunk         rt.Chunk[types.AttrValue]
+	convList6Chunk         rt.Chunk[*types.AttrNamed]
+	convList7Chunk         rt.Chunk[types.CharClassItem]
+	convList8Chunk         rt.Chunk[string]
+	convList9Chunk         rt.Chunk[*types.SourceComment]
+	convList10Chunk        rt.Chunk[*types.InitField]
+	convList11Chunk        rt.Chunk[types.Decl]
+	convList12Chunk        rt.Chunk[*types.CommentGap]
 	convList13Chunk        rt.Chunk[types.OpsOperator]
 	convList14Chunk        rt.Chunk[types.OperatorsStmt]
 	convList15Chunk        rt.Chunk[*types.Attr]
 	convList16Chunk        rt.Chunk[types.FieldSpec]
 	convList17Chunk        rt.Chunk[types.Type]
+	tstacks
+	kept *tstacks
+}
+
+type tstacks struct {
+	convList0Stack rt.Stack[tstrElem]
+	convList1Stack rt.Stack[tstrElem]
+}
+
+var _ rt.StackSet = (*tslabs)(nil)
+
+func (a *tslabs) LendStacks(kept any) {
+	if k, ok := kept.(*tstacks); ok {
+		a.kept, a.tstacks = k, *k
+	}
+}
+
+func (a *tslabs) KeepStacks(b *rt.StackBudget) any {
+	a.convList0Stack.Keep(b)
+	a.convList1Stack.Keep(b)
+	k := a.kept
+	if k == nil {
+		k = new(tstacks)
+	}
+	*k = a.tstacks
+	a.kept, a.tstacks = nil, tstacks{}
+	return k
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -2413,6 +3862,10 @@ func (a *tslabs) spend() {
 	if a.steps%256 == 0 {
 		a.control.Check()
 	}
+}
+
+func (a *tslabs) HeldBytes() uint64 {
+	return a.convList0Stack.MemoryBytes() + a.convList1Stack.MemoryBytes()
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
@@ -3199,8 +4652,8 @@ func init() {
 	sxirGrammar.SetVars([]string{"ml", "junk"}, []any{false, false})
 	trules = rt.NewTRules(rules)
 	defer tinit()
-	trules[0].Entry = u0
-	trules[1].Entry = u1
+	trules[0].Entry = u0Boxed
+	trules[1].Entry = u1Boxed
 	trules[3].Body = e431
 	trules[3].Action = action3
 	trules[7].Body = e433
@@ -3214,21 +4667,11 @@ func init() {
 	trules[67].OperatorsRule = &rt.TOperatorsRule{
 		Skip: e452,
 		Operands: []*rt.TOperatorsRuleLine{
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e453, Action: nil, Value: sh422},
-			&rt.TOperatorsRuleLine{Scope: []string{"name", "args"}, M: e454, Action: func(c *rt.TActCtx) (any, any) {
-				tv1 := tmk_TypeApp(c, true, c.Cap(0), c.Cap(1))
-				return tv1, nil
-			}, Value: sh10},
-			&rt.TOperatorsRuleLine{Scope: []string{"name"}, M: e455, Action: func(c *rt.TActCtx) (any, any) {
-				tv1 := tmk_TypeRef(c, true, c.Cap(0))
-				return tv1, nil
-			}, Value: sh4},
-			&rt.TOperatorsRuleLine{Scope: []string{"t"}, M: e456, Action: func(c *rt.TActCtx) (any, any) {
-				return c.Cap(0), nil
-			}, Value: sh4},
-			&rt.TOperatorsRuleLine{Scope: []string{"t"}, M: e457, Action: func(c *rt.TActCtx) (any, any) {
-				return c.Cap(0), nil
-			}, Value: sh4},
+			&rt.TOperatorsRuleLine{Value: sh422},
+			&rt.TOperatorsRuleLine{Value: sh10},
+			&rt.TOperatorsRuleLine{Value: sh4},
+			&rt.TOperatorsRuleLine{Value: sh4},
+			&rt.TOperatorsRuleLine{Value: sh4},
 		},
 		Prefix: []*rt.TOperatorsRuleOp{{Id: 2, Kind: "prefix", Assoc: "", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, OpUnused: true, M: e462, Action: func(c *rt.TActCtx) (any, any) {
 			tv1 := tmk_ListType(c, true, (c.Rhs))
@@ -3253,7 +4696,7 @@ func init() {
 	trules[86].OperatorsRule = &rt.TOperatorsRule{
 		Skip: e452,
 		Operands: []*rt.TOperatorsRuleLine{
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e464, Action: nil, Value: sh422},
+			&rt.TOperatorsRuleLine{Value: sh422},
 		},
 		Prefix: []*rt.TOperatorsRuleOp{{Id: 2, Kind: "prefix", Assoc: "", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{"name"}, M: e467, Action: func(c *rt.TActCtx) (any, any) {
 			tv1 := tmk_Capture(c, true, c.Cap(0), (c.Rhs))
@@ -3349,7 +4792,7 @@ func init() {
 	trules[152].OperatorsRule = &rt.TOperatorsRule{
 		Skip: e488,
 		Operands: []*rt.TOperatorsRuleLine{
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e489, Action: nil, Value: sh422},
+			&rt.TOperatorsRuleLine{Value: sh422},
 		},
 		Prefix: []*rt.TOperatorsRuleOp{{Id: 5, Kind: "prefix", Assoc: "", Level: 6, Line: &rt.TOperatorsRuleLine{Scope: []string{}, M: e504, Action: func(c *rt.TActCtx) (any, any) {
 			ts1, tf1 := c.P.ActionText((c.Op))
@@ -3430,7 +4873,8 @@ func e431(p *rt.TParser, _ int) (any, bool) {
 	var x4, x10, x13 rt.Mark
 	var x14 rt.ExpMark
 	var x16 []rt.ExpID
-	var v19, v20 any
+	var v19 any
+	var v20 *types.Pkg
 	var x22 *sxirvalue.SyntaxError
 	x1 = p.Pos
 	p.Silent++
@@ -3493,7 +4937,7 @@ L3:
 	if v20, ok = u5(p); !ok {
 		goto L17
 	}
-	v19 = v20
+	v19 = any(v20)
 	x15, x16 = p.Unisolate(x14)
 	p.MergeExpected(x15, x16)
 	goto L18
@@ -3528,7 +4972,10 @@ func e433(p *rt.TParser, _ int) (any, bool) {
 	var x6, x24 int
 	var x5, x23 rt.ExpMark
 	var x7 []rt.ExpID
-	var v10, v12, v15, v17, v19, v21 any
+	var v10, v12, v21 any
+	var v15 types.TypeDecl
+	var v17 *types.VarDef
+	var v19 *types.RuleDef
 	var x30 *sxirvalue.SyntaxError
 	x1 = p.Mark()
 	p.Silent++
@@ -3554,21 +5001,21 @@ L2:
 	if v15, ok = u56(p); !ok {
 		goto L14
 	}
-	v12 = v15
+	v12 = any(v15)
 	goto L13
 L14:
 	p.Reset(x11)
 	if v17, ok = u73(p); !ok {
 		goto L16
 	}
-	v12 = v17
+	v12 = any(v17)
 	goto L13
 L16:
 	p.Reset(x11)
 	if v19, ok = u78(p); !ok {
 		goto L18
 	}
-	v12 = v19
+	v12 = any(v19)
 	goto L13
 L18:
 	p.Reset(x11)
@@ -3850,7 +5297,8 @@ func e436(p *rt.TParser, _ int) (any, bool) {
 	var x8 int
 	var x7 rt.ExpMark
 	var x9 []rt.ExpID
-	var v12, v13 any
+	var v12 any
+	var v13 *types.Field
 	var x15 *sxirvalue.SyntaxError
 	x1 = p.Mark()
 	p.Silent++
@@ -3894,7 +5342,7 @@ L4:
 	if v13, ok = u65(p); !ok {
 		goto L10
 	}
-	v12 = v13
+	v12 = any(v13)
 	x8, x9 = p.Unisolate(x7)
 	p.MergeExpected(x8, x9)
 	goto L11
@@ -3925,8 +5373,9 @@ fail:
 
 func e439(p *rt.TParser, _ int) (any, bool) {
 	var x2, x9, x11 rt.Mark
-	var v3, v6, v8 any
+	var v3, v6 any
 	var ok bool
+	var v8 *types.OperatorsRule
 	x2 = p.Mark()
 	if v6, ok = p.Call(trules[127], 0); !ok {
 		goto L5
@@ -3938,7 +5387,7 @@ L5:
 	if v8, ok = u129(p); !ok {
 		goto L7
 	}
-	v3 = v8
+	v3 = any(v8)
 	goto L4
 L7:
 	p.Reset(x2)
@@ -3996,7 +5445,10 @@ func e441(p *rt.TParser, _ int) (any, bool) {
 	var x8, x24 int
 	var x7, x23 rt.ExpMark
 	var x9 []rt.ExpID
-	var v12, v14, v17, v19, v21 any
+	var v12, v14 any
+	var v17 *types.OperatorsSkip
+	var v19 *types.OperatorsOperand
+	var v21 *types.OperatorsLevel
 	var x30 *sxirvalue.SyntaxError
 	x1 = p.Mark()
 	p.Silent++
@@ -4041,21 +5493,21 @@ L4:
 	if v17, ok = u131(p); !ok {
 		goto L16
 	}
-	v14 = v17
+	v14 = any(v17)
 	goto L15
 L16:
 	p.Reset(x13)
 	if v19, ok = u133(p); !ok {
 		goto L18
 	}
-	v14 = v19
+	v14 = any(v19)
 	goto L15
 L18:
 	p.Reset(x13)
 	if v21, ok = u135(p); !ok {
 		goto L20
 	}
-	v14 = v21
+	v14 = any(v21)
 	goto L15
 L20:
 	p.Reset(x13)
@@ -4104,7 +5556,10 @@ func e443(p *rt.TParser, _ int) (any, bool) {
 	var x8, x24 int
 	var x7, x23 rt.ExpMark
 	var x9 []rt.ExpID
-	var v12, v14, v17, v19, v21 any
+	var v12, v14 any
+	var v17 *types.Prefix
+	var v19 *types.Postfix
+	var v21 *types.Infix
 	var x30 *sxirvalue.SyntaxError
 	x1 = p.Mark()
 	p.Silent++
@@ -4149,21 +5604,21 @@ L4:
 	if v17, ok = u138(p); !ok {
 		goto L16
 	}
-	v14 = v17
+	v14 = any(v17)
 	goto L15
 L16:
 	p.Reset(x13)
 	if v19, ok = u140(p); !ok {
 		goto L18
 	}
-	v14 = v19
+	v14 = any(v19)
 	goto L15
 L18:
 	p.Reset(x13)
 	if v21, ok = u142(p); !ok {
 		goto L20
 	}
-	v14 = v21
+	v14 = any(v21)
 	goto L15
 L20:
 	p.Reset(x13)
@@ -4350,8 +5805,16 @@ fail:
 
 var trules []*rt.TRule
 
+func u0Boxed(p *rt.TParser) (any, bool) {
+	v, ok := u0(p)
+	if !ok {
+		return nil, false
+	}
+	return v, true
+}
+
 // rule main
-func u0(p *rt.TParser) (any, bool) {
+func u0(p *rt.TParser) (*types.File, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i0(p)
@@ -4361,33 +5824,35 @@ func u0(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i0(p *rt.TParser) (any, bool) {
-	var start int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+func i0(p *rt.TParser) (*types.File, bool) {
+	var v, k1, v3 *types.File
 	var ok bool
-	start = p.Pos
 	if v3, ok = u1(p); !ok {
 		goto fail
 	}
 	k1 = v3
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "main"
 	{
-		var tr29 any
+		var tr29 *types.File
 		{
 			tr29 = k1
 		}
 		v = tr29
 	}
-	v = c.Finish(v)
 	return v, true
 fail:
 	return nil, false
 }
 
+func u1Boxed(p *rt.TParser) (any, bool) {
+	v, ok := u1(p)
+	if !ok {
+		return nil, false
+	}
+	return v, true
+}
+
 // rule file
-func u1(p *rt.TParser) (any, bool) {
+func u1(p *rt.TParser) (*types.File, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i1(p)
@@ -4397,10 +5862,11 @@ func u1(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i1(p *rt.TParser) (any, bool) {
+func i1(p *rt.TParser) (*types.File, bool) {
 	var start, x1, x7, x13, x18, size int
-	var v, k4, v6, k10, v12, k16, v19, k20, v22 any
+	var v, k20, v22 *types.File
 	var c *rt.TActCtx
+	var k4, v6, k10, v12, k16, v19 any
 	var ok bool
 	start = p.Pos
 	x1 = p.Pos
@@ -4461,17 +5927,17 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "file"
 	{
-		var tr30 any
+		var tr30 *types.File
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k20, "Pkg", "Pkg")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k20), "Pkg", "Pkg")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k20, "Decls", "Decls")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k20), "Decls", "Decls")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k20, "TrailingComments", "TrailingComments")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k20), "TrailingComments", "TrailingComments")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -4479,12 +5945,11 @@ L9:
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, k20, "Head", "Head")
+			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, any(k20), "Head", "Head")
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6 := tmk_File(c, true, tv1, tv2, k4, tv3, any(ts4), tv5, k10)
-			tr30 = tv6
+			tr30 = tnewc_File(c, tv1, tv2, k4, tv3, any(ts4), tv5, k10)
 		}
 		v = tr30
 	}
@@ -4495,7 +5960,7 @@ fail:
 }
 
 // rule file_contents
-func u2(p *rt.TParser) (any, bool) {
+func u2(p *rt.TParser) (*types.File, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i2(p)
@@ -4505,12 +5970,14 @@ func u2(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i2(p *rt.TParser) (any, bool) {
+func i2(p *rt.TParser) (*types.File, bool) {
 	var start, x1, x9, x10, x17, x18, x20, x21 int
-	var v, k4, v6, k7, v11, v14, k15, k22, v25, v26, v27, v28, k29, v31 any
+	var v *types.File
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
+	var k4, v6 *types.SourceLead
 	var ok bool
+	var k7, v11, v14, k15, k22, v25, v26, v27, v28, k29, v31 any
 	start = p.Pos
 	prevEnv = p.Env
 	if !p.Bind(0, func(c *rt.TActCtx) (any, any) {
@@ -4578,7 +6045,7 @@ L13:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "file_contents"
 	{
-		var tr32 any
+		var tr32 *types.File
 		{
 			tm1 := len(c.P.KidStack)
 			ti2, tf2 := c.P.ActionItems("map", k15)
@@ -4603,8 +6070,7 @@ L13:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk10 := c.P.Kids(tm1)
-			tv11 := tmk_File(c, true, k7, any(c.P.ActionHull(c, false, tk10)), any(nil), k29, any(nil), k4, any(nil))
-			tr32 = tv11
+			tr32 = tnewc_s20_File(c, k7, any(c.P.ActionHull(c, false, tk10)), any(nil), k29, any(nil), k4, any(nil))
 		}
 		v = tr32
 	}
@@ -4651,7 +6117,7 @@ func i3(p *rt.TParser) (any, bool) {
 }
 
 // rule package_stmt
-func u5(p *rt.TParser) (any, bool) {
+func u5(p *rt.TParser) (*types.Pkg, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i5(p)
@@ -4661,11 +6127,15 @@ func u5(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i5(p *rt.TParser) (any, bool) {
+func i5(p *rt.TParser) (*types.Pkg, bool) {
 	var start, x1, x13 int
-	var v, k4, v6, k7, v9, k10, v12, k16, v18, k19, v21 any
+	var v *types.Pkg
 	var c *rt.TActCtx
+	var k4, v6 *types.SourceBoundary
 	var ok bool
+	var k7, v9, k19, v21 any
+	var k10, v12 *types.PkgBody
+	var k16, v18 *types.SourceItem
 	start = p.Pos
 	x1 = p.Pos
 	p.Silent++
@@ -4710,17 +6180,17 @@ L15:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "package_stmt"
 	{
-		var tr33 any
+		var tr33 *types.Pkg
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k10, "Attrs", "Attrs")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k10), "Attrs", "Attrs")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k10, "Name", "Name")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k10), "Name", "Name")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k10, "AttrComments", "AttrComments")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k10), "AttrComments", "AttrComments")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -4739,26 +6209,25 @@ L15:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk8 := c.P.Kids(tm4)
-			tf9 := k10
-			tv10, tf10 := c.P.ActionMember(c, rt.MemberField, k4, "Leading", "Leading")
+			tf9 := any(k10)
+			tv10, tf10 := c.P.ActionMember(c, rt.MemberField, any(k4), "Leading", "Leading")
 			if tf10 != nil {
 				c.ActionRaise(tf10)
 			}
-			tv11, tf11 := c.P.ActionMember(c, rt.MemberField, k4, "Detached", "Detached")
+			tv11, tf11 := c.P.ActionMember(c, rt.MemberField, any(k4), "Detached", "Detached")
 			if tf11 != nil {
 				c.ActionRaise(tf11)
 			}
-			tv12, tf12 := c.P.ActionMember(c, rt.MemberField, k16, "Trailing", "Trailing")
+			tv12, tf12 := c.P.ActionMember(c, rt.MemberField, any(k16), "Trailing", "Trailing")
 			if tf12 != nil {
 				c.ActionRaise(tf12)
 			}
-			tv13, tf13 := c.P.ActionMember(c, rt.MemberField, k16, "Next", "Next")
+			tv13, tf13 := c.P.ActionMember(c, rt.MemberField, any(k16), "Next", "Next")
 			if tf13 != nil {
 				c.ActionRaise(tf13)
 			}
 			tv14 := tmk_SourceMetadata(c, false, tf9, tv10, tv12, tv11, tv13)
-			tv15 := tmk_Pkg(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk8)), tv14)
-			tr33 = tv15
+			tr33 = tnewc_Pkg(c, tv1, tv2, any(c.P.ActionHull(c, false, tk8)), tv14)
 		}
 		v = tr33
 	}
@@ -4769,7 +6238,7 @@ fail:
 }
 
 // rule package_body
-func u6(p *rt.TParser) (any, bool) {
+func u6(p *rt.TParser) (*types.PkgBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i6(p)
@@ -4779,14 +6248,18 @@ func u6(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i6(p *rt.TParser) (any, bool) {
+func i6(p *rt.TParser) (*types.PkgBody, bool) {
 	var start, x3, x4, x6, x7, x12, x25 int
-	var v, k1, k8, k9, v15, v17, v18, v19, v20, v21, k22, v29 any
+	var v *types.PkgBody
 	var c *rt.TActCtx
+	var k1, k9, v17, v18, v19, v20, v21 any
+	var k8, v15 *types.Attr
 	var cut11, ok bool
 	var x13 []any
+	var k22, v29 tstr
 	var x24 rt.ExpMark
 	var x26 []rt.ExpID
+	var t1 *types.Ident
 	start = p.Pos
 	x3, x4 = p.Pos, len(p.KidStack)
 	for {
@@ -4794,7 +6267,6 @@ func i6(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x6, x7 = p.Pos, len(p.Recovered)
-		k8 = nil
 		k9 = nil
 		cut11 = false
 		x12 = p.Pos
@@ -4803,7 +6275,7 @@ func i6(p *rt.TParser) (any, bool) {
 			goto L10
 		}
 		k8 = v15
-		x13 = append(x13, v15)
+		x13 = append(x13, any(v15))
 		if v17, ok = u80(p); !ok {
 			goto L10
 		}
@@ -4811,7 +6283,7 @@ func i6(p *rt.TParser) (any, bool) {
 		x13 = append(x13, v17)
 		v18 = p.NewNodeOrdinary("tuple", x12, p.Pos, x13, false)
 		v19 = v18
-		v20 = p.AttachCaptures(v19, scope432, []any{k8, k9}, x6, p.Pos, false)
+		v20 = p.AttachCaptures(v19, scope432, []any{any(k8), k9}, x6, p.Pos, false)
 		p.PushKid(v20)
 		if p.Pos == x6 {
 			break
@@ -4848,8 +6320,9 @@ L28:
 	k22 = v29
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "package_body"
+	t1 = tstr_Ident(p, k22)
 	{
-		var tr34 any
+		var tr34 *types.PkgBody
 		{
 			tm1 := len(c.P.KidStack)
 			ti2, tf2 := c.P.ActionItems("map", k1)
@@ -4905,8 +6378,7 @@ L28:
 				tv26 := any(tn25)
 				ta15 = tv26
 			}
-			tv27 := tmk_PkgBody(c, true, any(c.P.ActionHull(c, false, tk10)), ta15, k22)
-			tr34 = tv27
+			tr34 = tnewc_s4_PkgBody(c, any(c.P.ActionHull(c, false, tk10)), ta15, t1)
 		}
 		v = tr34
 	}
@@ -4963,10 +6435,13 @@ func u8(p *rt.TParser) (any, bool) {
 
 func i8(p *rt.TParser) (any, bool) {
 	var start, x3, x4 int
-	var v, k1, v5, v8, v10, v12 any
+	var v, k1, v5 any
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
 	var ok bool
+	var v8 types.TypeDecl
+	var v10 *types.VarDef
+	var v12 *types.RuleDef
 	start = p.Pos
 	prevEnv = p.Env
 	if !p.Bind(1, func(c *rt.TActCtx) (any, any) {
@@ -4978,21 +6453,21 @@ func i8(p *rt.TParser) (any, bool) {
 	if v8, ok = u56(p); !ok {
 		goto L7
 	}
-	v5 = v8
+	v5 = any(v8)
 	goto L6
 L7:
 	p.Restore(x3, x4)
 	if v10, ok = u73(p); !ok {
 		goto L9
 	}
-	v5 = v10
+	v5 = any(v10)
 	goto L6
 L9:
 	p.Restore(x3, x4)
 	if v12, ok = u78(p); !ok {
 		goto L11
 	}
-	v5 = v12
+	v5 = any(v12)
 	goto L6
 L11:
 	p.Restore(x3, x4)
@@ -5417,8 +6892,9 @@ func u17(p *rt.TParser) (any, bool) {
 
 func i17(p *rt.TParser) (any, bool) {
 	var start int
-	var v, k1, v3 any
+	var v any
 	var c *rt.TActCtx
+	var k1, v3 *types.InlineComment
 	var ok bool
 	start = p.Pos
 	if v3, ok = u198(p); !ok {
@@ -5431,7 +6907,7 @@ func i17(p *rt.TParser) (any, bool) {
 		var tr42 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPush(c, "list", k1)
+			tf2 := c.P.ActionPush(c, "list", any(k1))
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -5714,41 +7190,53 @@ fail:
 }
 
 // rule type_decl
-func u56(p *rt.TParser) (any, bool) {
+func u56(p *rt.TParser) (types.TypeDecl, bool) {
 	p.Units++
 	p.KeyUnits(rules[56])
 	if !p.FirstCall(rules[56]) {
-		return p.CallMemo(trules[56], inv56)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[56], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(types.TypeDecl), true
+		}
+		v, ok := inv56(p)
+		if !ok {
+			p.CallMemoEnd(trules[56], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[56], &st, v, true)
+		return v, true
 	}
 	return inv56(p)
 }
 
-func inv56(p *rt.TParser) (any, bool) {
+func inv56(p *rt.TParser) (types.TypeDecl, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v6, v8 any
+	var v, v3 types.TypeDecl
 	var ok bool
+	var v6 *types.TypeAlias
+	var v8 *types.TypeDef
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
 	if v6, ok = u58(p); !ok {
 		goto L5
 	}
-	v3 = v6
+	v3 = any(v6).(types.TypeDecl)
 	goto L4
 L5:
 	p.Restore(x1, x2)
 	if v8, ok = u59(p); !ok {
 		goto L7
 	}
-	v3 = v8
+	v3 = any(v8).(types.TypeDecl)
 	goto L4
 L7:
 	p.Restore(x1, x2)
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -5756,7 +7244,7 @@ fail:
 }
 
 // rule type_alias
-func u58(p *rt.TParser) (any, bool) {
+func u58(p *rt.TParser) (*types.TypeAlias, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i58(p)
@@ -5766,11 +7254,14 @@ func u58(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i58(p *rt.TParser) (any, bool) {
+func i58(p *rt.TParser) (*types.TypeAlias, bool) {
 	var start, x1, x10 int
-	var v, k4, v6, k7, v9, k13, v15, k16, v18 any
+	var v *types.TypeAlias
 	var c *rt.TActCtx
 	var ok bool
+	var k4, v6, k16, v18 any
+	var k7, v9 *types.TypeAliasBody
+	var k13, v15 *types.SourceItem
 	start = p.Pos
 	x1 = p.Pos
 	p.Silent++
@@ -5817,13 +7308,13 @@ L12:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "type_alias"
 	{
-		var tr46 any
+		var tr46 *types.TypeAlias
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k7, "Name", "Name")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k7), "Name", "Name")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k7, "Type", "Type")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k7), "Type", "Type")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -5838,8 +7329,7 @@ L12:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
-			tv7 := tmk_TypeAlias(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), k7, k13)
-			tr46 = tv7
+			tr46 = tnewc_s10_TypeAlias(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k7), k13)
 		}
 		v = tr46
 	}
@@ -5850,7 +7340,7 @@ fail:
 }
 
 // rule type_def
-func u59(p *rt.TParser) (any, bool) {
+func u59(p *rt.TParser) (*types.TypeDef, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i59(p)
@@ -5860,11 +7350,14 @@ func u59(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i59(p *rt.TParser) (any, bool) {
+func i59(p *rt.TParser) (*types.TypeDef, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12, k13, v15 any
+	var v *types.TypeDef
 	var c *rt.TActCtx
+	var k1, v3, k13, v15 any
 	var ok bool
+	var k4, v6 *types.TypeDefBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	if v3, ok = u180(p); !ok {
 		goto fail
@@ -5895,13 +7388,13 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "type_def"
 	{
-		var tr47 any
+		var tr47 *types.TypeDef
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Name", "Name")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Type", "Type")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Type", "Type")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -5916,8 +7409,7 @@ L9:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
-			tv7 := tmk_TypeDef(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), k4, k10)
-			tr47 = tv7
+			tr47 = tnewc_s10_TypeDef(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k4), k10)
 		}
 		v = tr47
 	}
@@ -5928,7 +7420,7 @@ fail:
 }
 
 // rule type_alias_body
-func u60(p *rt.TParser) (any, bool) {
+func u60(p *rt.TParser) (*types.TypeAliasBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i60(p)
@@ -5938,13 +7430,15 @@ func u60(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i60(p *rt.TParser) (any, bool) {
+func i60(p *rt.TParser) (*types.TypeAliasBody, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v11 any
-	var c *rt.TActCtx
+	var v *types.TypeAliasBody
 	var ok bool
+	var k1, v3 tstr
+	var k4, v11 any
 	var x6 rt.ExpMark
 	var x8 []rt.ExpID
+	var t1 *types.Ident
 	start = p.Pos
 	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "type" {
 		p.Pos += 4
@@ -5990,13 +7484,11 @@ L9:
 	goto fail
 L10:
 	k4 = v11
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "type_alias_body"
+	t1 = tstr_Ident(p, k1)
 	{
-		var tr48 any
+		var tr48 *types.TypeAliasBody
 		{
-			tv1 := tmk_TypeAliasBody(c, true, k1, k4)
-			tr48 = tv1
+			tr48 = tnew_s3_TypeAliasBody(p, p.At(start), t1, conv0(p.Ext.(*tslabs), k4), p.At(p.Pos))
 		}
 		v = tr48
 	}
@@ -6006,7 +7498,7 @@ fail:
 }
 
 // rule type_def_body
-func u61(p *rt.TParser) (any, bool) {
+func u61(p *rt.TParser) (*types.TypeDefBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i61(p)
@@ -6016,13 +7508,17 @@ func u61(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i61(p *rt.TParser) (any, bool) {
+func i61(p *rt.TParser) (*types.TypeDefBody, bool) {
 	var start, x4, x10, x14, x17, x18, x26, x27, x31, x32 int
-	var v, k1, v8, k29, v33, v38, v41 any
-	var c *rt.TActCtx
+	var v *types.TypeDefBody
 	var ok, cut22, cut25, cut37, cut40 bool
+	var k1, v8 tstr
 	var x3, x9 rt.ExpMark
 	var x5, x11 []rt.ExpID
+	var k29, v33 any
+	var v38 *types.StructType
+	var v41 *types.TypeApp
+	var t1 *types.Ident
 	start = p.Pos
 	if p.Pos+4 <= len(p.Src) && p.Src[p.Pos:p.Pos+4] == "type" {
 		p.Pos += 4
@@ -6170,7 +7666,7 @@ L13:
 	if v38, ok = u68(p); !ok {
 		goto L36
 	}
-	v33 = v38
+	v33 = any(v38)
 	goto L34
 L36:
 	p.Restore(x31, x32)
@@ -6182,7 +7678,7 @@ L35:
 	if v41, ok = u63(p); !ok {
 		goto L39
 	}
-	v33 = v41
+	v33 = any(v41)
 	goto L34
 L39:
 	p.Restore(x31, x32)
@@ -6192,13 +7688,11 @@ L39:
 	goto fail
 L34:
 	k29 = v33
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "type_def_body"
+	t1 = tstr_Ident(p, k1)
 	{
-		var tr49 any
+		var tr49 *types.TypeDefBody
 		{
-			tv1 := tmk_TypeDefBody(c, true, k1, k29)
-			tr49 = tv1
+			tr49 = tnew_s3_TypeDefBody(p, p.At(start), t1, k29.(types.DefinedType), p.At(p.Pos))
 		}
 		v = tr49
 	}
@@ -6208,7 +7702,7 @@ fail:
 }
 
 // rule node_type
-func u63(p *rt.TParser) (any, bool) {
+func u63(p *rt.TParser) (*types.TypeApp, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i63(p)
@@ -6218,14 +7712,17 @@ func u63(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i63(p *rt.TParser) (any, bool) {
+func i63(p *rt.TParser) (*types.TypeApp, bool) {
 	var start, x1, x10, x11, x15 int
-	var v, k4, v6, k7, v9 any
+	var v *types.TypeApp
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
 	var ok bool
+	var k4, v6 tstr
+	var k7, v9 any
 	var x14 rt.ExpMark
 	var x16 []rt.ExpID
+	var t1 *types.Ident
 	start = p.Pos
 	prevEnv = p.Env
 	x1 = p.Pos
@@ -6309,8 +7806,9 @@ L17:
 L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "node_type"
+	t1 = tstr_Ident(p, k4)
 	{
-		var tr51 any
+		var tr51 *types.TypeApp
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPush(c, "list", k7)
@@ -6319,8 +7817,7 @@ L18:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
-			tv4 := tmk_TypeApp(c, true, k4, any(c.P.ActionHull(c, false, tk3)))
-			tr51 = tv4
+			tr51 = tnewc_s1_TypeApp(c, t1, any(c.P.ActionHull(c, false, tk3)))
 		}
 		v = tr51
 	}
@@ -6372,7 +7869,7 @@ func i64(p *rt.TParser) (any, bool) {
 }
 
 // rule field
-func u65(p *rt.TParser) (any, bool) {
+func u65(p *rt.TParser) (*types.Field, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -6385,11 +7882,14 @@ func u65(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i65(p *rt.TParser) (any, bool) {
+func i65(p *rt.TParser) (*types.Field, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12, k13, v15 any
+	var v *types.Field
 	var c *rt.TActCtx
+	var k1, v3, k13, v15 any
 	var ok bool
+	var k4, v6 *types.FieldBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	p.Enter()
 	if v3, ok = u180(p); !ok {
@@ -6421,13 +7921,13 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "field"
 	{
-		var tr52 any
+		var tr52 *types.Field
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Name", "Name")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Type", "Type")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Type", "Type")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -6442,8 +7942,7 @@ L9:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
-			tv7 := tmk_Field(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), k4, k10)
-			tr52 = tv7
+			tr52 = tnewc_s10_Field(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k4), k10)
 		}
 		v = tr52
 	}
@@ -6456,7 +7955,7 @@ fail:
 }
 
 // rule field_body
-func u66(p *rt.TParser) (any, bool) {
+func u66(p *rt.TParser) (*types.FieldBody, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -6469,13 +7968,15 @@ func u66(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i66(p *rt.TParser) (any, bool) {
+func i66(p *rt.TParser) (*types.FieldBody, bool) {
 	var start, x4, x12 int
-	var v, k1, v8, k9, v16 any
-	var c *rt.TActCtx
+	var v *types.FieldBody
+	var k1, v8 tstr
 	var x3, x11 rt.ExpMark
 	var x5, x13 []rt.ExpID
 	var ok bool
+	var k9, v16 any
+	var t1 *types.Ident
 	start = p.Pos
 	p.Enter()
 	x3 = p.Isolate(p.Pos)
@@ -6507,13 +8008,11 @@ L14:
 	goto fail
 L15:
 	k9 = v16
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "field_body"
+	t1 = tstr_Ident(p, k1)
 	{
-		var tr53 any
+		var tr53 *types.FieldBody
 		{
-			tv1 := tmk_FieldBody(c, true, k1, k9)
-			tr53 = tv1
+			tr53 = tnew_s3_FieldBody(p, p.At(start), t1, conv0(p.Ext.(*tslabs), k9), p.At(p.Pos))
 		}
 		v = tr53
 	}
@@ -6535,64 +8034,124 @@ fail:
 }
 
 func e453(p *rt.TParser) (any, bool) {
+	var v any
 	var ok bool
-	var v1 any
+	var v1 tstr
 	if v1, ok = s97(p); !ok {
 		goto fail
 	}
-	return v1, true
+	v = tbox_Bottom(p, v1)
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	return v, true
 fail:
 	return nil, false
 }
 
 func e454(p *rt.TParser) (any, bool) {
+	var start int
+	var v, k1, k4, v6 any
+	var c *rt.TActCtx
 	var ok bool
-	var v2, v4 any
-	if v2, ok = u199(p); !ok {
+	var v3 tstr
+	start = p.Pos
+	if v3, ok = u199(p); !ok {
 		goto fail
 	}
-	p.SetCapture(0, v2)
-	if v4, ok = u69(p); !ok {
+	k1 = tbox_Ident(p, v3)
+	if v6, ok = u69(p); !ok {
 		goto fail
 	}
-	p.SetCapture(1, v4)
-	return nil, true
+	k4 = v6
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "type_expr"
+	{
+		var tr198 any
+		{
+			tv1 := tmk_TypeApp(c, true, k1, k4)
+			tr198 = tv1
+		}
+		v = tr198
+	}
+	return v, true
 fail:
 	return nil, false
 }
 
 func e455(p *rt.TParser) (any, bool) {
+	var start int
+	var v, k1 any
+	var c *rt.TActCtx
 	var ok bool
-	var v2 any
-	if v2, ok = u199(p); !ok {
+	var v3 tstr
+	start = p.Pos
+	if v3, ok = u199(p); !ok {
 		goto fail
 	}
-	p.SetCapture(0, v2)
-	return nil, true
+	k1 = tbox_Ident(p, v3)
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "type_expr"
+	{
+		var tr199 any
+		{
+			tv1 := tmk_TypeRef(c, true, k1)
+			tr199 = tv1
+		}
+		v = tr199
+	}
+	return v, true
 fail:
 	return nil, false
 }
 
 func e456(p *rt.TParser) (any, bool) {
+	var start int
+	var v, k1, v3 any
+	var c *rt.TActCtx
 	var ok bool
-	var v2 any
-	if v2, ok = s70(p); !ok {
+	start = p.Pos
+	if v3, ok = s70(p); !ok {
 		goto fail
 	}
-	p.SetCapture(0, v2)
-	return nil, true
+	k1 = v3
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "type_expr"
+	{
+		var tr200 any
+		{
+			tr200 = k1
+		}
+		v = tr200
+	}
+	v = c.Finish(v)
+	return v, true
 fail:
 	return nil, false
 }
 
 func e457(p *rt.TParser) (any, bool) {
+	var start int
+	var v any
+	var c *rt.TActCtx
+	var k1, v3 *types.StructType
 	var ok bool
-	var v2 any
-	if v2, ok = u68(p); !ok {
+	start = p.Pos
+	if v3, ok = u68(p); !ok {
 		goto fail
 	}
-	p.SetCapture(0, v2)
-	return nil, true
+	k1 = v3
+	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
+	p.Where = "type_expr"
+	{
+		var tr201 any
+		{
+			tr201 = any(k1)
+		}
+		v = tr201
+	}
+	v = c.Finish(v)
+	return v, true
 fail:
 	return nil, false
 }
@@ -6764,11 +8323,10 @@ func operatorsNudTypedOfTyped67(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		o := r.OperatorsRule.Operands[0]
 		v, ok := e453(p)
 		if ok {
 			p.NudBound = 1073741824
-			return p.LineResult(r, o, p.NewFrame(0), v, start), start, true
+			return v, start, true
 		}
 		p.Pos = start
 	}
@@ -6776,15 +8334,10 @@ func operatorsNudTypedOfTyped67(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		o := r.OperatorsRule.Operands[1]
-		prevFrame := p.Frame
-		f := p.NewFrame(2)
-		p.Frame = f
 		v, ok := e454(p)
-		p.Frame = prevFrame
 		if ok {
 			p.NudBound = 1073741824
-			return p.LineResult(r, o, f, v, start), start, true
+			return v, start, true
 		}
 		p.Reset(m0)
 	}
@@ -6792,15 +8345,10 @@ func operatorsNudTypedOfTyped67(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		o := r.OperatorsRule.Operands[2]
-		prevFrame := p.Frame
-		f := p.NewFrame(1)
-		p.Frame = f
 		v, ok := e455(p)
-		p.Frame = prevFrame
 		if ok {
 			p.NudBound = 1073741824
-			return p.LineResult(r, o, f, v, start), start, true
+			return v, start, true
 		}
 		p.Pos = start
 		p.UndoCaptures(m0.Trail)
@@ -6809,15 +8357,10 @@ func operatorsNudTypedOfTyped67(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		o := r.OperatorsRule.Operands[3]
-		prevFrame := p.Frame
-		f := p.NewFrame(1)
-		p.Frame = f
 		v, ok := e456(p)
-		p.Frame = prevFrame
 		if ok {
 			p.NudBound = 1073741824
-			return p.LineResult(r, o, f, v, start), start, true
+			return v, start, true
 		}
 		p.Reset(m0)
 	}
@@ -6825,15 +8368,10 @@ func operatorsNudTypedOfTyped67(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		o := r.OperatorsRule.Operands[4]
-		prevFrame := p.Frame
-		f := p.NewFrame(1)
-		p.Frame = f
 		v, ok := e457(p)
-		p.Frame = prevFrame
 		if ok {
 			p.NudBound = 1073741824
-			return p.LineResult(r, o, f, v, start), start, true
+			return v, start, true
 		}
 		p.Reset(m0)
 	}
@@ -6947,14 +8485,27 @@ func skipTriviaOfTyped67(p *rt.TParser, r *rt.TRule) {
 }
 
 // rule struct_type
-func u68(p *rt.TParser) (any, bool) {
+func u68(p *rt.TParser) (*types.StructType, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[68])
 	if !p.FirstCall(rules[68]) {
-		return p.CallMemo(trules[68], i68)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[68], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.StructType), true
+		}
+		v, ok := i68(p)
+		if !ok {
+			p.CallMemoEnd(trules[68], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[68], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i68(p)
@@ -6964,12 +8515,14 @@ func u68(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i68(p *rt.TParser) (any, bool) {
+func i68(p *rt.TParser) (*types.StructType, bool) {
 	var start, x1, x8, x9, x11, x12, x22 int
-	var v, k4, v6, k7, k13, v16, v17, k18, v20 any
+	var v *types.StructType
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
 	var ok bool
+	var k4, v6 *types.SourceLead
+	var k7, k13, v16, v17, k18, v20 any
 	var x21 rt.ExpMark
 	var x23 []rt.ExpID
 	start = p.Pos
@@ -7050,15 +8603,14 @@ L25:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "struct_type"
 	{
-		var tr55 any
+		var tr55 *types.StructType
 		{
 			ti1, tf1 := c.P.ActionItems("map", k7)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := (c.NewListLogical(ti1))
-			tv3 := tmk_StructType(c, true, tv2, k18, k4)
-			tr55 = tv3
+			tr55 = tnewc_s4_StructType(c, tv2, k18, k4)
 		}
 		v = tr55
 	}
@@ -7219,8 +8771,10 @@ func s70(p *rt.TParser) (any, bool) {
 		p.PollUnits()
 	}
 	var start, rec, x1, x2 int
-	var v, v3, v7, v10 any
+	var v, v3 any
 	var ok bool
+	var v7 *types.TypeGroup
+	var v10 *types.TupleType
 	start, rec = p.Pos, len(p.Recovered)
 	p.Enter()
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -7232,7 +8786,7 @@ func s70(p *rt.TParser) (any, bool) {
 	if v7, ok = u71(p); !ok {
 		goto L6
 	}
-	v3 = v7
+	v3 = any(v7)
 	goto L4
 L6:
 	p.Restore(x1, x2)
@@ -7245,7 +8799,7 @@ L5:
 	if v10, ok = u72(p); !ok {
 		goto L9
 	}
-	v3 = v10
+	v3 = any(v10)
 	goto L4
 L9:
 	p.Restore(x1, x2)
@@ -7265,7 +8819,7 @@ fail:
 }
 
 // rule type_paren
-func u71(p *rt.TParser) (any, bool) {
+func u71(p *rt.TParser) (*types.TypeGroup, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7278,12 +8832,12 @@ func u71(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i71(p *rt.TParser) (any, bool) {
+func i71(p *rt.TParser) (*types.TypeGroup, bool) {
 	var start int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+	var v *types.TypeGroup
 	var prevEnv *rt.Env
 	var ok bool
+	var k1, v3 any
 	start = p.Pos
 	prevEnv = p.Env
 	p.Enter()
@@ -7320,13 +8874,10 @@ func i71(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false); !ok {
 		goto fail
 	}
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "type_paren"
 	{
-		var tr59 any
+		var tr59 *types.TypeGroup
 		{
-			tv1 := tmk_TypeGroup(c, true, k1)
-			tr59 = tv1
+			tr59 = tnew_s1_TypeGroup(p, p.At(start), conv0(p.Ext.(*tslabs), k1), p.At(p.Pos))
 		}
 		v = tr59
 	}
@@ -7340,7 +8891,7 @@ fail:
 }
 
 // rule type_tuple
-func u72(p *rt.TParser) (any, bool) {
+func u72(p *rt.TParser) (*types.TupleType, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -7353,12 +8904,13 @@ func u72(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i72(p *rt.TParser) (any, bool) {
+func i72(p *rt.TParser) (*types.TupleType, bool) {
 	var start, x2, x3, x5, x6, x14, x15 int
-	var v, k1, k7, v10, v11, k12, v16, v19 any
+	var v *types.TupleType
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
 	var ok bool
+	var k1, k7, v10, v11, k12, v16, v19 any
 	start = p.Pos
 	prevEnv = p.Env
 	p.Enter()
@@ -7442,7 +8994,7 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "type_tuple"
 	{
-		var tr61 any
+		var tr61 *types.TupleType
 		{
 			ti1, tf1 := c.P.ActionItems("map", k1)
 			if tf1 != nil {
@@ -7497,8 +9049,7 @@ L18:
 			if !c.P.ActionConforms(fieldType1, tc23) {
 				c.ActionRaise(c.ActionCastFailed(tc23, fieldType1, 0, 0))
 			}
-			tv24 := tmk_TupleType(c, true, tc23)
-			tr61 = tv24
+			tr61 = tnewc_TupleType(c, tc23)
 		}
 		v = tr61
 	}
@@ -7512,11 +9063,24 @@ fail:
 }
 
 // rule var_decl
-func u73(p *rt.TParser) (any, bool) {
+func u73(p *rt.TParser) (*types.VarDef, bool) {
 	p.Units++
 	p.KeyUnits(rules[73])
 	if !p.FirstCall(rules[73]) {
-		return p.CallMemo(trules[73], i73)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[73], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.VarDef), true
+		}
+		v, ok := i73(p)
+		if !ok {
+			p.CallMemoEnd(trules[73], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[73], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i73(p)
@@ -7526,11 +9090,14 @@ func u73(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i73(p *rt.TParser) (any, bool) {
+func i73(p *rt.TParser) (*types.VarDef, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12, k13, v15 any
+	var v *types.VarDef
 	var c *rt.TActCtx
+	var k1, v3, k13, v15 any
 	var ok bool
+	var k4, v6 *types.VarDefBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	if v3, ok = u180(p); !ok {
 		goto fail
@@ -7561,17 +9128,17 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "var_decl"
 	{
-		var tr62 any
+		var tr62 *types.VarDef
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Name", "Name")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Type", "Type")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Type", "Type")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberValue, k4, "Value", "Value")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberValue, any(k4), "Value", "Value")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -7586,8 +9153,7 @@ L9:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk7 := c.P.Kids(tm4)
-			tv8 := tmk_VarDef(c, true, tv1, tv2, tv3, any(c.P.ActionHull(c, false, tk7)), k4, k10)
-			tr62 = tv8
+			tr62 = tnewc_s20_VarDef(c, tv1, tv2, tv3, any(c.P.ActionHull(c, false, tk7)), any(k4), k10)
 		}
 		v = tr62
 	}
@@ -7598,7 +9164,7 @@ fail:
 }
 
 // rule var_def_body
-func u74(p *rt.TParser) (any, bool) {
+func u74(p *rt.TParser) (*types.VarDefBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i74(p)
@@ -7608,13 +9174,15 @@ func u74(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i74(p *rt.TParser) (any, bool) {
+func i74(p *rt.TParser) (*types.VarDefBody, bool) {
 	var start, x4, x11, x12, x20, x21 int
-	var v, k1, v8, k9, v13, v17, k18, v22, v26 any
-	var c *rt.TActCtx
+	var v *types.VarDefBody
 	var ok, cut16, cut25 bool
+	var k1, v8 tstr
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
+	var k9, v13, v17, k18, v22, v26 any
+	var t1 *types.Ident
 	start = p.Pos
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "var" {
 		p.Pos += 3
@@ -7674,13 +9242,11 @@ L24:
 	if _, ok = s292(p); !ok {
 		goto fail
 	}
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "var_def_body"
+	t1 = tstr_Ident(p, k1)
 	{
-		var tr63 any
+		var tr63 *types.VarDefBody
 		{
-			tv1 := tmk_VarDefBody(c, true, k1, k9, k18)
-			tr63 = tv1
+			tr63 = tnew_s1_VarDefBody(p, p.At(start), t1, k9, k18, p.At(p.Pos))
 		}
 		v = tr63
 	}
@@ -7791,11 +9357,24 @@ fail:
 }
 
 // rule rule_decl
-func u78(p *rt.TParser) (any, bool) {
+func u78(p *rt.TParser) (*types.RuleDef, bool) {
 	p.Units++
 	p.KeyUnits(rules[78])
 	if !p.FirstCall(rules[78]) {
-		return p.CallMemo(trules[78], i78)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[78], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.RuleDef), true
+		}
+		v, ok := i78(p)
+		if !ok {
+			p.CallMemoEnd(trules[78], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[78], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i78(p)
@@ -7805,11 +9384,14 @@ func u78(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i78(p *rt.TParser) (any, bool) {
+func i78(p *rt.TParser) (*types.RuleDef, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12, k13, v15 any
+	var v *types.RuleDef
 	var c *rt.TActCtx
+	var k1, v3, k13, v15 any
 	var ok bool
+	var k4, v6 *types.RuleDefBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	if v3, ok = u180(p); !ok {
 		goto fail
@@ -7840,29 +9422,29 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "rule_decl"
 	{
-		var tr66 any
+		var tr66 *types.RuleDef
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Attrs", "Attrs")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Attrs", "Attrs")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Name", "Name")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k4, "Type", "Type")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k4), "Type", "Type")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, k4, "Expr", "Expr")
+			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, any(k4), "Expr", "Expr")
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, k4, "Action", "Action")
+			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, any(k4), "Action", "Action")
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6, tf6 := c.P.ActionMember(c, rt.MemberField, k4, "AttrComments", "AttrComments")
+			tv6, tf6 := c.P.ActionMember(c, rt.MemberField, any(k4), "AttrComments", "AttrComments")
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
@@ -7881,8 +9463,7 @@ L9:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm7)
 			tk11 := c.P.Kids(tm7)
-			tv12 := tmk_RuleDef(c, true, tv1, tv2, tv3, tv4, tv5, any(c.P.ActionHull(c, false, tk11)), k4, k10)
-			tr66 = tv12
+			tr66 = tnewc_s80_RuleDef(c, tv1, tv2, tv3, tv4, tv5, any(c.P.ActionHull(c, false, tk11)), any(k4), k10)
 		}
 		v = tr66
 	}
@@ -7893,7 +9474,7 @@ fail:
 }
 
 // rule rule_def_body
-func u79(p *rt.TParser) (any, bool) {
+func u79(p *rt.TParser) (*types.RuleDefBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i79(p)
@@ -7903,14 +9484,18 @@ func u79(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i79(p *rt.TParser) (any, bool) {
+func i79(p *rt.TParser) (*types.RuleDefBody, bool) {
 	var start, x3, x4, x6, x7, x12, x25, x32, x33, x40, x46, x47, x58, x59 int
-	var v, k1, k8, k9, v15, v17, v18, v19, v20, v21, k22, v29, k30, v34, v38, k44, v48, v52, v55, k56, v60, v64 any
+	var v *types.RuleDefBody
 	var c *rt.TActCtx
+	var k1, k9, v17, v18, v19, v20, v21, k30, v34, v38, k44, v48, v52, v55, k56, v60, v64 any
+	var k8, v15 *types.Attr
 	var cut11, ok, cut37, cut51, cut54, cut63 bool
 	var x13 []any
+	var k22, v29 tstr
 	var x24, x39 rt.ExpMark
 	var x26, x41 []rt.ExpID
+	var t1 *types.Ident
 	start = p.Pos
 	x3, x4 = p.Pos, len(p.KidStack)
 	for {
@@ -7918,7 +9503,6 @@ func i79(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x6, x7 = p.Pos, len(p.Recovered)
-		k8 = nil
 		k9 = nil
 		cut11 = false
 		x12 = p.Pos
@@ -7927,7 +9511,7 @@ func i79(p *rt.TParser) (any, bool) {
 			goto L10
 		}
 		k8 = v15
-		x13 = append(x13, v15)
+		x13 = append(x13, any(v15))
 		if v17, ok = u80(p); !ok {
 			goto L10
 		}
@@ -7935,7 +9519,7 @@ func i79(p *rt.TParser) (any, bool) {
 		x13 = append(x13, v17)
 		v18 = p.NewNodeOrdinary("tuple", x12, p.Pos, x13, false)
 		v19 = v18
-		v20 = p.AttachCaptures(v19, scope437, []any{k8, k9}, x6, p.Pos, false)
+		v20 = p.AttachCaptures(v19, scope437, []any{any(k8), k9}, x6, p.Pos, false)
 		p.PushKid(v20)
 		if p.Pos == x6 {
 			break
@@ -8064,8 +9648,9 @@ L62:
 	k56 = v60
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "rule_def_body"
+	t1 = tstr_Ident(p, k22)
 	{
-		var tr67 any
+		var tr67 *types.RuleDefBody
 		{
 			tm1 := len(c.P.KidStack)
 			ti2, tf2 := c.P.ActionItems("map", k1)
@@ -8121,8 +9706,7 @@ L62:
 				tv26 := any(tn25)
 				ta15 = tv26
 			}
-			tv27 := tmk_RuleDefBody(c, true, any(c.P.ActionHull(c, false, tk10)), ta15, k22, k30, k44, k56)
-			tr67 = tv27
+			tr67 = tnewc_s4_RuleDefBody(c, any(c.P.ActionHull(c, false, tk10)), ta15, t1, k30, k44, k56)
 		}
 		v = tr67
 	}
@@ -8300,9 +9884,11 @@ func u83(p *rt.TParser) (any, bool) {
 
 func i83(p *rt.TParser) (any, bool) {
 	var start, x2, x3, x6, x7, x9, x10, x14, x15, x23, x24 int
-	var v, k5, k11, v16, v19, v21, v26 any
+	var v, k5, k11, v16, v26 any
 	var c *rt.TActCtx
 	var ok bool
+	var v19 *types.CommentGroup
+	var v21 *types.InlineComment
 	start = p.Pos
 	for {
 		if p.Units > p.UnitsCheck {
@@ -8331,14 +9917,14 @@ func i83(p *rt.TParser) (any, bool) {
 		if v19, ok = u194(p); !ok {
 			goto L18
 		}
-		v16 = v19
+		v16 = any(v19)
 		goto L17
 	L18:
 		p.Restore(x14, x15)
 		if v21, ok = u196(p); !ok {
 			goto L20
 		}
-		v16 = v21
+		v16 = any(v21)
 		goto L17
 	L20:
 		p.Restore(x14, x15)
@@ -8482,218 +10068,223 @@ fail:
 }
 
 func e464(p *rt.TParser) (any, bool) {
+	var v, v8, v47, v57 any
 	var x1 rt.ExpMark
-	var x2 int
+	var x2, x6, x7 int
 	var x3 []rt.ExpID
-	var x6 rt.Mark
-	var v7, v11, v14, v17, v20, v23, v26, v29, v32, v35, v38, v41, v44, v46, v49, v54, v56 any
-	var ok, x51 bool
-	var x50 rune
+	var ok, x52 bool
+	var v12 *types.RuleGroup
+	var v15 *types.Predicate
+	var v18 *types.LevelCall
+	var v21, v24, v27, v30, v33, v36, v39, v42, v45 tstr
+	var v50 *types.CharClass
+	var x51 rune
+	var v55 *types.RuleRef
 	x1 = p.Isolate(p.Pos)
-	x6 = p.Mark()
+	x6, x7 = p.Pos, len(p.Recovered)
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(1)
-		goto L9
-	}
-	if v11, ok = u92(p); !ok {
 		goto L10
 	}
-	v7 = v11
-	goto L8
+	if v12, ok = u92(p); !ok {
+		goto L11
+	}
+	v8 = any(v12)
+	goto L9
+L11:
+	p.Restore(x6, x7)
 L10:
-	p.Reset(x6)
-L9:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 123 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(123, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 19)
 		p.SkipCalls(19, rules[105], rules[146])
-		goto L12
-	}
-	if v14, ok = u105(p); !ok {
 		goto L13
 	}
-	v7 = v14
-	goto L8
+	if v15, ok = u105(p); !ok {
+		goto L14
+	}
+	v8 = any(v15)
+	goto L9
+L14:
+	p.Restore(x6, x7)
 L13:
-	p.Reset(x6)
-L12:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 108 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(108, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 72)
 		p.SkipUnits(1)
-		goto L15
-	}
-	if v17, ok = u95(p); !ok {
 		goto L16
 	}
-	v7 = v17
-	goto L8
+	if v18, ok = u95(p); !ok {
+		goto L17
+	}
+	v8 = any(v18)
+	goto L9
+L17:
+	p.Restore(x6, x7)
 L16:
-	p.Reset(x6)
-L15:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 95 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(95, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 78)
 		p.SkipUnits(1)
-		goto L18
-	}
-	if v20, ok = s97(p); !ok {
 		goto L19
 	}
-	v7 = v20
-	goto L8
+	if v21, ok = s97(p); !ok {
+		goto L20
+	}
+	v8 = tbox_Bottom(p, v21)
+	goto L9
+L20:
+	p.Restore(x6, x7)
 L19:
-	p.Reset(x6)
-L18:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 95 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(95, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 77)
 		p.SkipUnits(1)
-		goto L21
-	}
-	if v23, ok = s96(p); !ok {
 		goto L22
 	}
-	v7 = v23
-	goto L8
+	if v24, ok = s96(p); !ok {
+		goto L23
+	}
+	v8 = tbox_Top(p, v24)
+	goto L9
+L23:
+	p.Restore(x6, x7)
 L22:
-	p.Reset(x6)
-L21:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 94 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(94, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 79)
 		p.SkipUnits(1)
-		goto L24
-	}
-	if v26, ok = s98(p); !ok {
 		goto L25
 	}
-	v7 = v26
-	goto L8
+	if v27, ok = s98(p); !ok {
+		goto L26
+	}
+	v8 = tbox_BeginInput(p, v27)
+	goto L9
+L26:
+	p.Restore(x6, x7)
 L25:
-	p.Reset(x6)
-L24:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 94 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(94, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 80)
 		p.SkipUnits(1)
-		goto L27
-	}
-	if v29, ok = s99(p); !ok {
 		goto L28
 	}
-	v7 = v29
-	goto L8
+	if v30, ok = s99(p); !ok {
+		goto L29
+	}
+	v8 = tbox_BeginLine(p, v30)
+	goto L9
+L29:
+	p.Restore(x6, x7)
 L28:
-	p.Reset(x6)
-L27:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 36 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(36, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 81)
 		p.SkipUnits(1)
-		goto L30
-	}
-	if v32, ok = s100(p); !ok {
 		goto L31
 	}
-	v7 = v32
-	goto L8
+	if v33, ok = s100(p); !ok {
+		goto L32
+	}
+	v8 = tbox_EndInput(p, v33)
+	goto L9
+L32:
+	p.Restore(x6, x7)
 L31:
-	p.Reset(x6)
-L30:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 36 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(36, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 82)
 		p.SkipUnits(1)
-		goto L33
-	}
-	if v35, ok = s101(p); !ok {
 		goto L34
 	}
-	v7 = v35
-	goto L8
+	if v36, ok = s101(p); !ok {
+		goto L35
+	}
+	v8 = tbox_EndLine(p, v36)
+	goto L9
+L35:
+	p.Restore(x6, x7)
 L34:
-	p.Reset(x6)
-L33:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 46 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(46, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 84)
 		p.SkipUnits(1)
-		goto L36
-	}
-	if v38, ok = s102(p); !ok {
 		goto L37
 	}
-	v7 = v38
-	goto L8
+	if v39, ok = s102(p); !ok {
+		goto L38
+	}
+	v8 = tbox_Any(p, v39)
+	goto L9
+L38:
+	p.Restore(x6, x7)
 L37:
-	p.Reset(x6)
-L36:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 35 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(35, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 86)
 		p.SkipUnits(1)
-		goto L39
-	}
-	if v41, ok = s103(p); !ok {
 		goto L40
 	}
-	v7 = v41
-	goto L8
+	if v42, ok = s103(p); !ok {
+		goto L41
+	}
+	v8 = tbox_Cut(p, v42)
+	goto L9
+L41:
+	p.Restore(x6, x7)
 L40:
-	p.Reset(x6)
-L39:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 29)
 		p.SkipCall(rules[203], 29)
-		goto L42
-	}
-	if v44, ok = u203(p); !ok {
 		goto L43
 	}
-	v7 = v44
-	goto L8
-L43:
-	p.Reset(x6)
-L42:
-	if v46, ok = s204(p); !ok {
-		goto L45
+	if v45, ok = u203(p); !ok {
+		goto L44
 	}
-	v7 = v46
-	goto L8
-L45:
-	p.Reset(x6)
+	v8 = tbox_String(p, v45)
+	goto L9
+L44:
+	p.Restore(x6, x7)
+L43:
+	if v47, ok = s204(p); !ok {
+		goto L46
+	}
+	v8 = v47
+	goto L9
+L46:
+	p.Restore(x6, x7)
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 17)
 		p.SkipCall(rules[207], 17)
-		goto L47
-	}
-	if v49, ok = u207(p); !ok {
 		goto L48
 	}
-	v7 = v49
-	goto L8
-L48:
-	p.Reset(x6)
-L47:
-	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
-		x50, _, x51 = rune(p.Src[p.Pos]), 1, true
-	} else {
-		x50, _, x51 = p.PeekOrdinary()
+	if v50, ok = u207(p); !ok {
+		goto L49
 	}
-	if !(x51 && (x50 >= 97 && x50 <= 122 || x50 >= 65 && x50 <= 90 || x50 == 95)) && p.Depth <= p.MaxDepth {
+	v8 = any(v50)
+	goto L9
+L49:
+	p.Restore(x6, x7)
+L48:
+	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
+		x51, _, x52 = rune(p.Src[p.Pos]), 1, true
+	} else {
+		x51, _, x52 = p.PeekOrdinary()
+	}
+	if !(x52 && (x51 >= 97 && x51 <= 122 || x51 >= 65 && x51 <= 90 || x51 == 95)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 63)
 		p.SkipCalls(63, rules[94], rules[199], rules[297])
-		goto L52
-	}
-	if v54, ok = u94(p); !ok {
 		goto L53
 	}
-	v7 = v54
-	goto L8
-L53:
-	p.Reset(x6)
-L52:
-	if v56, ok = s104(p); !ok {
-		goto L55
+	if v55, ok = u94(p); !ok {
+		goto L54
 	}
-	v7 = v56
-	goto L8
-L55:
-	p.Reset(x6)
+	v8 = any(v55)
+	goto L9
+L54:
+	p.Restore(x6, x7)
+L53:
+	if v57, ok = s104(p); !ok {
+		goto L56
+	}
+	v8 = v57
+	goto L9
+L56:
+	p.Restore(x6, x7)
 	goto L4
-L8:
+L9:
 	x2, x3 = p.Unisolate(x1)
 	p.MergeExpected(x2, x3)
 	goto L5
@@ -8702,7 +10293,11 @@ L4:
 	p.MergeExpected(x2, rt.RenamedExpected(p.Parser, x3, 159))
 	goto fail
 L5:
-	return v7, true
+	v = v8
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	return v, true
 fail:
 	return nil, false
 }
@@ -8733,11 +10328,13 @@ func e467(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v4, v6, v9 any
 	var x7 rt.Mark
+	var t1 tstr
 	x1 = p.Pos
 	x2 = p.NewVals(2)[:0]
-	if v4, ok = u199(p); !ok {
+	if t1, ok = u199(p); !ok {
 		goto fail
 	}
+	v4 = tbox_Ident(p, t1)
 	p.SetCapture(0, v4)
 	x2 = append(x2, v4)
 	x5 = p.Pos
@@ -9199,8 +10796,9 @@ func e483(p *rt.TParser) (any, bool) {
 	var x1, x3 int
 	var x2 []any
 	var ok bool
-	var v4, v8, v9 any
+	var v4, v9 any
 	var x5 rt.Mark
+	var v8 *types.RepeatBounds
 	x1 = p.Pos
 	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
@@ -9226,8 +10824,8 @@ L6:
 	if v8, ok = u106(p); !ok {
 		goto fail
 	}
-	p.SetCapture(0, v8)
-	x2 = append(x2, v8)
+	p.SetCapture(0, any(v8))
+	x2 = append(x2, any(v8))
 	v9 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2, false)
 	return v9, true
 fail:
@@ -9275,12 +10873,12 @@ fail:
 
 func e486(p *rt.TParser) (any, bool) {
 	var ok bool
-	var v2 any
+	var v2 *types.Attr
 	if v2, ok = u114(p); !ok {
 		goto fail
 	}
-	p.SetCapture(0, v2)
-	return v2, true
+	p.SetCapture(0, any(v2))
+	return any(v2), true
 fail:
 	return nil, false
 }
@@ -9425,11 +11023,10 @@ func operatorsNudTypedOfTyped86(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		o := r.OperatorsRule.Operands[0]
 		v, ok := e464(p)
 		if ok {
 			p.NudBound = 1073741824
-			return p.LineResult(r, o, p.NewFrame(0), v, start), start, true
+			return v, start, true
 		}
 		p.Reset(m0)
 	}
@@ -9787,6 +11384,7 @@ func s87(p *rt.TParser) (any, bool) {
 	var ok bool
 	var v4, v11 any
 	var x12 rt.ExpMark
+	var t1 tstr
 	start, rec = p.Pos, len(p.Recovered)
 	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
@@ -9829,9 +11427,10 @@ L7:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x5, x6)
-	if v11, ok = u199(p); !ok {
+	if t1, ok = u199(p); !ok {
 		goto fail
 	}
+	v11 = tbox_Ident(p, t1)
 	x2 = append(x2, v11)
 	x12 = p.Isolate(p.Pos)
 	goto L15
@@ -9895,7 +11494,7 @@ fail:
 }
 
 // rule rule_group
-func u92(p *rt.TParser) (any, bool) {
+func u92(p *rt.TParser) (*types.RuleGroup, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -9908,12 +11507,13 @@ func u92(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i92(p *rt.TParser) (any, bool) {
+func i92(p *rt.TParser) (*types.RuleGroup, bool) {
 	var start, x3, x4, x12 int
-	var v, k1, v5, v8, v10 any
-	var c *rt.TActCtx
+	var v *types.RuleGroup
 	var prevEnv *rt.Env
 	var ok bool
+	var k1, v5, v10 any
+	var v8 *types.InlineAction
 	var x11 rt.ExpMark
 	var x13 []rt.ExpID
 	start = p.Pos
@@ -9940,7 +11540,7 @@ func i92(p *rt.TParser) (any, bool) {
 	if v8, ok = u93(p); !ok {
 		goto L7
 	}
-	v5 = v8
+	v5 = any(v8)
 	goto L6
 L7:
 	p.Restore(x3, x4)
@@ -9975,13 +11575,10 @@ L14:
 	p.Expect(x12, rt.MsgBit|71)
 	goto fail
 L15:
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "rule_group"
 	{
-		var tr75 any
+		var tr75 *types.RuleGroup
 		{
-			tv1 := tmk_RuleGroup(c, true, k1)
-			tr75 = tv1
+			tr75 = tnew_RuleGroup(p, p.At(start), k1, p.At(p.Pos))
 		}
 		v = tr75
 	}
@@ -9995,7 +11592,7 @@ fail:
 }
 
 // rule inline_action
-func u93(p *rt.TParser) (any, bool) {
+func u93(p *rt.TParser) (*types.InlineAction, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -10008,10 +11605,10 @@ func u93(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i93(p *rt.TParser) (any, bool) {
+func i93(p *rt.TParser) (*types.InlineAction, bool) {
 	var start int
-	var v, k1, v3, k4, v6 any
-	var c *rt.TActCtx
+	var v *types.InlineAction
+	var k1, v3, k4, v6 any
 	var ok bool
 	start = p.Pos
 	p.Enter()
@@ -10038,13 +11635,10 @@ func i93(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	k4 = v6
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "inline_action"
 	{
-		var tr76 any
+		var tr76 *types.InlineAction
 		{
-			tv1 := tmk_InlineAction(c, true, k1, k4)
-			tr76 = tv1
+			tr76 = tnew_s2_InlineAction(p, p.At(start), k1, conv1(p.Ext.(*tslabs), k4), p.At(p.Pos))
 		}
 		v = tr76
 	}
@@ -10056,7 +11650,7 @@ fail:
 }
 
 // rule rule_ref
-func u94(p *rt.TParser) (any, bool) {
+func u94(p *rt.TParser) (*types.RuleRef, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i94(p)
@@ -10066,11 +11660,12 @@ func u94(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i94(p *rt.TParser) (any, bool) {
+func i94(p *rt.TParser) (*types.RuleRef, bool) {
 	var start, x4, x5, x7, x8 int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+	var v *types.RuleRef
+	var k1, v3 tstr
 	var ok bool
+	var t1 *types.Ident
 	start = p.Pos
 	if v3, ok = u199(p); !ok {
 		goto fail
@@ -10116,13 +11711,11 @@ L9:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x7, x8)
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "rule_ref"
+	t1 = tstr_Ident(p, k1)
 	{
-		var tr77 any
+		var tr77 *types.RuleRef
 		{
-			tv1 := tmk_RuleRef(c, true, k1)
-			tr77 = tv1
+			tr77 = tnew_s1_RuleRef(p, p.At(start), t1, p.At(p.Pos))
 		}
 		v = tr77
 	}
@@ -10132,7 +11725,7 @@ fail:
 }
 
 // rule level_call
-func u95(p *rt.TParser) (any, bool) {
+func u95(p *rt.TParser) (*types.LevelCall, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i95(p)
@@ -10142,14 +11735,15 @@ func u95(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i95(p *rt.TParser) (any, bool) {
+func i95(p *rt.TParser) (*types.LevelCall, bool) {
 	var start, x4, x10, x17, x23 int
-	var v, k1, v8, k14, v21 any
-	var c *rt.TActCtx
+	var v *types.LevelCall
 	var prevEnv *rt.Env
 	var ok bool
+	var k1, v8, k14, v21 tstr
 	var x3, x9, x16, x22 rt.ExpMark
 	var x5, x11, x18, x24 []rt.ExpID
+	var t1, t2 *types.Ident
 	start = p.Pos
 	prevEnv = p.Env
 	if _, ok = p.Parser.MatchLiteralLogical(lit149, "level(", 72, false); !ok {
@@ -10234,13 +11828,12 @@ L25:
 	p.Expect(x23, rt.MsgBit|76)
 	goto fail
 L26:
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "level_call"
+	t1 = tstr_Ident(p, k1)
+	t2 = tstr_Ident(p, k14)
 	{
-		var tr79 any
+		var tr79 *types.LevelCall
 		{
-			tv1 := tmk_LevelCall(c, true, k1, k14)
-			tr79 = tv1
+			tr79 = tnew_s3_LevelCall(p, p.At(start), t1, t2, p.At(p.Pos))
 		}
 		v = tr79
 	}
@@ -10251,10 +11844,10 @@ fail:
 	return nil, false
 }
 
-func s96(p *rt.TParser) (any, bool) {
+func s96(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1, x2, x3 int
-	var v, v5, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -10281,23 +11874,20 @@ L4:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x2, x3)
-	v5 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v5)
-	v = v5
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Top(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[96], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
-func s97(p *rt.TParser) (any, bool) {
+func s97(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1 int
-	var v, v2, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -10310,23 +11900,20 @@ func s97(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit153, "_|_", 78, false); !ok {
 		goto fail
 	}
-	v2 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v2)
-	v = v2
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Bottom(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[97], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
-func s98(p *rt.TParser) (any, bool) {
+func s98(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1 int
-	var v, v2, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -10339,23 +11926,20 @@ func s98(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit155, "^^", 79, false); !ok {
 		goto fail
 	}
-	v2 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v2)
-	v = v2
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_BeginInput(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[98], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
-func s99(p *rt.TParser) (any, bool) {
+func s99(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1 int
-	var v, v2, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -10368,23 +11952,20 @@ func s99(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit157, "^", 80, false); !ok {
 		goto fail
 	}
-	v2 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v2)
-	v = v2
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_BeginLine(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[99], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
-func s100(p *rt.TParser) (any, bool) {
+func s100(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1 int
-	var v, v2, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -10397,23 +11978,20 @@ func s100(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit159, "$$", 81, false); !ok {
 		goto fail
 	}
-	v2 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v2)
-	v = v2
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_EndInput(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[100], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
-func s101(p *rt.TParser) (any, bool) {
+func s101(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1, x2, x3, x5, x6 int
-	var v, v14, bv any
+	var v tstr
 	var ok, x9 bool
 	var x8 rune
 	start, rec = p.Pos, len(p.Recovered)
@@ -10470,23 +12048,20 @@ L4:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x2, x3)
-	v14 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v14)
-	v = v14
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_EndLine(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[101], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
-func s102(p *rt.TParser) (any, bool) {
+func s102(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1, x2, x3 int
-	var v, v5, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -10519,23 +12094,20 @@ L4:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x2, x3)
-	v5 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v5)
-	v = v5
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Any(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[102], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
-func s103(p *rt.TParser) (any, bool) {
+func s103(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1, x2, x3, x5, x6 int
-	var v, v8, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -10582,17 +12154,14 @@ L7:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x5, x6)
-	v8 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v8)
-	v = v8
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Cut(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[103], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 func s104(p *rt.TParser) (any, bool) {
@@ -10636,7 +12205,7 @@ fail:
 }
 
 // rule predicate
-func u105(p *rt.TParser) (any, bool) {
+func u105(p *rt.TParser) (*types.Predicate, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i105(p)
@@ -10646,10 +12215,11 @@ func u105(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i105(p *rt.TParser) (any, bool) {
+func i105(p *rt.TParser) (*types.Predicate, bool) {
 	var start int
-	var v, k1, v3 any
+	var v *types.Predicate
 	var c *rt.TActCtx
+	var k1, v3 *types.ActionBlock
 	var ok bool
 	start = p.Pos
 	if v3, ok = u146(p); !ok {
@@ -10659,18 +12229,17 @@ func i105(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "predicate"
 	{
-		var tr80 any
+		var tr80 *types.Predicate
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Actions", "Actions")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Actions", "Actions")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k1, "Comments", "Comments")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k1), "Comments", "Comments")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3 := tmk_Predicate(c, true, tv1, tv2)
-			tr80 = tv3
+			tr80 = tnewc_Predicate(c, tv1, tv2)
 		}
 		v = tr80
 	}
@@ -10681,7 +12250,7 @@ fail:
 }
 
 // rule repeat_args
-func u106(p *rt.TParser) (any, bool) {
+func u106(p *rt.TParser) (*types.RepeatBounds, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i106(p)
@@ -10691,15 +12260,14 @@ func u106(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i106(p *rt.TParser) (any, bool) {
-	var start, x3, x4, x13, x19 int
-	var v, k1, v5, v8, v10 any
-	var c *rt.TActCtx
+func i106(p *rt.TParser) (*types.RepeatBounds, bool) {
+	var v, v8, v10 *types.RepeatBounds
 	var prevEnv *rt.Env
 	var ok bool
+	var k1, v5 any
+	var x3, x4, x13, x19 int
 	var x12, x18 rt.ExpMark
 	var x20 []rt.ExpID
-	start = p.Pos
 	prevEnv = p.Env
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
@@ -10722,14 +12290,14 @@ func i106(p *rt.TParser) (any, bool) {
 	if v8, ok = s107(p); !ok {
 		goto L7
 	}
-	v5 = v8
+	v5 = any(v8)
 	goto L6
 L7:
 	p.Restore(x3, x4)
 	if v10, ok = u110(p); !ok {
 		goto L9
 	}
-	v5 = v10
+	v5 = any(v10)
 	goto L6
 L9:
 	p.Restore(x3, x4)
@@ -10765,16 +12333,13 @@ L21:
 	p.Expect(x19, rt.MsgBit|90)
 	goto fail
 L22:
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "repeat_args"
 	{
-		var tr82 any
+		var tr82 *types.RepeatBounds
 		{
-			tr82 = k1
+			tr82 = k1.(*types.RepeatBounds)
 		}
 		v = tr82
 	}
-	v = c.Finish(v)
 	p.Env = prevEnv
 	return v, true
 fail:
@@ -10782,10 +12347,10 @@ fail:
 	return nil, false
 }
 
-func s107(p *rt.TParser) (any, bool) {
+func s107(p *rt.TParser) (*types.RepeatBounds, bool) {
 	p.Units++
 	var start, rec, x1, x2 int
-	var v, v3, v6, v9 any
+	var v, v3, v6, v9 *types.RepeatBounds
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -10812,9 +12377,6 @@ L7:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -10822,7 +12384,7 @@ fail:
 }
 
 // rule repeat_from
-func u108(p *rt.TParser) (any, bool) {
+func u108(p *rt.TParser) (*types.RepeatBounds, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i108(p)
@@ -10832,16 +12394,17 @@ func u108(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i108(p *rt.TParser) (any, bool) {
+func i108(p *rt.TParser) (*types.RepeatBounds, bool) {
 	var start, x6, x7 int
-	var v, k1, v3, k4, v8, v11 any
-	var c *rt.TActCtx
+	var v *types.RepeatBounds
+	var k1, k4, v8 any
 	var ok bool
+	var v3, v11 tstr
 	start = p.Pos
 	if v3, ok = u111(p); !ok {
 		goto fail
 	}
-	k1 = v3
+	k1 = tbox_Int(p, v3)
 	if _, ok = u179(p); !ok {
 		goto fail
 	}
@@ -10861,20 +12424,17 @@ func i108(p *rt.TParser) (any, bool) {
 	if v11, ok = u111(p); !ok {
 		goto L9
 	}
-	v8 = v11
+	v8 = tbox_Int(p, v11)
 	goto L10
 L9:
 	p.Restore(x6, x7)
 	v8 = nil
 L10:
 	k4 = v8
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "repeat_from"
 	{
-		var tr83 any
+		var tr83 *types.RepeatBounds
 		{
-			tv1 := tmk_RepeatBounds(c, true, k1, k4, any(true))
-			tr83 = tv1
+			tr83 = tnew_RepeatBounds(p, p.At(start), k1, k4, any(true), p.At(p.Pos))
 		}
 		v = tr83
 	}
@@ -10884,7 +12444,7 @@ fail:
 }
 
 // rule repeat_to
-func u109(p *rt.TParser) (any, bool) {
+func u109(p *rt.TParser) (*types.RepeatBounds, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i109(p)
@@ -10894,11 +12454,12 @@ func u109(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i109(p *rt.TParser) (any, bool) {
+func i109(p *rt.TParser) (*types.RepeatBounds, bool) {
 	var start int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+	var v *types.RepeatBounds
 	var ok bool
+	var k1 any
+	var v3 tstr
 	start = p.Pos
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
 		p.Pos++
@@ -10915,14 +12476,11 @@ func i109(p *rt.TParser) (any, bool) {
 	if v3, ok = u111(p); !ok {
 		goto fail
 	}
-	k1 = v3
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "repeat_to"
+	k1 = tbox_Int(p, v3)
 	{
-		var tr84 any
+		var tr84 *types.RepeatBounds
 		{
-			tv1 := tmk_RepeatBounds(c, true, any(nil), k1, any(true))
-			tr84 = tv1
+			tr84 = tnew_RepeatBounds(p, p.At(start), any(nil), k1, any(true), p.At(p.Pos))
 		}
 		v = tr84
 	}
@@ -10932,7 +12490,7 @@ fail:
 }
 
 // rule repeat_count
-func u110(p *rt.TParser) (any, bool) {
+func u110(p *rt.TParser) (*types.RepeatBounds, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i110(p)
@@ -10942,23 +12500,21 @@ func u110(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i110(p *rt.TParser) (any, bool) {
+func i110(p *rt.TParser) (*types.RepeatBounds, bool) {
 	var start int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+	var v *types.RepeatBounds
+	var k1 any
 	var ok bool
+	var v3 tstr
 	start = p.Pos
 	if v3, ok = u111(p); !ok {
 		goto fail
 	}
-	k1 = v3
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "repeat_count"
+	k1 = tbox_Int(p, v3)
 	{
-		var tr85 any
+		var tr85 *types.RepeatBounds
 		{
-			tv1 := tmk_RepeatBounds(c, true, k1, k1, any(false))
-			tr85 = tv1
+			tr85 = tnew_RepeatBounds(p, p.At(start), k1, k1, any(false), p.At(p.Pos))
 		}
 		v = tr85
 	}
@@ -10968,18 +12524,35 @@ fail:
 }
 
 // rule repeat_int
-func u111(p *rt.TParser) (any, bool) {
+func u111(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	p.KeyUnits(rules[111])
 	if !p.FirstCall(rules[111]) {
-		return p.CallMemo(trules[111], inv111)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[111], &st); hit {
+			if !ok {
+				return tstr{}, false
+			}
+			return tstr{c: v.(*rt.TMatch)}, true
+		}
+		v, ok := inv111(p)
+		if !ok {
+			p.CallMemoEnd(trules[111], &st, nil, false)
+			return tstr{}, false
+		}
+		if v.c == nil {
+			v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)
+			v.c.Nt = types.SXIRNodeTypes[13]
+		}
+		p.CallMemoEnd(trules[111], &st, v.c, true)
+		return v, true
 	}
 	return inv111(p)
 }
 
-func inv111(p *rt.TParser) (any, bool) {
+func inv111(p *rt.TParser) (tstr, bool) {
 	var start, rec, x1, x2, x3, x7, x8, x9, x10, x15, x16, x17, x18, x20, x21 int
-	var v, v23, bv any
+	var v tstr
 	var x6, ok, x14 bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -11117,17 +12690,14 @@ L13:
 L12:
 	goto fail
 L4:
-	v23 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v23)
-	v = v23
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Int(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[111], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 // rule recover_args
@@ -11324,14 +12894,27 @@ fail:
 }
 
 // rule attr
-func u114(p *rt.TParser) (any, bool) {
+func u114(p *rt.TParser) (*types.Attr, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[114])
 	if !p.FirstCall(rules[114]) {
-		return p.CallMemo(trules[114], i114)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[114], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.Attr), true
+		}
+		v, ok := i114(p)
+		if !ok {
+			p.CallMemoEnd(trules[114], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[114], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i114(p)
@@ -11341,13 +12924,16 @@ func u114(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i114(p *rt.TParser) (any, bool) {
+func i114(p *rt.TParser) (*types.Attr, bool) {
 	var start, x4, x11, x12 int
-	var v, k1, v8, k9, v13, v17, v19 any
+	var v *types.Attr
 	var c *rt.TActCtx
 	var ok bool
+	var k1, v8 tstr
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
+	var k9, v13, v17, v19 *types.AttrArgs
+	var t1 *types.Ident
 	start = p.Pos
 	p.Enter()
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 64 {
@@ -11398,19 +12984,19 @@ L14:
 	k9 = v13
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr"
+	t1 = tstr_Ident(p, k1)
 	{
-		var tr89 any
+		var tr89 *types.Attr
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k9, "Args", "Args")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k9), "Args", "Args")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k9, "KwArgs", "KwArgs")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k9), "KwArgs", "KwArgs")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3 := tmk_Attr(c, true, k1, tv1, tv2)
-			tr89 = tv3
+			tr89 = tnewc_s1_Attr(c, t1, tv1, tv2)
 		}
 		v = tr89
 	}
@@ -11423,7 +13009,7 @@ fail:
 }
 
 // rule attr_args
-func u115(p *rt.TParser) (any, bool) {
+func u115(p *rt.TParser) (*types.AttrArgs, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -11436,15 +13022,13 @@ func u115(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i115(p *rt.TParser) (any, bool) {
-	var start, x3, x4, x14 int
-	var v, k1, v5, v8, v10, v12 any
-	var c *rt.TActCtx
+func i115(p *rt.TParser) (*types.AttrArgs, bool) {
+	var v, k1, v5, v8, v10, v12 *types.AttrArgs
 	var prevEnv *rt.Env
 	var ok bool
+	var x3, x4, x14 int
 	var x13 rt.ExpMark
 	var x15 []rt.ExpID
-	start = p.Pos
 	prevEnv = p.Env
 	p.Enter()
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
@@ -11510,16 +13094,13 @@ L16:
 	p.Expect(x14, rt.MsgBit|97)
 	goto fail
 L17:
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "attr_args"
 	{
-		var tr91 any
+		var tr91 *types.AttrArgs
 		{
 			tr91 = k1
 		}
 		v = tr91
 	}
-	v = c.Finish(v)
 	p.Depth--
 	p.Env = prevEnv
 	return v, true
@@ -11530,14 +13111,27 @@ fail:
 }
 
 // rule attr_named_args
-func u116(p *rt.TParser) (any, bool) {
+func u116(p *rt.TParser) (*types.AttrArgs, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[116])
 	if !p.FirstCall(rules[116]) {
-		return p.CallMemo(trules[116], i116)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[116], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.AttrArgs), true
+		}
+		v, ok := i116(p)
+		if !ok {
+			p.CallMemoEnd(trules[116], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[116], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i116(p)
@@ -11547,11 +13141,13 @@ func u116(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i116(p *rt.TParser) (any, bool) {
+func i116(p *rt.TParser) (*types.AttrArgs, bool) {
 	var start, x5, x6, x8, x9, x15, x16 int
-	var v, k1, v3, k4, k10, v13, v14 any
+	var v *types.AttrArgs
 	var c *rt.TActCtx
+	var k1, v3, k10, v13 *types.AttrNamed
 	var ok bool
+	var k4, v14 any
 	start = p.Pos
 	p.Enter()
 	if v3, ok = u123(p); !ok {
@@ -11564,7 +13160,6 @@ func i116(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x8, x9 = p.Pos, len(p.Recovered)
-		k10 = nil
 		if _, ok = u179(p); !ok {
 			goto L11
 		}
@@ -11584,7 +13179,7 @@ func i116(p *rt.TParser) (any, bool) {
 			goto L11
 		}
 		k10 = v13
-		p.PushKid(k10)
+		p.PushKid(any(k10))
 		if p.Pos == x8 {
 			break
 		}
@@ -11618,13 +13213,13 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_named_args"
 	{
-		var tr92 any
+		var tr92 *types.AttrArgs
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk2 := c.P.Kids(tm1)
 			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPush(c, "list", k1)
+			tf4 := c.P.ActionPush(c, "list", any(k1))
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
@@ -11636,8 +13231,7 @@ L18:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
-			tv7 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk6)))
-			tr92 = tv7
+			tr92 = tnewc_AttrArgs(c, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk6)))
 		}
 		v = tr92
 	}
@@ -11649,7 +13243,7 @@ fail:
 }
 
 // rule attr_mixed_args
-func u117(p *rt.TParser) (any, bool) {
+func u117(p *rt.TParser) (*types.AttrArgs, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -11662,11 +13256,13 @@ func u117(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i117(p *rt.TParser) (any, bool) {
+func i117(p *rt.TParser) (*types.AttrArgs, bool) {
 	var start, x6, x7, x9, x10, x13, x15, x25, x26 int
-	var v, k1, v3, k4, k11, v16, v18, v19, v20, v21, v22, k23, v27, v30, v32 any
+	var v, k23, v27, v30, v32 *types.AttrArgs
 	var c *rt.TActCtx
+	var k1, v3, k11, v18 *types.AttrSlot
 	var ok bool
+	var k4, v16, v19, v20, v21, v22 any
 	var x14 []any
 	start = p.Pos
 	p.Enter()
@@ -11680,7 +13276,6 @@ func i117(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x9, x10 = p.Pos, len(p.Recovered)
-		k11 = nil
 		x13 = p.Pos
 		x14 = p.NewVals(2)[:0]
 		if _, ok = u179(p); !ok {
@@ -11705,10 +13300,10 @@ func i117(p *rt.TParser) (any, bool) {
 			goto L12
 		}
 		k11 = v18
-		x14 = append(x14, v18)
+		x14 = append(x14, any(v18))
 		v19 = p.NewNodeOrdinary("tuple", x13, p.Pos, x14, false)
 		v20 = v19
-		v21 = p.AttachCaptures(v20, scope438, []any{k11}, x9, p.Pos, false)
+		v21 = p.AttachCaptures(v20, scope438, []any{any(k11)}, x9, p.Pos, false)
 		p.PushKid(v21)
 		if p.Pos == x9 {
 			break
@@ -11741,10 +13336,10 @@ L28:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_mixed_args"
 	{
-		var tr93 any
+		var tr93 *types.AttrArgs
 		{
 			tm1 := len(c.P.KidStack)
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberValue, k1, "Value", "Value")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberValue, any(k1), "Value", "Value")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -11781,12 +13376,11 @@ L28:
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk14 := c.P.Kids(tm1)
-			tv15, tf15 := c.P.ActionMember(c, rt.MemberField, k23, "KwArgs", "KwArgs")
+			tv15, tf15 := c.P.ActionMember(c, rt.MemberField, any(k23), "KwArgs", "KwArgs")
 			if tf15 != nil {
 				c.ActionRaise(tf15)
 			}
-			tv16 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk14)), tv15)
-			tr93 = tv16
+			tr93 = tnewc_AttrArgs(c, any(c.P.ActionHull(c, false, tk14)), tv15)
 		}
 		v = tr93
 	}
@@ -11798,10 +13392,10 @@ fail:
 	return nil, false
 }
 
-func s118(p *rt.TParser) (any, bool) {
+func s118(p *rt.TParser) (*types.AttrArgs, bool) {
 	p.Units++
 	var start, rec, x1, x2 int
-	var v any
+	var v *types.AttrArgs
 	var c *rt.TActCtx
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
@@ -11828,7 +13422,7 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_no_args"
 	{
-		var tr94 any
+		var tr94 *types.AttrArgs
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -11836,8 +13430,7 @@ L3:
 			tm3 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk4 := c.P.Kids(tm3)
-			tv5 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk4)))
-			tr94 = tv5
+			tr94 = tnewc_AttrArgs(c, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk4)))
 		}
 		v = tr94
 	}
@@ -11847,10 +13440,10 @@ fail:
 	return nil, false
 }
 
-func s119(p *rt.TParser) (any, bool) {
+func s119(p *rt.TParser) (*types.AttrArgs, bool) {
 	p.Units++
 	var start, rec, x1 int
-	var v any
+	var v *types.AttrArgs
 	var c *rt.TActCtx
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
@@ -11879,7 +13472,7 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_no_values"
 	{
-		var tr95 any
+		var tr95 *types.AttrArgs
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -11887,8 +13480,7 @@ L3:
 			tm3 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk4 := c.P.Kids(tm3)
-			tv5 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk4)))
-			tr95 = tv5
+			tr95 = tnewc_AttrArgs(c, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk4)))
 		}
 		v = tr95
 	}
@@ -11898,10 +13490,10 @@ fail:
 	return nil, false
 }
 
-func s120(p *rt.TParser) (any, bool) {
+func s120(p *rt.TParser) (*types.AttrArgs, bool) {
 	p.Units++
 	var start, x1, x2 int
-	var v any
+	var v *types.AttrArgs
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
@@ -11928,7 +13520,7 @@ L4:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "attr_trailing_comma"
 	{
-		var tr96 any
+		var tr96 *types.AttrArgs
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -11936,8 +13528,7 @@ L4:
 			tm3 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk4 := c.P.Kids(tm3)
-			tv5 := tmk_AttrArgs(c, true, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk4)))
-			tr96 = tv5
+			tr96 = tnewc_AttrArgs(c, any(c.P.ActionHull(c, false, tk2)), any(c.P.ActionHull(c, false, tk4)))
 		}
 		v = tr96
 	}
@@ -11945,7 +13536,7 @@ L4:
 }
 
 // rule attr_named_tail
-func u121(p *rt.TParser) (any, bool) {
+func u121(p *rt.TParser) (*types.AttrArgs, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -11958,12 +13549,9 @@ func u121(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i121(p *rt.TParser) (any, bool) {
-	var start int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+func i121(p *rt.TParser) (*types.AttrArgs, bool) {
+	var v, k1, v3 *types.AttrArgs
 	var ok bool
-	start = p.Pos
 	p.Enter()
 	if _, ok = u179(p); !ok {
 		goto fail
@@ -11984,16 +13572,13 @@ func i121(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	k1 = v3
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "attr_named_tail"
 	{
-		var tr97 any
+		var tr97 *types.AttrArgs
 		{
 			tr97 = k1
 		}
 		v = tr97
 	}
-	v = c.Finish(v)
 	p.Depth--
 	return v, true
 fail:
@@ -12002,14 +13587,27 @@ fail:
 }
 
 // rule attr_slot
-func u122(p *rt.TParser) (any, bool) {
+func u122(p *rt.TParser) (*types.AttrSlot, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[122])
 	if !p.FirstCall(rules[122]) {
-		return p.CallMemo(trules[122], i122)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[122], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.AttrSlot), true
+		}
+		v, ok := i122(p)
+		if !ok {
+			p.CallMemoEnd(trules[122], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[122], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i122(p)
@@ -12019,11 +13617,11 @@ func u122(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i122(p *rt.TParser) (any, bool) {
+func i122(p *rt.TParser) (*types.AttrSlot, bool) {
 	var start, x1, x2 int
-	var v, k4, v6 any
-	var c *rt.TActCtx
+	var v *types.AttrSlot
 	var ok bool
+	var k4, v6 any
 	start = p.Pos
 	p.Enter()
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -12056,13 +13654,10 @@ L3:
 		goto fail
 	}
 	k4 = v6
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "attr_slot"
 	{
-		var tr98 any
+		var tr98 *types.AttrSlot
 		{
-			tv1 := tmk_AttrSlot(c, true, k4)
-			tr98 = tv1
+			tr98 = tnew_AttrSlot(p, p.At(start), k4, p.At(p.Pos))
 		}
 		v = tr98
 	}
@@ -12074,14 +13669,27 @@ fail:
 }
 
 // rule attr_named
-func u123(p *rt.TParser) (any, bool) {
+func u123(p *rt.TParser) (*types.AttrNamed, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[123])
 	if !p.FirstCall(rules[123]) {
-		return p.CallMemo(trules[123], i123)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[123], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.AttrNamed), true
+		}
+		v, ok := i123(p)
+		if !ok {
+			p.CallMemoEnd(trules[123], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[123], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i123(p)
@@ -12091,13 +13699,15 @@ func u123(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i123(p *rt.TParser) (any, bool) {
+func i123(p *rt.TParser) (*types.AttrNamed, bool) {
 	var start, x1, x10 int
-	var v, k4, v6, k7, v14 any
-	var c *rt.TActCtx
+	var v *types.AttrNamed
 	var ok bool
+	var k4, v6 tstr
+	var k7, v14 any
 	var x9 rt.ExpMark
 	var x11 []rt.ExpID
+	var t1 *types.Ident
 	start = p.Pos
 	p.Enter()
 	x1 = p.Pos
@@ -12160,13 +13770,11 @@ L12:
 	goto fail
 L13:
 	k7 = v14
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "attr_named"
+	t1 = tstr_Ident(p, k4)
 	{
-		var tr99 any
+		var tr99 *types.AttrNamed
 		{
-			tv1 := tmk_AttrNamed(c, true, k4, k7)
-			tr99 = tv1
+			tr99 = tnew_s1_AttrNamed(p, p.At(start), t1, k7, p.At(p.Pos))
 		}
 		v = tr99
 	}
@@ -12192,8 +13800,9 @@ func u124(p *rt.TParser) (any, bool) {
 
 func inv124(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v7, v10, v13, v15, v17 any
+	var v, v3, v17 any
 	var ok bool
+	var v7, v10, v13, v15 tstr
 	start, rec = p.Pos, len(p.Recovered)
 	p.Enter()
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -12205,7 +13814,7 @@ func inv124(p *rt.TParser) (any, bool) {
 	if v7, ok = u172(p); !ok {
 		goto L6
 	}
-	v3 = v7
+	v3 = tbox_True(p, v7)
 	goto L4
 L6:
 	p.Restore(x1, x2)
@@ -12218,7 +13827,7 @@ L5:
 	if v10, ok = u173(p); !ok {
 		goto L9
 	}
-	v3 = v10
+	v3 = tbox_False(p, v10)
 	goto L4
 L9:
 	p.Restore(x1, x2)
@@ -12231,7 +13840,7 @@ L8:
 	if v13, ok = u174(p); !ok {
 		goto L12
 	}
-	v3 = v13
+	v3 = tbox_Nil(p, v13)
 	goto L4
 L12:
 	p.Restore(x1, x2)
@@ -12239,7 +13848,7 @@ L11:
 	if v15, ok = s125(p); !ok {
 		goto L14
 	}
-	v3 = v15
+	v3 = tbox_Int(p, v15)
 	goto L4
 L14:
 	p.Restore(x1, x2)
@@ -12264,10 +13873,10 @@ fail:
 	return nil, false
 }
 
-func s125(p *rt.TParser) (any, bool) {
+func s125(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1, x2, x3, x7, x8, x9, x10 int
-	var v, v12, bv any
+	var v tstr
 	var ok, x6 bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -12332,24 +13941,22 @@ L5:
 			p.RunWalked(9, x7)
 		}
 	}
-	v12 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v12)
-	v = v12
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Int(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[125], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 func s126(p *rt.TParser) (any, bool) {
 	p.Units++
 	var start, rec, x1, x2 int
-	var v, v3, v6, v8 any
+	var v, v3, v6 any
 	var ok bool
+	var v8 *types.OperatorsRule
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
 	if v6, ok = p.Call(trules[127], 0); !ok {
@@ -12362,7 +13969,7 @@ L5:
 	if v8, ok = u128(p); !ok {
 		goto L7
 	}
-	v3 = v8
+	v3 = any(v8)
 	goto L4
 L7:
 	p.Restore(x1, x2)
@@ -12384,7 +13991,7 @@ func action127(c *rt.TActCtx) (any, any) {
 }
 
 // rule ops_rule_plain
-func u128(p *rt.TParser) (any, bool) {
+func u128(p *rt.TParser) (*types.OperatorsRule, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i128(p)
@@ -12394,13 +14001,11 @@ func u128(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i128(p *rt.TParser) (any, bool) {
-	var start, x4, x5, x8, x11, x12, x14, x15, x18 int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+func i128(p *rt.TParser) (*types.OperatorsRule, bool) {
+	var v, k1, v3 *types.OperatorsRule
+	var x4, x5, x8, x11, x12, x14, x15, x18 int
 	var ok bool
 	var x17 rt.ExpMark
-	start = p.Pos
 	if v3, ok = u129(p); !ok {
 		goto fail
 	}
@@ -12467,27 +14072,37 @@ L20:
 	goto L6
 L6:
 	p.Restore(x4, x5)
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "ops_rule_plain"
 	{
-		var tr100 any
+		var tr100 *types.OperatorsRule
 		{
 			tr100 = k1
 		}
 		v = tr100
 	}
-	v = c.Finish(v)
 	return v, true
 fail:
 	return nil, false
 }
 
 // rule ops_rule_expr
-func u129(p *rt.TParser) (any, bool) {
+func u129(p *rt.TParser) (*types.OperatorsRule, bool) {
 	p.Units++
 	p.KeyUnits(rules[129])
 	if !p.FirstCall(rules[129]) {
-		return p.CallMemo(trules[129], i129)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[129], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.OperatorsRule), true
+		}
+		v, ok := i129(p)
+		if !ok {
+			p.CallMemoEnd(trules[129], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[129], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i129(p)
@@ -12497,12 +14112,14 @@ func u129(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i129(p *rt.TParser) (any, bool) {
+func i129(p *rt.TParser) (*types.OperatorsRule, bool) {
 	var start, x1, x4, x5, x7, x15, x16, x18, x19, x32 int
-	var v, k10, v12, k13, k20, v24, v25, v26, v27, k28, v30 any
+	var v *types.OperatorsRule
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
 	var ok, cut22 bool
+	var k10, v12 *types.SourceLead
+	var k13, k20, v24, v25, v26, v27, k28, v30 any
 	var x31 rt.ExpMark
 	var x33 []rt.ExpID
 	start = p.Pos
@@ -12637,7 +14254,7 @@ L35:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_rule_expr"
 	{
-		var tr102 any
+		var tr102 *types.OperatorsRule
 		{
 			tm1 := len(c.P.KidStack)
 			ti2, tf2 := c.P.ActionItems("map", k13)
@@ -12662,8 +14279,7 @@ L35:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk10 := c.P.Kids(tm1)
-			tv11 := tmk_e1_OperatorsRule(c, tk10, k28, k10)
-			tr102 = tv11
+			tr102 = tnewc_s4_e1_OperatorsRule(c, tk10, k28, k10)
 		}
 		v = tr102
 	}
@@ -12710,7 +14326,7 @@ func i130(p *rt.TParser) (any, bool) {
 }
 
 // rule ops_skip_stmt
-func u131(p *rt.TParser) (any, bool) {
+func u131(p *rt.TParser) (*types.OperatorsSkip, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i131(p)
@@ -12720,11 +14336,14 @@ func u131(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i131(p *rt.TParser) (any, bool) {
+func i131(p *rt.TParser) (*types.OperatorsSkip, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12, k13, v15 any
+	var v *types.OperatorsSkip
 	var c *rt.TActCtx
+	var k1, v3, k13, v15 any
 	var ok bool
+	var k4, v6 *types.OperatorsSkipBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	if v3, ok = u180(p); !ok {
 		goto fail
@@ -12755,9 +14374,9 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_skip_stmt"
 	{
-		var tr103 any
+		var tr103 *types.OperatorsSkip
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Expr", "Expr")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Expr", "Expr")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -12772,8 +14391,7 @@ L9:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm2)
 			tk5 := c.P.Kids(tm2)
-			tv6 := tmk_OperatorsSkip(c, true, tv1, any(c.P.ActionHull(c, false, tk5)), k4, k10)
-			tr103 = tv6
+			tr103 = tnewc_s8_OperatorsSkip(c, tv1, any(c.P.ActionHull(c, false, tk5)), any(k4), k10)
 		}
 		v = tr103
 	}
@@ -12784,7 +14402,7 @@ fail:
 }
 
 // rule ops_skip_body
-func u132(p *rt.TParser) (any, bool) {
+func u132(p *rt.TParser) (*types.OperatorsSkipBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i132(p)
@@ -12794,11 +14412,11 @@ func u132(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i132(p *rt.TParser) (any, bool) {
+func i132(p *rt.TParser) (*types.OperatorsSkipBody, bool) {
 	var start, x4 int
-	var v, k1, v8 any
-	var c *rt.TActCtx
+	var v *types.OperatorsSkipBody
 	var ok bool
+	var k1, v8 any
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
 	start = p.Pos
@@ -12827,13 +14445,10 @@ L6:
 	goto fail
 L7:
 	k1 = v8
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "ops_skip_body"
 	{
-		var tr104 any
+		var tr104 *types.OperatorsSkipBody
 		{
-			tv1 := tmk_OperatorsSkipBody(c, true, k1)
-			tr104 = tv1
+			tr104 = tnew_OperatorsSkipBody(p, p.At(start), k1, p.At(p.Pos))
 		}
 		v = tr104
 	}
@@ -12843,7 +14458,7 @@ fail:
 }
 
 // rule ops_operand_stmt
-func u133(p *rt.TParser) (any, bool) {
+func u133(p *rt.TParser) (*types.OperatorsOperand, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i133(p)
@@ -12853,11 +14468,14 @@ func u133(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i133(p *rt.TParser) (any, bool) {
+func i133(p *rt.TParser) (*types.OperatorsOperand, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12, k13, v15 any
+	var v *types.OperatorsOperand
 	var c *rt.TActCtx
+	var k1, v3, k13, v15 any
 	var ok bool
+	var k4, v6 *types.OperatorsOperandBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	if v3, ok = u180(p); !ok {
 		goto fail
@@ -12888,13 +14506,13 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_operand_stmt"
 	{
-		var tr105 any
+		var tr105 *types.OperatorsOperand
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Expr", "Expr")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Expr", "Expr")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Action", "Action")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Action", "Action")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -12909,8 +14527,7 @@ L9:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
-			tv7 := tmk_OperatorsOperand(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), k4, k10)
-			tr105 = tv7
+			tr105 = tnewc_s10_OperatorsOperand(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k4), k10)
 		}
 		v = tr105
 	}
@@ -12921,7 +14538,7 @@ fail:
 }
 
 // rule ops_operand_body
-func u134(p *rt.TParser) (any, bool) {
+func u134(p *rt.TParser) (*types.OperatorsOperandBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i134(p)
@@ -12931,11 +14548,11 @@ func u134(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i134(p *rt.TParser) (any, bool) {
+func i134(p *rt.TParser) (*types.OperatorsOperandBody, bool) {
 	var start, x4, x11, x12 int
-	var v, k1, v8, k9, v13, v17 any
-	var c *rt.TActCtx
+	var v *types.OperatorsOperandBody
 	var ok, cut16 bool
+	var k1, v8, k9, v13, v17 any
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
 	start = p.Pos
@@ -12973,13 +14590,10 @@ L14:
 	v13 = nil
 L15:
 	k9 = v13
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "ops_operand_body"
 	{
-		var tr106 any
+		var tr106 *types.OperatorsOperandBody
 		{
-			tv1 := tmk_OperatorsOperandBody(c, true, k1, k9)
-			tr106 = tv1
+			tr106 = tnew_OperatorsOperandBody(p, p.At(start), k1, k9, p.At(p.Pos))
 		}
 		v = tr106
 	}
@@ -12989,7 +14603,7 @@ fail:
 }
 
 // rule ops_level_stmt
-func u135(p *rt.TParser) (any, bool) {
+func u135(p *rt.TParser) (*types.OperatorsLevel, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i135(p)
@@ -12999,11 +14613,14 @@ func u135(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i135(p *rt.TParser) (any, bool) {
+func i135(p *rt.TParser) (*types.OperatorsLevel, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12, k13, v15 any
+	var v *types.OperatorsLevel
 	var c *rt.TActCtx
+	var k1, v3, k13, v15 any
 	var ok bool
+	var k4, v6 *types.OperatorsLevelBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	if v3, ok = u180(p); !ok {
 		goto fail
@@ -13034,17 +14651,17 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_level_stmt"
 	{
-		var tr107 any
+		var tr107 *types.OperatorsLevel
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Name", "Name")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Operators", "Operators")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Operators", "Operators")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k4, "Comments", "Comments")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k4), "Comments", "Comments")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -13063,12 +14680,11 @@ L9:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk8 := c.P.Kids(tm4)
-			tv9, tf9 := c.P.ActionMember(c, rt.MemberField, k4, "Head", "Head")
+			tv9, tf9 := c.P.ActionMember(c, rt.MemberField, any(k4), "Head", "Head")
 			if tf9 != nil {
 				c.ActionRaise(tf9)
 			}
-			tv10 := tmk_OperatorsLevel(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk8)), tv9, k4, k10)
-			tr107 = tv10
+			tr107 = tnewc_s20_OperatorsLevel(c, tv1, tv2, any(c.P.ActionHull(c, false, tk8)), tv9, any(k4), k10)
 		}
 		v = tr107
 	}
@@ -13079,7 +14695,7 @@ fail:
 }
 
 // rule ops_level_body
-func u136(p *rt.TParser) (any, bool) {
+func u136(p *rt.TParser) (*types.OperatorsLevelBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i136(p)
@@ -13089,13 +14705,16 @@ func u136(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i136(p *rt.TParser) (any, bool) {
+func i136(p *rt.TParser) (*types.OperatorsLevelBody, bool) {
 	var start, x3, x4, x11, x15, x23, x24, x26, x27, x40 int
-	var v, k1, v5, v9, k18, v20, k21, k28, v32, v33, v34, v35, k36, v38 any
+	var v *types.OperatorsLevelBody
 	var c *rt.TActCtx
 	var ok, cut8, cut30 bool
+	var k1, v5, k21, k28, v32, v33, v34, v35, k36, v38 any
+	var v9 tstr
 	var x10, x39 rt.ExpMark
 	var x12, x41 []rt.ExpID
+	var k18, v20 *types.SourceLead
 	start = p.Pos
 	if _, ok = p.Parser.MatchLiteralLogical(lit130, "level", 59, false); !ok {
 		goto fail
@@ -13108,7 +14727,7 @@ func i136(p *rt.TParser) (any, bool) {
 	if v9, ok = u199(p); !ok {
 		goto L6
 	}
-	v5 = v9
+	v5 = tbox_Ident(p, v9)
 	goto L7
 L6:
 	p.Restore(x3, x4)
@@ -13207,7 +14826,7 @@ L43:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_level_body"
 	{
-		var tr108 any
+		var tr108 *types.OperatorsLevelBody
 		{
 			tm1 := len(c.P.KidStack)
 			ti2, tf2 := c.P.ActionItems("map", k21)
@@ -13232,8 +14851,7 @@ L43:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk10 := c.P.Kids(tm1)
-			tv11 := tmk_OperatorsLevelBody(c, true, k1, any(c.P.ActionHull(c, false, tk10)), k18, k36)
-			tr108 = tv11
+			tr108 = tnewc_s4_OperatorsLevelBody(c, k1, any(c.P.ActionHull(c, false, tk10)), k18, k36)
 		}
 		v = tr108
 	}
@@ -13278,7 +14896,7 @@ func i137(p *rt.TParser) (any, bool) {
 }
 
 // rule ops_prefix
-func u138(p *rt.TParser) (any, bool) {
+func u138(p *rt.TParser) (*types.Prefix, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i138(p)
@@ -13288,11 +14906,14 @@ func u138(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i138(p *rt.TParser) (any, bool) {
+func i138(p *rt.TParser) (*types.Prefix, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12, k13, v15 any
+	var v *types.Prefix
 	var c *rt.TActCtx
+	var k1, v3, k13, v15 any
 	var ok bool
+	var k4, v6 *types.OperatorsOperatorBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	if v3, ok = u180(p); !ok {
 		goto fail
@@ -13323,13 +14944,13 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_prefix"
 	{
-		var tr109 any
+		var tr109 *types.Prefix
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Expr", "Expr")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Expr", "Expr")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Action", "Action")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Action", "Action")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -13344,8 +14965,7 @@ L9:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
-			tv7 := tmk_Prefix(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), k4, k10)
-			tr109 = tv7
+			tr109 = tnewc_s10_Prefix(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k4), k10)
 		}
 		v = tr109
 	}
@@ -13356,7 +14976,7 @@ fail:
 }
 
 // rule ops_prefix_body
-func u139(p *rt.TParser) (any, bool) {
+func u139(p *rt.TParser) (*types.OperatorsOperatorBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i139(p)
@@ -13366,11 +14986,11 @@ func u139(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i139(p *rt.TParser) (any, bool) {
+func i139(p *rt.TParser) (*types.OperatorsOperatorBody, bool) {
 	var start, x4, x11, x12 int
-	var v, k1, v8, k9, v13, v17 any
-	var c *rt.TActCtx
+	var v *types.OperatorsOperatorBody
 	var ok, cut16 bool
+	var k1, v8, k9, v13, v17 any
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
 	start = p.Pos
@@ -13408,13 +15028,10 @@ L14:
 	v13 = nil
 L15:
 	k9 = v13
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "ops_prefix_body"
 	{
-		var tr110 any
+		var tr110 *types.OperatorsOperatorBody
 		{
-			tv1 := tmk_OperatorsOperatorBody(c, true, any(""), k1, k9)
-			tr110 = tv1
+			tr110 = tnew_OperatorsOperatorBody(p, p.At(start), any(""), k1, k9, p.At(p.Pos))
 		}
 		v = tr110
 	}
@@ -13424,7 +15041,7 @@ fail:
 }
 
 // rule ops_postfix
-func u140(p *rt.TParser) (any, bool) {
+func u140(p *rt.TParser) (*types.Postfix, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i140(p)
@@ -13434,11 +15051,14 @@ func u140(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i140(p *rt.TParser) (any, bool) {
+func i140(p *rt.TParser) (*types.Postfix, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12, k13, v15 any
+	var v *types.Postfix
 	var c *rt.TActCtx
+	var k1, v3, k13, v15 any
 	var ok bool
+	var k4, v6 *types.OperatorsOperatorBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	if v3, ok = u180(p); !ok {
 		goto fail
@@ -13469,13 +15089,13 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_postfix"
 	{
-		var tr111 any
+		var tr111 *types.Postfix
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Expr", "Expr")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Expr", "Expr")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Action", "Action")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Action", "Action")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -13490,8 +15110,7 @@ L9:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk6 := c.P.Kids(tm3)
-			tv7 := tmk_Postfix(c, true, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), k4, k10)
-			tr111 = tv7
+			tr111 = tnewc_s10_Postfix(c, tv1, tv2, any(c.P.ActionHull(c, false, tk6)), any(k4), k10)
 		}
 		v = tr111
 	}
@@ -13502,7 +15121,7 @@ fail:
 }
 
 // rule ops_postfix_body
-func u141(p *rt.TParser) (any, bool) {
+func u141(p *rt.TParser) (*types.OperatorsOperatorBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i141(p)
@@ -13512,11 +15131,11 @@ func u141(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i141(p *rt.TParser) (any, bool) {
+func i141(p *rt.TParser) (*types.OperatorsOperatorBody, bool) {
 	var start, x4, x11, x12 int
-	var v, k1, v8, k9, v13, v17 any
-	var c *rt.TActCtx
+	var v *types.OperatorsOperatorBody
 	var ok, cut16 bool
+	var k1, v8, k9, v13, v17 any
 	var x3 rt.ExpMark
 	var x5 []rt.ExpID
 	start = p.Pos
@@ -13554,13 +15173,10 @@ L14:
 	v13 = nil
 L15:
 	k9 = v13
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "ops_postfix_body"
 	{
-		var tr112 any
+		var tr112 *types.OperatorsOperatorBody
 		{
-			tv1 := tmk_OperatorsOperatorBody(c, true, any(""), k1, k9)
-			tr112 = tv1
+			tr112 = tnew_OperatorsOperatorBody(p, p.At(start), any(""), k1, k9, p.At(p.Pos))
 		}
 		v = tr112
 	}
@@ -13570,7 +15186,7 @@ fail:
 }
 
 // rule ops_infix
-func u142(p *rt.TParser) (any, bool) {
+func u142(p *rt.TParser) (*types.Infix, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i142(p)
@@ -13580,11 +15196,14 @@ func u142(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i142(p *rt.TParser) (any, bool) {
+func i142(p *rt.TParser) (*types.Infix, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12, k13, v15 any
+	var v *types.Infix
 	var c *rt.TActCtx
+	var k1, v3, k13, v15 any
 	var ok bool
+	var k4, v6 *types.OperatorsOperatorBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	if v3, ok = u180(p); !ok {
 		goto fail
@@ -13615,17 +15234,17 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_infix"
 	{
-		var tr113 any
+		var tr113 *types.Infix
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Assoc", "Assoc")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Assoc", "Assoc")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Expr", "Expr")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Expr", "Expr")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k4, "Action", "Action")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k4), "Action", "Action")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -13640,8 +15259,7 @@ L9:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk7 := c.P.Kids(tm4)
-			tv8 := tmk_Infix(c, true, tv1, tv2, tv3, any(c.P.ActionHull(c, false, tk7)), k4, k10)
-			tr113 = tv8
+			tr113 = tnewc_s20_Infix(c, tv1, tv2, tv3, any(c.P.ActionHull(c, false, tk7)), any(k4), k10)
 		}
 		v = tr113
 	}
@@ -13652,7 +15270,7 @@ fail:
 }
 
 // rule ops_infix_body
-func u143(p *rt.TParser) (any, bool) {
+func u143(p *rt.TParser) (*types.OperatorsOperatorBody, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i143(p)
@@ -13662,11 +15280,12 @@ func u143(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i143(p *rt.TParser) (any, bool) {
+func i143(p *rt.TParser) (*types.OperatorsOperatorBody, bool) {
 	var start, x4, x8, x9, x15, x20, x25, x30, x37, x38 int
-	var v, k1, v10, v16, v21, v26, k27, v34, k35, v39, v43 any
+	var v *types.OperatorsOperatorBody
 	var c *rt.TActCtx
 	var ok, cut14, cut19, cut24, cut42 bool
+	var k1, v10, v16, v21, v26, k27, v34, k35, v39, v43 any
 	var x3, x29 rt.ExpMark
 	var x5, x31 []rt.ExpID
 	start = p.Pos
@@ -13789,14 +15408,13 @@ L41:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ops_infix_body"
 	{
-		var tr114 any
+		var tr114 *types.OperatorsOperatorBody
 		{
 			ts1, tf1 := c.P.ActionText(k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := tmk_OperatorsOperatorBody(c, true, any(ts1), k27, k35)
-			tr114 = tv2
+			tr114 = tnewc_OperatorsOperatorBody(c, any(ts1), k27, k35)
 		}
 		v = tr114
 	}
@@ -13817,8 +15435,10 @@ func u144(p *rt.TParser) (any, bool) {
 
 func inv144(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v7, v10, v12 any
+	var v, v3, v12 any
 	var ok bool
+	var v7 tstr
+	var v10 *types.ActionBlock
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 46 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(46, false)) && p.Depth <= p.MaxDepth {
@@ -13829,7 +15449,7 @@ func inv144(p *rt.TParser) (any, bool) {
 	if v7, ok = s145(p); !ok {
 		goto L6
 	}
-	v3 = v7
+	v3 = tbox_DefaultAction(p, v7)
 	goto L4
 L6:
 	p.Restore(x1, x2)
@@ -13842,7 +15462,7 @@ L5:
 	if v10, ok = u146(p); !ok {
 		goto L9
 	}
-	v3 = v10
+	v3 = any(v10)
 	goto L4
 L9:
 	p.Restore(x1, x2)
@@ -13866,10 +15486,10 @@ fail:
 	return nil, false
 }
 
-func s145(p *rt.TParser) (any, bool) {
+func s145(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1 int
-	var v, v2, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -13882,25 +15502,35 @@ func s145(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit221, "...", 119, false); !ok {
 		goto fail
 	}
-	v2 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v2)
-	v = v2
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_DefaultAction(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[145], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 // rule action_block
-func u146(p *rt.TParser) (any, bool) {
+func u146(p *rt.TParser) (*types.ActionBlock, bool) {
 	p.Units++
 	p.KeyUnits(rules[146])
 	if !p.FirstCall(rules[146]) {
-		return p.CallMemo(trules[146], i146)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[146], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.ActionBlock), true
+		}
+		v, ok := i146(p)
+		if !ok {
+			p.CallMemoEnd(trules[146], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[146], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i146(p)
@@ -13910,12 +15540,13 @@ func u146(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i146(p *rt.TParser) (any, bool) {
+func i146(p *rt.TParser) (*types.ActionBlock, bool) {
 	var start, x2, x3, x5, x6, x16 int
-	var v, k1, k7, v10, v11, k12, v14 any
+	var v *types.ActionBlock
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
 	var ok bool
+	var k1, k7, v10, v11, k12, v14 any
 	var x15 rt.ExpMark
 	var x17 []rt.ExpID
 	start = p.Pos
@@ -13981,15 +15612,14 @@ L19:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_block"
 	{
-		var tr116 any
+		var tr116 *types.ActionBlock
 		{
 			ti1, tf1 := c.P.ActionItems("map", k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := (c.NewListLogical(ti1))
-			tv3 := tmk_ActionBlock(c, true, tv2, k12)
-			tr116 = tv3
+			tr116 = tnewc_ActionBlock(c, tv2, k12)
 		}
 		v = tr116
 	}
@@ -14080,9 +15710,10 @@ fail:
 func s149(p *rt.TParser) (any, bool) {
 	p.Units++
 	var start, rec, x1, x2 int
-	var v, v3, v9, v11 any
+	var v, v3, v11 any
 	var x5 rune
 	var x6, ok bool
+	var v9 *types.ActionBind
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
 	if p.Pos < len(p.Src) && p.Src[p.Pos] < 0x80 {
@@ -14098,7 +15729,7 @@ func s149(p *rt.TParser) (any, bool) {
 	if v9, ok = u150(p); !ok {
 		goto L8
 	}
-	v3 = v9
+	v3 = any(v9)
 	goto L4
 L8:
 	p.Restore(x1, x2)
@@ -14123,7 +15754,7 @@ fail:
 }
 
 // rule action_bind_stmt
-func u150(p *rt.TParser) (any, bool) {
+func u150(p *rt.TParser) (*types.ActionBind, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i150(p)
@@ -14133,13 +15764,15 @@ func u150(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i150(p *rt.TParser) (any, bool) {
+func i150(p *rt.TParser) (*types.ActionBind, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v11 any
-	var c *rt.TActCtx
+	var v *types.ActionBind
+	var k1, v3 tstr
 	var ok bool
+	var k4, v11 any
 	var x6 rt.ExpMark
 	var x8 []rt.ExpID
+	var t1 *types.Ident
 	start = p.Pos
 	if v3, ok = u199(p); !ok {
 		goto fail
@@ -14173,13 +15806,11 @@ L9:
 	goto fail
 L10:
 	k4 = v11
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "action_bind_stmt"
+	t1 = tstr_Ident(p, k1)
 	{
-		var tr118 any
+		var tr118 *types.ActionBind
 		{
-			tv1 := tmk_ActionBind(c, true, k1, k4)
-			tr118 = tv1
+			tr118 = tnew_s3_ActionBind(p, p.At(start), t1, conv2(p.Ext.(*tslabs), k4), p.At(p.Pos))
 		}
 		v = tr118
 	}
@@ -14203,8 +15834,9 @@ func u151(p *rt.TParser) (any, bool) {
 
 func inv151(p *rt.TParser) (any, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v7, v9 any
+	var v, v3, v9 any
 	var ok bool
+	var v7 *types.Lambda
 	start, rec = p.Pos, len(p.Recovered)
 	p.Enter()
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -14216,7 +15848,7 @@ func inv151(p *rt.TParser) (any, bool) {
 	if v7, ok = u156(p); !ok {
 		goto L6
 	}
-	v3 = v7
+	v3 = any(v7)
 	goto L4
 L6:
 	p.Restore(x1, x2)
@@ -14297,143 +15929,148 @@ fail:
 }
 
 func e489(p *rt.TParser) (any, bool) {
+	var v, v8, v41 any
 	var x1 rt.ExpMark
-	var x2 int
+	var x2, x6, x7 int
 	var x3 []rt.ExpID
-	var x6 rt.Mark
-	var v7, v11, v13, v15, v17, v20, v22, v25, v28, v31, v34, v36, v38, v40 any
 	var ok bool
+	var v12 *types.ListConstructor
+	var v14 *types.Constructor
+	var v16 *types.Call
+	var v18 *types.ActionTuple
+	var v21 *types.ActionGroup
+	var v23, v26, v29, v32, v35, v37, v39 tstr
 	x1 = p.Isolate(p.Pos)
-	x6 = p.Mark()
+	x6, x7 = p.Pos, len(p.Recovered)
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 91 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(91, false)) && p.Depth+1 <= p.MaxDepth {
 		p.Expect(p.Pos, 133)
 		p.SkipUnits(1)
-		goto L9
-	}
-	if v11, ok = u166(p); !ok {
 		goto L10
 	}
-	v7 = v11
-	goto L8
+	if v12, ok = u166(p); !ok {
+		goto L11
+	}
+	v8 = any(v12)
+	goto L9
+L11:
+	p.Restore(x6, x7)
 L10:
-	p.Reset(x6)
-L9:
-	if v13, ok = u167(p); !ok {
-		goto L12
+	if v14, ok = u167(p); !ok {
+		goto L13
 	}
-	v7 = v13
-	goto L8
-L12:
-	p.Reset(x6)
-	if v15, ok = u164(p); !ok {
-		goto L14
+	v8 = any(v14)
+	goto L9
+L13:
+	p.Restore(x6, x7)
+	if v16, ok = u164(p); !ok {
+		goto L15
 	}
-	v7 = v15
-	goto L8
-L14:
-	p.Reset(x6)
-	if v17, ok = s160(p); !ok {
-		goto L16
+	v8 = any(v16)
+	goto L9
+L15:
+	p.Restore(x6, x7)
+	if v18, ok = s160(p); !ok {
+		goto L17
 	}
-	v7 = v17
-	goto L8
-L16:
-	p.Reset(x6)
+	v8 = any(v18)
+	goto L9
+L17:
+	p.Restore(x6, x7)
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 40 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(40, false)) && p.Depth+1 <= p.MaxDepth {
 		p.Expect(p.Pos, 18)
 		p.SkipUnits(1)
-		goto L18
-	}
-	if v20, ok = u163(p); !ok {
 		goto L19
 	}
-	v7 = v20
-	goto L8
-L19:
-	p.Reset(x6)
-L18:
-	if v22, ok = s171(p); !ok {
-		goto L21
+	if v21, ok = u163(p); !ok {
+		goto L20
 	}
-	v7 = v22
-	goto L8
-L21:
-	p.Reset(x6)
+	v8 = any(v21)
+	goto L9
+L20:
+	p.Restore(x6, x7)
+L19:
+	if v23, ok = s171(p); !ok {
+		goto L22
+	}
+	v8 = tbox_Int(p, v23)
+	goto L9
+L22:
+	p.Restore(x6, x7)
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 34 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(34, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 29)
 		p.SkipUnits(1)
-		goto L23
-	}
-	if v25, ok = s206(p); !ok {
 		goto L24
 	}
-	v7 = v25
-	goto L8
+	if v26, ok = s206(p); !ok {
+		goto L25
+	}
+	v8 = tbox_String(p, v26)
+	goto L9
+L25:
+	p.Restore(x6, x7)
 L24:
-	p.Reset(x6)
-L23:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 116 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(116, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 99)
 		p.SkipCall(rules[172], 99)
-		goto L26
-	}
-	if v28, ok = u172(p); !ok {
 		goto L27
 	}
-	v7 = v28
-	goto L8
+	if v29, ok = u172(p); !ok {
+		goto L28
+	}
+	v8 = tbox_True(p, v29)
+	goto L9
+L28:
+	p.Restore(x6, x7)
 L27:
-	p.Reset(x6)
-L26:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 102 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(102, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 100)
 		p.SkipCall(rules[173], 100)
-		goto L29
-	}
-	if v31, ok = u173(p); !ok {
 		goto L30
 	}
-	v7 = v31
-	goto L8
+	if v32, ok = u173(p); !ok {
+		goto L31
+	}
+	v8 = tbox_False(p, v32)
+	goto L9
+L31:
+	p.Restore(x6, x7)
 L30:
-	p.Reset(x6)
-L29:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 110 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(110, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 101)
 		p.SkipCall(rules[174], 101)
-		goto L32
-	}
-	if v34, ok = u174(p); !ok {
 		goto L33
 	}
-	v7 = v34
-	goto L8
+	if v35, ok = u174(p); !ok {
+		goto L34
+	}
+	v8 = tbox_Nil(p, v35)
+	goto L9
+L34:
+	p.Restore(x6, x7)
 L33:
-	p.Reset(x6)
-L32:
-	if v36, ok = u175(p); !ok {
-		goto L35
+	if v37, ok = u175(p); !ok {
+		goto L36
 	}
-	v7 = v36
-	goto L8
-L35:
-	p.Reset(x6)
-	if v38, ok = s178(p); !ok {
-		goto L37
+	v8 = tbox_CaptureRef(p, v37)
+	goto L9
+L36:
+	p.Restore(x6, x7)
+	if v39, ok = s178(p); !ok {
+		goto L38
 	}
-	v7 = v38
-	goto L8
-L37:
-	p.Reset(x6)
-	if v40, ok = s176(p); !ok {
-		goto L39
+	v8 = tbox_VarRef(p, v39)
+	goto L9
+L38:
+	p.Restore(x6, x7)
+	if v41, ok = s176(p); !ok {
+		goto L40
 	}
-	v7 = v40
-	goto L8
-L39:
-	p.Reset(x6)
+	v8 = v41
+	goto L9
+L40:
+	p.Restore(x6, x7)
 	goto L4
-L8:
+L9:
 	x2, x3 = p.Unisolate(x1)
 	p.MergeExpected(x2, x3)
 	goto L5
@@ -14442,7 +16079,11 @@ L4:
 	p.MergeExpected(x2, rt.RenamedExpected(p.Parser, x3, 168))
 	goto fail
 L5:
-	return v7, true
+	v = v8
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	return v, true
 fail:
 	return nil, false
 }
@@ -14842,6 +16483,7 @@ func e505(p *rt.TParser) (any, bool) {
 	var x2 []any
 	var ok bool
 	var v4, v6, v7 any
+	var t1 tstr
 	x1 = p.Pos
 	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
@@ -14859,9 +16501,10 @@ func e505(p *rt.TParser) (any, bool) {
 	if _, ok = u179(p); !ok {
 		goto fail
 	}
-	if v6, ok = u175(p); !ok {
+	if t1, ok = u175(p); !ok {
 		goto fail
 	}
+	v6 = tbox_CaptureRef(p, t1)
 	p.SetCapture(0, v6)
 	x2 = append(x2, v6)
 	v7 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2, false)
@@ -14910,6 +16553,7 @@ func e507(p *rt.TParser) (any, bool) {
 	var v4, v11, v12 any
 	var x6 rt.ExpMark
 	var x8 []rt.ExpID
+	var t1 tstr
 	x1 = p.Pos
 	x2 = p.NewVals(2)[:0]
 	x3 = p.Pos
@@ -14931,9 +16575,10 @@ func e507(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	x6 = p.Isolate(p.Pos)
-	if v11, ok = u199(p); !ok {
+	if t1, ok = u199(p); !ok {
 		goto L9
 	}
+	v11 = tbox_Ident(p, t1)
 	x7, x8 = p.Unisolate(x6)
 	p.MergeExpected(x7, x8)
 	goto L10
@@ -15064,11 +16709,10 @@ func operatorsNudTypedOfTyped152(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		o := r.OperatorsRule.Operands[0]
 		v, ok := e489(p)
 		if ok {
 			p.NudBound = 1073741824
-			return p.LineResult(r, o, p.NewFrame(0), v, start), start, true
+			return v, start, true
 		}
 		p.Reset(m0)
 	}
@@ -15465,7 +17109,7 @@ fail:
 }
 
 // rule lambda
-func u156(p *rt.TParser) (any, bool) {
+func u156(p *rt.TParser) (*types.Lambda, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -15478,18 +17122,23 @@ func u156(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i156(p *rt.TParser) (any, bool) {
-	var start int
-	var v, k1, v3, k4, v6 any
-	var c *rt.TActCtx
+func i156(p *rt.TParser) (*types.Lambda, bool) {
+	var start, lm2 int
+	var v *types.Lambda
+	var k1, v3 rt.StackRange
 	var ok bool
+	var k4, v6 any
+	var ls1 *tslabs
 	start = p.Pos
 	p.Enter()
+	ls1 = p.Ext.(*tslabs)
+	lm2 = ls1.convList0Stack.Len()
 	if v3, ok = u157(p); !ok {
 		goto fail
 	}
 	k1 = v3
 	if _, ok = u179(p); !ok {
+		ls1.convList0Stack.CutHeld(p, lm2)
 		goto fail
 	}
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "=>" {
@@ -15497,27 +17146,30 @@ func i156(p *rt.TParser) (any, bool) {
 		p.Units += 2
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 33)
+		ls1.convList0Stack.CutHeld(p, lm2)
 		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit70, "=>", 33, false); !ok {
+		ls1.convList0Stack.CutHeld(p, lm2)
 		goto fail
 	}
 	if _, ok = u179(p); !ok {
+		ls1.convList0Stack.CutHeld(p, lm2)
 		goto fail
 	}
 	if v6, ok = u151(p); !ok {
+		ls1.convList0Stack.CutHeld(p, lm2)
 		goto fail
 	}
 	k4 = v6
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "lambda"
 	{
-		var tr123 any
+		var tr123 *types.Lambda
 		{
-			tv1 := tmk_Lambda(c, true, k1, k4)
-			tr123 = tv1
+			tp_names := k1
+			tr123 = tnew_s3_Lambda(p, p.At(start), convList0Take(p, rt.AllocSlice(&ls1.convList0Chunk, tp_names.Len()), tp_names.Start), conv2(p.Ext.(*tslabs), k4), p.At(p.Pos))
 		}
 		v = tr123
 	}
+	ls1.convList0Stack.CutHeld(p, lm2)
 	p.Depth--
 	return v, true
 fail:
@@ -15526,7 +17178,7 @@ fail:
 }
 
 // rule lambda_head
-func u157(p *rt.TParser) (any, bool) {
+func u157(p *rt.TParser) (rt.StackRange, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i157(p)
@@ -15536,13 +17188,12 @@ func u157(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i157(p *rt.TParser) (any, bool) {
-	var start, x3, x4 int
-	var v, k1, v5, v8 any
-	var c *rt.TActCtx
+func i157(p *rt.TParser) (rt.StackRange, bool) {
+	var v, k1, v5, v8 rt.StackRange
 	var prevEnv *rt.Env
 	var ok bool
-	start = p.Pos
+	var x3, x4, lm2 int
+	var ls1 *tslabs
 	prevEnv = p.Env
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
@@ -15562,6 +17213,8 @@ func i157(p *rt.TParser) (any, bool) {
 		goto fail
 	}
 	x3, x4 = p.Pos, len(p.Recovered)
+	ls1 = p.Ext.(*tslabs)
+	lm2 = ls1.convList0Stack.Len()
 	if v8, ok = u158(p); !ok {
 		goto L6
 	}
@@ -15569,10 +17222,12 @@ func i157(p *rt.TParser) (any, bool) {
 	goto L7
 L6:
 	p.Restore(x3, x4)
-	v5 = nil
+	ls1.convList0Stack.CutHeld(p, lm2)
+	v5 = rt.StackRange{Start: lm2, End: ls1.convList0Stack.Len()}
 L7:
 	k1 = v5
 	if _, ok = u179(p); !ok {
+		ls1.convList0Stack.CutHeld(p, lm2)
 		goto fail
 	}
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 41 {
@@ -15580,36 +17235,30 @@ L7:
 		p.Units += 1
 	} else if p.UntrackedInPlace {
 		p.Expect(p.Pos, 20)
+		ls1.convList0Stack.CutHeld(p, lm2)
 		goto fail
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit40, ")", 20, false); !ok {
+		ls1.convList0Stack.CutHeld(p, lm2)
 		goto fail
 	}
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "lambda_head"
 	{
-		var tr125 any
+		var tr125 rt.StackRange
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPushItems(c, "concat", k1)
-			if tf2 != nil {
-				c.ActionRaise(tf2)
-			}
-			tk3 := c.P.Kids(tm1)
-			tn4 := c.P.ActionHullLogical(c, false, tk3)
-			tr125 = any(tn4)
+			tp_names := k1
+			p.UnitsSized(tp_names.Len())
+			tr125 = rt.StackRange{Start: tp_names.Start, End: tp_names.End}
 		}
 		v = tr125
 	}
-	v = c.Finish(v)
 	p.Env = prevEnv
 	return v, true
 fail:
 	p.Env = prevEnv
-	return nil, false
+	return rt.StackRange{}, false
 }
 
 // rule lambda_params
-func u158(p *rt.TParser) (any, bool) {
+func u158(p *rt.TParser) (rt.StackRange, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i158(p)
@@ -15619,23 +17268,25 @@ func u158(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i158(p *rt.TParser) (any, bool) {
-	var start, x5, x6, x8, x9, x15, x16 int
-	var v, k1, v3, k4, k10, v13, v14 any
-	var c *rt.TActCtx
+func i158(p *rt.TParser) (rt.StackRange, bool) {
+	var v, lr3, lr5 rt.StackRange
 	var ok bool
-	start = p.Pos
+	var v3, v13 tstr
+	var x8, x9, x15, x16, lm2, lm4 int
+	var ls1 *tslabs
 	if v3, ok = u159(p); !ok {
 		goto fail
 	}
-	k1 = v3
-	x5, x6, _ = p.Pos, len(p.KidStack), 0
+	ls1 = p.Ext.(*tslabs)
+	lm2 = ls1.convList0Stack.Len()
+	ls1.convList0Stack.Push(tstrElem{int32(v3.start), int32(v3.end), v3.c})
+	lr3 = rt.StackRange{Start: lm2, End: ls1.convList0Stack.Len()}
+	lm4 = ls1.convList0Stack.Len()
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x8, x9 = p.Pos, len(p.Recovered)
-		k10 = nil
 		if _, ok = u179(p); !ok {
 			goto L11
 		}
@@ -15654,8 +17305,7 @@ func i158(p *rt.TParser) (any, bool) {
 		if v13, ok = u159(p); !ok {
 			goto L11
 		}
-		k10 = v13
-		p.PushKid(k10)
+		ls1.convList0Stack.Push(tstrElem{int32(v13.start), int32(v13.end), v13.c})
 		if p.Pos == x8 {
 			break
 		}
@@ -15664,8 +17314,7 @@ func i158(p *rt.TParser) (any, bool) {
 		p.Restore(x8, x9)
 		break
 	}
-	v14 = p.NewNodeOrdinary("list", x5, p.Pos, p.Kids(x6), false)
-	k4 = v14
+	lr5 = rt.StackRange{Start: lm4, End: ls1.convList0Stack.Len()}
 	x15, x16 = p.Pos, len(p.Recovered)
 	if _, ok = u179(p); !ok {
 		goto L17
@@ -15683,40 +17332,46 @@ func i158(p *rt.TParser) (any, bool) {
 L17:
 	p.Restore(x15, x16)
 L18:
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "lambda_params"
 	{
-		var tr126 any
+		var tr126 rt.StackRange
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPush(c, "list", k1)
-			if tf2 != nil {
-				c.ActionRaise(tf2)
-			}
-			c.P.UnitsSized(1)
-			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
-			if tf3 != nil {
-				c.ActionRaise(tf3)
-			}
-			tk4 := c.P.Kids(tm1)
-			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tr126 = any(tn5)
+			tp_first := lr3
+			tp_rest := lr5
+			p.UnitsSized(1)
+			p.UnitsSized(2 * tp_rest.Len())
+			p.UnitsSized(1 + tp_rest.Len())
+			tr126 = rt.StackRange{Start: tp_first.Start, End: tp_rest.End}
 		}
 		v = tr126
 	}
-	v = c.Finish(v)
 	return v, true
 fail:
-	return nil, false
+	return rt.StackRange{}, false
 }
 
 // rule lambda_param
-func u159(p *rt.TParser) (any, bool) {
+func u159(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	p.KeyUnits(rules[159])
 	if !p.FirstCall(rules[159]) {
-		return p.CallMemo(trules[159], i159)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[159], &st); hit {
+			if !ok {
+				return tstr{}, false
+			}
+			return tstr{c: v.(*rt.TMatch)}, true
+		}
+		v, ok := i159(p)
+		if !ok {
+			p.CallMemoEnd(trules[159], &st, nil, false)
+			return tstr{}, false
+		}
+		if v.c == nil {
+			v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)
+			v.c.Nt = types.SXIRNodeTypes[12]
+		}
+		p.CallMemoEnd(trules[159], &st, v.c, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i159(p)
@@ -15726,12 +17381,10 @@ func u159(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i159(p *rt.TParser) (any, bool) {
-	var start, x1, x2, x4, x5, x13, x16, x17 int
-	var v, k23, v25 any
-	var c *rt.TActCtx
+func i159(p *rt.TParser) (tstr, bool) {
+	var v, k23, v25 tstr
+	var x1, x2, x4, x5, x13, x16, x17 int
 	var ok bool
-	start = p.Pos
 	x1, x2 = p.Pos, len(p.Recovered)
 	p.Silent++
 	p.LookBegin(147)
@@ -15839,29 +17492,19 @@ L3:
 		goto fail
 	}
 	k23 = v25
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "lambda_param"
-	{
-		var tr127 any
-		{
-			tr127 = k23
-		}
-		v = tr127
-	}
-	v = c.Finish(v)
-	v = p.TConvertResult(trules[159], v)
+	v = k23
 	return v, true
 fail:
-	return nil, false
+	return tstr{}, false
 }
 
-func s160(p *rt.TParser) (any, bool) {
+func s160(p *rt.TParser) (*types.ActionTuple, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	var start, rec, x1, x2 int
-	var v, v3, v7, v10 any
+	var v, v3, v7, v10 *types.ActionTuple
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	p.Enter()
@@ -15895,9 +17538,6 @@ L8:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	p.Depth--
 	return v, true
 fail:
@@ -15906,10 +17546,10 @@ fail:
 	return nil, false
 }
 
-func s161(p *rt.TParser) (any, bool) {
+func s161(p *rt.TParser) (*types.ActionTuple, bool) {
 	p.Units++
 	var start, rec int
-	var v any
+	var v *types.ActionTuple
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
 	var ok bool
@@ -15944,15 +17584,14 @@ func s161(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_unit"
 	{
-		var tr129 any
+		var tr128 *types.ActionTuple
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk2 := c.P.Kids(tm1)
-			tv3 := tmk_e1_ActionTuple(c, tk2)
-			tr129 = tv3
+			tr128 = tnewc_e1_ActionTuple(c, tk2)
 		}
-		v = tr129
+		v = tr128
 	}
 	p.Env = prevEnv
 	return v, true
@@ -15963,7 +17602,7 @@ fail:
 }
 
 // rule action_elems
-func u162(p *rt.TParser) (any, bool) {
+func u162(p *rt.TParser) (*types.ActionTuple, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -15976,12 +17615,13 @@ func u162(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i162(p *rt.TParser) (any, bool) {
+func i162(p *rt.TParser) (*types.ActionTuple, bool) {
 	var start, x2, x3, x4, x5, x6, x14, x15, x21 int
-	var v, k1, k7, v10, v11, k12, v16, v19 any
+	var v *types.ActionTuple
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
 	var ok bool
+	var k1, k7, v10, v11, k12, v16, v19 any
 	var x20 rt.ExpMark
 	var x22 []rt.ExpID
 	start = p.Pos
@@ -16081,7 +17721,7 @@ L24:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_elems"
 	{
-		var tr131 any
+		var tr130 *types.ActionTuple
 		{
 			ti1, tf1 := c.P.ActionItems("map", k1)
 			if tf1 != nil {
@@ -16136,10 +17776,9 @@ L24:
 			if !c.P.ActionConforms(fieldType2, tc23) {
 				c.ActionRaise(c.ActionCastFailed(tc23, fieldType2, 0, 0))
 			}
-			tv24 := tmk_ActionTuple(c, true, tc23)
-			tr131 = tv24
+			tr130 = tnewc_ActionTuple(c, tc23)
 		}
-		v = tr131
+		v = tr130
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -16151,7 +17790,7 @@ fail:
 }
 
 // rule action_group
-func u163(p *rt.TParser) (any, bool) {
+func u163(p *rt.TParser) (*types.ActionGroup, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16164,12 +17803,12 @@ func u163(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i163(p *rt.TParser) (any, bool) {
+func i163(p *rt.TParser) (*types.ActionGroup, bool) {
 	var start, x5 int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+	var v *types.ActionGroup
 	var prevEnv *rt.Env
 	var ok bool
+	var k1, v3 any
 	var x4 rt.ExpMark
 	var x6 []rt.ExpID
 	start = p.Pos
@@ -16217,15 +17856,12 @@ L7:
 	p.Expect(x5, rt.MsgBit|131)
 	goto fail
 L8:
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "action_group"
 	{
-		var tr133 any
+		var tr132 *types.ActionGroup
 		{
-			tv1 := tmk_ActionGroup(c, true, k1)
-			tr133 = tv1
+			tr132 = tnew_s1_ActionGroup(p, p.At(start), conv2(p.Ext.(*tslabs), k1), p.At(p.Pos))
 		}
-		v = tr133
+		v = tr132
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -16237,7 +17873,7 @@ fail:
 }
 
 // rule call
-func u164(p *rt.TParser) (any, bool) {
+func u164(p *rt.TParser) (*types.Call, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16250,12 +17886,14 @@ func u164(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i164(p *rt.TParser) (any, bool) {
+func i164(p *rt.TParser) (*types.Call, bool) {
 	var start, x6, x7, x14 int
-	var v, k1, v3, k4, v8, v12 any
+	var v *types.Call
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
+	var k1, k4, v8, v12 any
 	var ok, cut11 bool
+	var v3 tstr
 	var x13 rt.ExpMark
 	var x15 []rt.ExpID
 	start = p.Pos
@@ -16264,7 +17902,7 @@ func i164(p *rt.TParser) (any, bool) {
 	if v3, ok = u177(p); !ok {
 		goto fail
 	}
-	k1 = v3
+	k1 = tbox_VarRef(p, v3)
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
@@ -16321,7 +17959,7 @@ L17:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "call"
 	{
-		var tr135 any
+		var tr134 *types.Call
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPushItems(c, "concat", k4)
@@ -16330,10 +17968,9 @@ L17:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
-			tv4 := tmk_Call(c, true, k1, any(c.P.ActionHull(c, false, tk3)))
-			tr135 = tv4
+			tr134 = tnewc_s1_Call(c, conv2(p.Ext.(*tslabs), k1), any(c.P.ActionHull(c, false, tk3)))
 		}
-		v = tr135
+		v = tr134
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -16433,7 +18070,7 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "action_args"
 	{
-		var tr136 any
+		var tr135 any
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPush(c, "list", k1)
@@ -16448,9 +18085,9 @@ L18:
 			}
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tr136 = any(tn5)
+			tr135 = any(tn5)
 		}
-		v = tr136
+		v = tr135
 	}
 	v = c.Finish(v)
 	p.Depth--
@@ -16461,7 +18098,7 @@ fail:
 }
 
 // rule list_constructor
-func u166(p *rt.TParser) (any, bool) {
+func u166(p *rt.TParser) (*types.ListConstructor, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16474,12 +18111,13 @@ func u166(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i166(p *rt.TParser) (any, bool) {
+func i166(p *rt.TParser) (*types.ListConstructor, bool) {
 	var start, x5, x11, x12, x22 int
-	var v, k1, v3, k9, v13, v17, k18, v20 any
+	var v *types.ListConstructor
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
 	var ok, cut16 bool
+	var k1, v3, k9, v13, v17, k18, v20 any
 	var x4, x21 rt.ExpMark
 	var x6, x23 []rt.ExpID
 	start = p.Pos
@@ -16570,7 +18208,7 @@ L25:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "list_constructor"
 	{
-		var tr138 any
+		var tr137 *types.ListConstructor
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPushItems(c, "concat", k9)
@@ -16579,10 +18217,9 @@ L25:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
-			tv4 := tmk_e2_ListConstructor(c, k1, tk3, k18)
-			tr138 = tv4
+			tr137 = tnewc_s1_e2_ListConstructor(c, conv0(p.Ext.(*tslabs), k1), tk3, k18)
 		}
-		v = tr138
+		v = tr137
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -16594,7 +18231,7 @@ fail:
 }
 
 // rule constructor
-func u167(p *rt.TParser) (any, bool) {
+func u167(p *rt.TParser) (*types.Constructor, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16607,12 +18244,15 @@ func u167(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i167(p *rt.TParser) (any, bool) {
+func i167(p *rt.TParser) (*types.Constructor, bool) {
 	var start, x4, x10, x11, x19, x20, x36 int
-	var v, k1, v3, k7, v9, k12, x13, k14, x15, x21, x22, v27, v31, k32, v34 any
+	var v *types.Constructor
 	var c *rt.TActCtx
 	var prevEnv *rt.Env
+	var k1, k12, k14, v27, v31, k32, v34 any
 	var ok, cut18, cut25, cut29 bool
+	var v3 tstr
+	var k7, v9 *types.SourceLead
 	var x35 rt.ExpMark
 	var x37 []rt.ExpID
 	start = p.Pos
@@ -16621,7 +18261,7 @@ func i167(p *rt.TParser) (any, bool) {
 	if v3, ok = u177(p); !ok {
 		goto fail
 	}
-	k1 = v3
+	k1 = tbox_VarRef(p, v3)
 	if _, ok = u179(p); !ok {
 		goto fail
 	}
@@ -16657,12 +18297,8 @@ L6:
 		goto fail
 	}
 	x10, x11 = p.Pos, len(p.Recovered)
-	x13 = k12
-	x15 = k14
 	cut18 = false
 	x19, x20 = p.Pos, len(p.Recovered)
-	x21 = k12
-	x22 = k14
 	cut25 = false
 	if v27, ok = u168(p); !ok {
 		goto L24
@@ -16671,8 +18307,8 @@ L6:
 	goto L23
 L24:
 	p.Restore(x19, x20)
-	k12 = x21
-	k14 = x22
+	k12 = nil
+	k14 = nil
 	if cut25 {
 		goto L16
 	}
@@ -16684,8 +18320,8 @@ L24:
 	goto L23
 L28:
 	p.Restore(x19, x20)
-	k12 = x21
-	k14 = x22
+	k12 = nil
+	k14 = nil
 	if cut29 {
 		goto L16
 	}
@@ -16694,8 +18330,8 @@ L23:
 	goto L17
 L16:
 	p.Restore(x10, x11)
-	k12 = x13
-	k14 = x15
+	k12 = nil
+	k14 = nil
 	if cut18 {
 		goto fail
 	}
@@ -16725,7 +18361,7 @@ L39:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "constructor"
 	{
-		var tr140 any
+		var tr139 *types.Constructor
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPushItems(c, "concat", k12)
@@ -16741,10 +18377,9 @@ L39:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk6 := c.P.Kids(tm4)
-			tv7 := tmk_e2_Constructor(c, k1, tk3, any(c.P.ActionHull(c, false, tk6)), k32, k7)
-			tr140 = tv7
+			tr139 = tnewc_s11_e2_Constructor(c, conv2(p.Ext.(*tslabs), k1), tk3, any(c.P.ActionHull(c, false, tk6)), k32, k7)
 		}
-		v = tr140
+		v = tr139
 	}
 	p.Depth--
 	p.Env = prevEnv
@@ -16771,8 +18406,9 @@ func u168(p *rt.TParser) (any, bool) {
 
 func i168(p *rt.TParser) (any, bool) {
 	var start, x5, x6, x8, x9, x15, x16 int
-	var v, k1, v3, k4, k10, v13, v14 any
+	var v, k4, v14 any
 	var c *rt.TActCtx
+	var k1, v3, k10, v13 *types.InitField
 	var ok bool
 	start = p.Pos
 	p.Enter()
@@ -16786,7 +18422,6 @@ func i168(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x8, x9 = p.Pos, len(p.Recovered)
-		k10 = nil
 		if _, ok = u179(p); !ok {
 			goto L11
 		}
@@ -16806,7 +18441,7 @@ func i168(p *rt.TParser) (any, bool) {
 			goto L11
 		}
 		k10 = v13
-		p.PushKid(k10)
+		p.PushKid(any(k10))
 		if p.Pos == x8 {
 			break
 		}
@@ -16840,10 +18475,10 @@ L18:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "constructor_fields"
 	{
-		var tr141 any
+		var tr140 any
 		{
 			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPush(c, "list", k1)
+			tf2 := c.P.ActionPush(c, "list", any(k1))
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -16855,9 +18490,9 @@ L18:
 			}
 			tk4 := c.P.Kids(tm1)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tr141 = any(tn5)
+			tr140 = any(tn5)
 		}
-		v = tr141
+		v = tr140
 	}
 	v = c.Finish(v)
 	p.Depth--
@@ -16868,14 +18503,27 @@ fail:
 }
 
 // rule init_field
-func u169(p *rt.TParser) (any, bool) {
+func u169(p *rt.TParser) (*types.InitField, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	p.KeyUnits(rules[169])
 	if !p.FirstCall(rules[169]) {
-		return p.CallMemo(trules[169], i169)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[169], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.InitField), true
+		}
+		v, ok := i169(p)
+		if !ok {
+			p.CallMemoEnd(trules[169], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[169], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i169(p)
@@ -16885,11 +18533,14 @@ func u169(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i169(p *rt.TParser) (any, bool) {
+func i169(p *rt.TParser) (*types.InitField, bool) {
 	var start, x7 int
-	var v, k1, v3, k4, v6, k10, v12 any
+	var v *types.InitField
 	var c *rt.TActCtx
+	var k1, v3 any
 	var ok bool
+	var k4, v6 *types.InitFieldBody
+	var k10, v12 *types.SourceItem
 	start = p.Pos
 	p.Enter()
 	if v3, ok = u180(p); !ok {
@@ -16917,20 +18568,19 @@ L9:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "init_field"
 	{
-		var tr142 any
+		var tr141 *types.InitField
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k4, "Name", "Name")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k4), "Name", "Name")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Val", "Val")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Val", "Val")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3 := tmk_InitField(c, true, tv1, tv2, k1, k4, k10)
-			tr142 = tv3
+			tr141 = tnewc_s10_InitField(c, tv1, tv2, k1, any(k4), k10)
 		}
-		v = tr142
+		v = tr141
 	}
 	p.DropCreated(c.Cbase)
 	p.Depth--
@@ -16941,7 +18591,7 @@ fail:
 }
 
 // rule init_field_body
-func u170(p *rt.TParser) (any, bool) {
+func u170(p *rt.TParser) (*types.InitFieldBody, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -16954,13 +18604,15 @@ func u170(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i170(p *rt.TParser) (any, bool) {
+func i170(p *rt.TParser) (*types.InitFieldBody, bool) {
 	var start, x4, x12 int
-	var v, k1, v8, k9, v16 any
-	var c *rt.TActCtx
+	var v *types.InitFieldBody
+	var k1, v8 tstr
 	var x3, x11 rt.ExpMark
 	var x5, x13 []rt.ExpID
 	var ok bool
+	var k9, v16 any
+	var t1 *types.Ident
 	start = p.Pos
 	p.Enter()
 	x3 = p.Isolate(p.Pos)
@@ -17004,15 +18656,13 @@ L14:
 	goto fail
 L15:
 	k9 = v16
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "init_field_body"
+	t1 = tstr_Ident(p, k1)
 	{
-		var tr143 any
+		var tr142 *types.InitFieldBody
 		{
-			tv1 := tmk_InitFieldBody(c, true, k1, k9)
-			tr143 = tv1
+			tr142 = tnew_s3_InitFieldBody(p, p.At(start), t1, conv2(p.Ext.(*tslabs), k9), p.At(p.Pos))
 		}
-		v = tr143
+		v = tr142
 	}
 	p.Depth--
 	return v, true
@@ -17021,10 +18671,10 @@ fail:
 	return nil, false
 }
 
-func s171(p *rt.TParser) (any, bool) {
+func s171(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1, x3, x4, x5, x6, x8, x9 int
-	var v, v11, bv any
+	var v tstr
 	var x2, ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -17092,31 +18742,45 @@ L10:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x8, x9)
-	v11 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v11)
-	v = v11
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Int(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[171], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 // rule true_lit
-func u172(p *rt.TParser) (any, bool) {
+func u172(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	if !p.FirstCall(rules[172]) {
-		return p.CallMemo(trules[172], inv172)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[172], &st); hit {
+			if !ok {
+				return tstr{}, false
+			}
+			return tstr{c: v.(*rt.TMatch)}, true
+		}
+		v, ok := inv172(p)
+		if !ok {
+			p.CallMemoEnd(trules[172], &st, nil, false)
+			return tstr{}, false
+		}
+		if v.c == nil {
+			v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)
+			v.c.Nt = types.SXIRNodeTypes[17]
+		}
+		p.CallMemoEnd(trules[172], &st, v.c, true)
+		return v, true
 	}
 	return inv172(p)
 }
 
-func inv172(p *rt.TParser) (any, bool) {
+func inv172(p *rt.TParser) (tstr, bool) {
 	var start, rec, x1, x2, x3 int
-	var v, v5, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -17143,31 +18807,45 @@ L4:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x2, x3)
-	v5 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v5)
-	v = v5
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_True(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[172], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 // rule false_lit
-func u173(p *rt.TParser) (any, bool) {
+func u173(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	if !p.FirstCall(rules[173]) {
-		return p.CallMemo(trules[173], inv173)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[173], &st); hit {
+			if !ok {
+				return tstr{}, false
+			}
+			return tstr{c: v.(*rt.TMatch)}, true
+		}
+		v, ok := inv173(p)
+		if !ok {
+			p.CallMemoEnd(trules[173], &st, nil, false)
+			return tstr{}, false
+		}
+		if v.c == nil {
+			v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)
+			v.c.Nt = types.SXIRNodeTypes[11]
+		}
+		p.CallMemoEnd(trules[173], &st, v.c, true)
+		return v, true
 	}
 	return inv173(p)
 }
 
-func inv173(p *rt.TParser) (any, bool) {
+func inv173(p *rt.TParser) (tstr, bool) {
 	var start, rec, x1, x2, x3 int
-	var v, v5, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -17188,31 +18866,45 @@ L4:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x2, x3)
-	v5 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v5)
-	v = v5
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_False(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[173], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 // rule nil_lit
-func u174(p *rt.TParser) (any, bool) {
+func u174(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	if !p.FirstCall(rules[174]) {
-		return p.CallMemo(trules[174], inv174)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[174], &st); hit {
+			if !ok {
+				return tstr{}, false
+			}
+			return tstr{c: v.(*rt.TMatch)}, true
+		}
+		v, ok := inv174(p)
+		if !ok {
+			p.CallMemoEnd(trules[174], &st, nil, false)
+			return tstr{}, false
+		}
+		if v.c == nil {
+			v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)
+			v.c.Nt = types.SXIRNodeTypes[14]
+		}
+		p.CallMemoEnd(trules[174], &st, v.c, true)
+		return v, true
 	}
 	return inv174(p)
 }
 
-func inv174(p *rt.TParser) (any, bool) {
+func inv174(p *rt.TParser) (tstr, bool) {
 	var start, rec, x1, x2, x3 int
-	var v, v5, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -17239,31 +18931,45 @@ L4:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x2, x3)
-	v5 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v5)
-	v = v5
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Nil(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[174], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 // rule capture_ref
-func u175(p *rt.TParser) (any, bool) {
+func u175(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	if !p.FirstCall(rules[175]) {
-		return p.CallMemo(trules[175], inv175)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[175], &st); hit {
+			if !ok {
+				return tstr{}, false
+			}
+			return tstr{c: v.(*rt.TMatch)}, true
+		}
+		v, ok := inv175(p)
+		if !ok {
+			p.CallMemoEnd(trules[175], &st, nil, false)
+			return tstr{}, false
+		}
+		if v.c == nil {
+			v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)
+			v.c.Nt = types.SXIRNodeTypes[5]
+		}
+		p.CallMemoEnd(trules[175], &st, v.c, true)
+		return v, true
 	}
 	return inv175(p)
 }
 
-func inv175(p *rt.TParser) (any, bool) {
+func inv175(p *rt.TParser) (tstr, bool) {
 	var start, rec, x1, x2 int
-	var v, v5, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -17304,17 +19010,14 @@ L4:
 	if _, ok = u298(p); !ok {
 		goto fail
 	}
-	v5 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v5)
-	v = v5
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_CaptureRef(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[175], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 func s176(p *rt.TParser) (any, bool) {
@@ -17361,17 +19064,34 @@ fail:
 }
 
 // rule var_name
-func u177(p *rt.TParser) (any, bool) {
+func u177(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	if !p.FirstCall(rules[177]) {
-		return p.CallMemo(trules[177], inv177)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[177], &st); hit {
+			if !ok {
+				return tstr{}, false
+			}
+			return tstr{c: v.(*rt.TMatch)}, true
+		}
+		v, ok := inv177(p)
+		if !ok {
+			p.CallMemoEnd(trules[177], &st, nil, false)
+			return tstr{}, false
+		}
+		if v.c == nil {
+			v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)
+			v.c.Nt = types.SXIRNodeTypes[18]
+		}
+		p.CallMemoEnd(trules[177], &st, v.c, true)
+		return v, true
 	}
 	return inv177(p)
 }
 
-func inv177(p *rt.TParser) (any, bool) {
+func inv177(p *rt.TParser) (tstr, bool) {
 	var start, rec, x1, x2, x3, x5, x6 int
-	var v, v16, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -17440,23 +19160,20 @@ L4:
 	if _, ok = u298(p); !ok {
 		goto fail
 	}
-	v16 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v16)
-	v = v16
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_VarRef(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[177], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
-func s178(p *rt.TParser) (any, bool) {
+func s178(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1, x2, x3, x5, x6 int
-	var v, v8, bv any
+	var v tstr
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -17497,17 +19214,14 @@ L7:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x5, x6)
-	v8 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v8)
-	v = v8
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_VarRef(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[178], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 // rule ws
@@ -17527,12 +19241,11 @@ func u179(p *rt.TParser) (any, bool) {
 
 func i179(p *rt.TParser) (any, bool) {
 	var start, x1, x2 int
-	var v, k3, x4, v8, v11 any
+	var v, k3, v8, v11 any
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
 	x1, x2 = p.Pos, len(p.Recovered)
-	x4 = k3
 	if !p.Predicate(func(c *rt.TActCtx) (any, any) {
 		tv1 := c.Var(0)
 		return tv1, nil
@@ -17546,7 +19259,7 @@ func i179(p *rt.TParser) (any, bool) {
 	goto L5
 L6:
 	p.Restore(x1, x2)
-	k3 = x4
+	k3 = nil
 	if v11, ok = u181(p); !ok {
 		goto L9
 	}
@@ -17554,17 +19267,17 @@ L6:
 	goto L5
 L9:
 	p.Restore(x1, x2)
-	k3 = x4
+	k3 = nil
 	goto fail
 L5:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "ws"
 	{
-		var tr145 any
+		var tr144 any
 		{
-			tr145 = k3
+			tr144 = k3
 		}
-		v = tr145
+		v = tr144
 	}
 	v = c.Finish(v)
 	return v, true
@@ -17588,9 +19301,10 @@ func u180(p *rt.TParser) (any, bool) {
 
 func i180(p *rt.TParser) (any, bool) {
 	var start, x2, x3, x6, x7, x9, x10, x16, x17 int
-	var v, k5, k11, v14, v19 any
+	var v, k5, v19 any
 	var c *rt.TActCtx
 	var ok bool
+	var k11, v14 types.Comment
 	start = p.Pos
 	for {
 		if p.Units > p.UnitsCheck {
@@ -17614,7 +19328,6 @@ func i180(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x9, x10 = p.Pos, len(p.Recovered)
-		k11 = nil
 		if v14, ok = u191(p); !ok {
 			goto L12
 		}
@@ -17635,7 +19348,7 @@ func i180(p *rt.TParser) (any, bool) {
 			p.Restore(x16, x17)
 			break
 		}
-		p.PushKid(k11)
+		p.PushKid(any(k11))
 		if p.Pos == x9 {
 			break
 		}
@@ -17649,16 +19362,16 @@ func i180(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "comments"
 	{
-		var tr146 any
+		var tr145 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := (c.NewListLogical(ti1))
-			tr146 = tv2
+			tr145 = tv2
 		}
-		v = tr146
+		v = tr145
 	}
 	v = c.Finish(v)
 	return v, true
@@ -17680,9 +19393,11 @@ func u181(p *rt.TParser) (any, bool) {
 
 func i181(p *rt.TParser) (any, bool) {
 	var start, x2, x3, x6, x7, x9, x10, x14, x15, x23, x24 int
-	var v, k5, k11, v16, v19, v21, v26 any
+	var v, k5, k11, v16, v26 any
 	var c *rt.TActCtx
 	var ok bool
+	var v19 *types.CommentGroup
+	var v21 *types.InlineComment
 	start = p.Pos
 	for {
 		if p.Units > p.UnitsCheck {
@@ -17711,14 +19426,14 @@ func i181(p *rt.TParser) (any, bool) {
 		if v19, ok = u194(p); !ok {
 			goto L18
 		}
-		v16 = v19
+		v16 = any(v19)
 		goto L17
 	L18:
 		p.Restore(x14, x15)
 		if v21, ok = u197(p); !ok {
 			goto L20
 		}
-		v16 = v21
+		v16 = any(v21)
 		goto L17
 	L20:
 		p.Restore(x14, x15)
@@ -17755,16 +19470,16 @@ func i181(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "horizontal"
 	{
-		var tr147 any
+		var tr146 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := (c.NewListLogical(ti1))
-			tr147 = tv2
+			tr146 = tv2
 		}
-		v = tr147
+		v = tr146
 	}
 	v = c.Finish(v)
 	return v, true
@@ -17783,9 +19498,10 @@ func u186(p *rt.TParser) (any, bool) {
 
 func i186(p *rt.TParser) (any, bool) {
 	var start, x2, x3, x6, x7, x9, x10, x16, x17 int
-	var v, k5, k11, v14, v19 any
+	var v, k5, v19 any
 	var c *rt.TActCtx
 	var ok bool
+	var k11, v14 types.Comment
 	start = p.Pos
 	for {
 		if p.Units > p.UnitsCheck {
@@ -17809,7 +19525,6 @@ func i186(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x9, x10 = p.Pos, len(p.Recovered)
-		k11 = nil
 		if v14, ok = u191(p); !ok {
 			goto L12
 		}
@@ -17830,7 +19545,7 @@ func i186(p *rt.TParser) (any, bool) {
 			p.Restore(x16, x17)
 			break
 		}
-		p.PushKid(k11)
+		p.PushKid(any(k11))
 		if p.Pos == x9 {
 			break
 		}
@@ -17848,16 +19563,16 @@ func i186(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_comments"
 	{
-		var tr148 any
+		var tr147 any
 		{
 			ti1, tf1 := c.P.ActionItems("map", k5)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
 			tv2 := (c.NewListLogical(ti1))
-			tr148 = tv2
+			tr147 = tv2
 		}
-		v = tr148
+		v = tr147
 	}
 	v = c.Finish(v)
 	return v, true
@@ -17866,40 +19581,52 @@ fail:
 }
 
 // rule comment
-func u191(p *rt.TParser) (any, bool) {
+func u191(p *rt.TParser) (types.Comment, bool) {
 	p.Units++
 	if !p.FirstCall(rules[191]) {
-		return p.CallMemo(trules[191], inv191)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[191], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(types.Comment), true
+		}
+		v, ok := inv191(p)
+		if !ok {
+			p.CallMemoEnd(trules[191], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[191], &st, v, true)
+		return v, true
 	}
 	return inv191(p)
 }
 
-func inv191(p *rt.TParser) (any, bool) {
+func inv191(p *rt.TParser) (types.Comment, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v6, v8 any
+	var v, v3 types.Comment
 	var ok bool
+	var v6 *types.CommentGroup
+	var v8 *types.InlineComment
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
 	if v6, ok = u193(p); !ok {
 		goto L5
 	}
-	v3 = v6
+	v3 = any(v6).(types.Comment)
 	goto L4
 L5:
 	p.Restore(x1, x2)
 	if v8, ok = u196(p); !ok {
 		goto L7
 	}
-	v3 = v8
+	v3 = any(v8).(types.Comment)
 	goto L4
 L7:
 	p.Restore(x1, x2)
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -17945,7 +19672,7 @@ fail:
 }
 
 // rule comment_group
-func u193(p *rt.TParser) (any, bool) {
+func u193(p *rt.TParser) (*types.CommentGroup, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i193(p)
@@ -17955,23 +19682,27 @@ func u193(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i193(p *rt.TParser) (any, bool) {
-	var start, x5, x6, x8, x9, x13, x14 int
-	var v, k1, v3, k4, k10, v17, v18 any
-	var c *rt.TActCtx
+func i193(p *rt.TParser) (*types.CommentGroup, bool) {
+	var start, x8, x9, x13, x14, lm2, lm4 int
+	var v *types.CommentGroup
 	var ok bool
+	var v3, v17 any
+	var ls1 *tslabs
+	var lr3, lr5 rt.StackRange
 	start = p.Pos
 	if v3, ok = s195(p); !ok {
 		goto fail
 	}
-	k1 = v3
-	x5, x6, _ = p.Pos, len(p.KidStack), 0
+	ls1 = p.Ext.(*tslabs)
+	lm2 = ls1.convList1Stack.Len()
+	ls1.convList1Stack.Push(tstrElemOf(v3, 0))
+	lr3 = rt.StackRange{Start: lm2, End: ls1.convList1Stack.Len()}
+	lm4 = ls1.convList1Stack.Len()
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x8, x9 = p.Pos, len(p.Recovered)
-		k10 = nil
 		if _, ok = s281(p); !ok {
 			goto L11
 		}
@@ -17994,8 +19725,7 @@ func i193(p *rt.TParser) (any, bool) {
 		if v17, ok = s195(p); !ok {
 			goto L11
 		}
-		k10 = v17
-		p.PushKid(k10)
+		ls1.convList1Stack.Push(tstrElemOf(v17, 0))
 		if p.Pos == x8 {
 			break
 		}
@@ -18004,41 +19734,43 @@ func i193(p *rt.TParser) (any, bool) {
 		p.Restore(x8, x9)
 		break
 	}
-	v18 = p.NewNodeOrdinary("list", x5, p.Pos, p.Kids(x6), false)
-	k4 = v18
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "comment_group"
+	lr5 = rt.StackRange{Start: lm4, End: ls1.convList1Stack.Len()}
 	{
-		var tr149 any
+		var tr148 *types.CommentGroup
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPush(c, "list", k1)
-			if tf2 != nil {
-				c.ActionRaise(tf2)
-			}
-			c.P.UnitsSized(1)
-			c.P.UnitsOfItems(k4, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k4)
-			if tf3 != nil {
-				c.ActionRaise(tf3)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk4 := c.P.Kids(tm1)
-			tv5 := tmk_e1_CommentGroup(c, tk4)
-			tr149 = tv5
+			tp_first := lr3
+			tp_rest := lr5
+			p.UnitsSized(1)
+			p.UnitsSized(2 * tp_rest.Len())
+			p.UnitsSized(1 + tp_rest.Len())
+			tr148 = tnew_s1_CommentGroup(p, p.At(start), convList1Take(p, rt.AllocSlice(&ls1.convList1Chunk, tp_rest.End-tp_first.Start), tp_first.Start), p.At(p.Pos))
 		}
-		v = tr149
+		v = tr148
 	}
+	ls1.convList1Stack.CutHeld(p, lm2)
 	return v, true
 fail:
 	return nil, false
 }
 
 // rule line_comment
-func u194(p *rt.TParser) (any, bool) {
+func u194(p *rt.TParser) (*types.CommentGroup, bool) {
 	p.Units++
 	if !p.FirstCall(rules[194]) {
-		return p.CallMemo(trules[194], i194)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[194], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.CommentGroup), true
+		}
+		v, ok := i194(p)
+		if !ok {
+			p.CallMemoEnd(trules[194], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[194], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i194(p)
@@ -18048,33 +19780,32 @@ func u194(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i194(p *rt.TParser) (any, bool) {
-	var start int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+func i194(p *rt.TParser) (*types.CommentGroup, bool) {
+	var start, lm2 int
+	var v *types.CommentGroup
+	var k1, v3 any
 	var ok bool
+	var ls1 *tslabs
+	var lr3 rt.StackRange
 	start = p.Pos
 	if v3, ok = s195(p); !ok {
 		goto fail
 	}
 	k1 = v3
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "line_comment"
+	ls1 = p.Ext.(*tslabs)
+	lm2 = ls1.convList1Stack.Len()
+	ls1.convList1Stack.Push(tstrElemOf(k1, 0))
+	lr3 = rt.StackRange{Start: lm2, End: ls1.convList1Stack.Len()}
 	{
-		var tr150 any
+		var tr149 *types.CommentGroup
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPush(c, "list", k1)
-			if tf2 != nil {
-				c.ActionRaise(tf2)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk3 := c.P.Kids(tm1)
-			tv4 := tmk_e1_CommentGroup(c, tk3)
-			tr150 = tv4
+			tp_c := lr3
+			p.UnitsSized(1)
+			tr149 = tnew_s1_CommentGroup(p, p.At(start), convList1Take(p, rt.AllocSlice(&ls1.convList1Chunk, tp_c.Len()), tp_c.Start), p.At(p.Pos))
 		}
-		v = tr150
+		v = tr149
 	}
+	ls1.convList1Stack.CutHeld(p, lm2)
 	return v, true
 fail:
 	return nil, false
@@ -18145,13 +19876,26 @@ fail:
 }
 
 // rule inline_comment
-func u196(p *rt.TParser) (any, bool) {
+func u196(p *rt.TParser) (*types.InlineComment, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	if !p.FirstCall(rules[196]) {
-		return p.CallMemo(trules[196], i196)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[196], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.InlineComment), true
+		}
+		v, ok := i196(p)
+		if !ok {
+			p.CallMemoEnd(trules[196], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[196], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i196(p)
@@ -18161,11 +19905,13 @@ func u196(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i196(p *rt.TParser) (any, bool) {
+func i196(p *rt.TParser) (*types.InlineComment, bool) {
 	var start, x6, x8, x9, x11, x12, x16, x17, x19, x20, size, x29 int
-	var v, k1, v3, k4, v26, k27, v30 any
-	var c *rt.TActCtx
+	var v *types.InlineComment
+	var k1, v3 any
 	var ok bool
+	var k4, v26, k27, v30 tstr
+	var t1, t2 *types.TNode[string]
 	start = p.Pos
 	p.Enter()
 	if v3, ok = s192(p); !ok {
@@ -18257,7 +20003,7 @@ func i196(p *rt.TParser) (any, bool) {
 		p.Restore(x8, x9)
 		break
 	}
-	v26 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), false)
+	v26 = toff0(p, x6, p.Pos)
 	k4 = v26
 	x29 = p.Pos
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/" {
@@ -18269,17 +20015,16 @@ func i196(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit291, "*/", 148, false); !ok {
 		goto fail
 	}
-	v30 = p.NewMatchOrdinary(x29, p.Pos, "*/", false)
+	v30 = tlit0(p, x29, p.Pos, "*/")
 	k27 = v30
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "inline_comment"
+	t1 = tstr0(p, k4)
+	t2 = tstr0(p, k27)
 	{
-		var tr151 any
+		var tr150 *types.InlineComment
 		{
-			tv1 := tmk_InlineComment(c, true, k1, k4, k27)
-			tr151 = tv1
+			tr150 = tnew_s7_InlineComment(p, p.At(start), (*types.TNode[string])(rt.TPubMatch(p.Ext.(*tslabs), k1)), t1, t2, p.At(p.Pos))
 		}
-		v = tr151
+		v = tr150
 	}
 	p.Depth--
 	return v, true
@@ -18289,13 +20034,26 @@ fail:
 }
 
 // rule block_no_line
-func u197(p *rt.TParser) (any, bool) {
+func u197(p *rt.TParser) (*types.InlineComment, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	if !p.FirstCall(rules[197]) {
-		return p.CallMemo(trules[197], i197)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[197], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.InlineComment), true
+		}
+		v, ok := i197(p)
+		if !ok {
+			p.CallMemoEnd(trules[197], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[197], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i197(p)
@@ -18305,11 +20063,13 @@ func u197(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i197(p *rt.TParser) (any, bool) {
+func i197(p *rt.TParser) (*types.InlineComment, bool) {
 	var start, x6, x8, x9, x11, x12, x16, x17, x19, x20, size, x30 int
-	var v, k1, v3, k4, v27, k28, v31 any
-	var c *rt.TActCtx
+	var v *types.InlineComment
+	var k1, v3 any
 	var ok bool
+	var k4, v27, k28, v31 tstr
+	var t1, t2 *types.TNode[string]
 	start = p.Pos
 	p.Enter()
 	if v3, ok = s192(p); !ok {
@@ -18407,7 +20167,7 @@ func i197(p *rt.TParser) (any, bool) {
 		p.Restore(x8, x9)
 		break
 	}
-	v27 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), false)
+	v27 = toff0(p, x6, p.Pos)
 	k4 = v27
 	x30 = p.Pos
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/" {
@@ -18419,17 +20179,16 @@ func i197(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit291, "*/", 148, false); !ok {
 		goto fail
 	}
-	v31 = p.NewMatchOrdinary(x30, p.Pos, "*/", false)
+	v31 = tlit0(p, x30, p.Pos, "*/")
 	k28 = v31
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "block_no_line"
+	t1 = tstr0(p, k4)
+	t2 = tstr0(p, k28)
 	{
-		var tr152 any
+		var tr151 *types.InlineComment
 		{
-			tv1 := tmk_InlineComment(c, true, k1, k4, k28)
-			tr152 = tv1
+			tr151 = tnew_s7_InlineComment(p, p.At(start), (*types.TNode[string])(rt.TPubMatch(p.Ext.(*tslabs), k1)), t1, t2, p.At(p.Pos))
 		}
-		v = tr152
+		v = tr151
 	}
 	p.Depth--
 	return v, true
@@ -18439,13 +20198,26 @@ fail:
 }
 
 // rule block_with_line
-func u198(p *rt.TParser) (any, bool) {
+func u198(p *rt.TParser) (*types.InlineComment, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	if !p.FirstCall(rules[198]) {
-		return p.CallMemo(trules[198], i198)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[198], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.InlineComment), true
+		}
+		v, ok := i198(p)
+		if !ok {
+			p.CallMemoEnd(trules[198], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[198], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i198(p)
@@ -18455,11 +20227,13 @@ func u198(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i198(p *rt.TParser) (any, bool) {
+func i198(p *rt.TParser) (*types.InlineComment, bool) {
 	var start, x6, x8, x9, x11, x12, x16, x17, x19, x20, size, x27, x28, x33, x34, x36, x37, x41, x42, x44, x45, x54 int
-	var v, k1, v3, k4, v51, k52, v55 any
-	var c *rt.TActCtx
+	var v *types.InlineComment
+	var k1, v3 any
 	var ok bool
+	var k4, v51, k52, v55 tstr
+	var t1, t2 *types.TNode[string]
 	start = p.Pos
 	p.Enter()
 	if v3, ok = s192(p); !ok {
@@ -18656,7 +20430,7 @@ L29:
 		p.Restore(x33, x34)
 		break
 	}
-	v51 = p.NewMatchOrdinary(x6, p.Pos, p.Text(x6, p.Pos), false)
+	v51 = toff0(p, x6, p.Pos)
 	k4 = v51
 	x54 = p.Pos
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "*/" {
@@ -18668,17 +20442,16 @@ L29:
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit291, "*/", 148, false); !ok {
 		goto fail
 	}
-	v55 = p.NewMatchOrdinary(x54, p.Pos, "*/", false)
+	v55 = tlit0(p, x54, p.Pos, "*/")
 	k52 = v55
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "block_with_line"
+	t1 = tstr0(p, k4)
+	t2 = tstr0(p, k52)
 	{
-		var tr153 any
+		var tr152 *types.InlineComment
 		{
-			tv1 := tmk_InlineComment(c, true, k1, k4, k52)
-			tr153 = tv1
+			tr152 = tnew_s7_InlineComment(p, p.At(start), (*types.TNode[string])(rt.TPubMatch(p.Ext.(*tslabs), k1)), t1, t2, p.At(p.Pos))
 		}
-		v = tr153
+		v = tr152
 	}
 	p.Depth--
 	return v, true
@@ -18688,17 +20461,34 @@ fail:
 }
 
 // rule ident
-func u199(p *rt.TParser) (any, bool) {
+func u199(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	if !p.FirstCall(rules[199]) {
-		return p.CallMemo(trules[199], inv199)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[199], &st); hit {
+			if !ok {
+				return tstr{}, false
+			}
+			return tstr{c: v.(*rt.TMatch)}, true
+		}
+		v, ok := inv199(p)
+		if !ok {
+			p.CallMemoEnd(trules[199], &st, nil, false)
+			return tstr{}, false
+		}
+		if v.c == nil {
+			v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)
+			v.c.Nt = types.SXIRNodeTypes[12]
+		}
+		p.CallMemoEnd(trules[199], &st, v.c, true)
+		return v, true
 	}
 	return inv199(p)
 }
 
-func inv199(p *rt.TParser) (any, bool) {
+func inv199(p *rt.TParser) (tstr, bool) {
 	var start, rec, x1, x3, x5, x6 int
-	var v, v8, bv any
+	var v tstr
 	var ok, x2 bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -18739,31 +20529,45 @@ func inv199(p *rt.TParser) (any, bool) {
 			p.RunWalked(13, x3)
 		}
 	}
-	v8 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v8)
-	v = v8
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Ident(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[199], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 // rule string
-func u203(p *rt.TParser) (any, bool) {
+func u203(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	if !p.FirstCall(rules[203]) {
-		return p.CallMemo(trules[203], inv203)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[203], &st); hit {
+			if !ok {
+				return tstr{}, false
+			}
+			return tstr{c: v.(*rt.TMatch)}, true
+		}
+		v, ok := inv203(p)
+		if !ok {
+			p.CallMemoEnd(trules[203], &st, nil, false)
+			return tstr{}, false
+		}
+		if v.c == nil {
+			v.c = p.NewMatchOrdinary(v.start, v.end, p.Text(v.start, v.end), false)
+			v.c.Nt = types.SXIRNodeTypes[15]
+		}
+		p.CallMemoEnd(trules[203], &st, v.c, true)
+		return v, true
 	}
 	return inv203(p)
 }
 
-func inv203(p *rt.TParser) (any, bool) {
+func inv203(p *rt.TParser) (tstr, bool) {
 	var start, rec, x1, x3, x5, x6, x8, x9, x25, size, x17, x18, x21, x22 int
-	var v, v24, bv any
+	var v tstr
 	var ok, x2, x14 bool
 	var x13 rune
 	start, rec = p.Pos, len(p.Recovered)
@@ -18889,17 +20693,14 @@ L23:
 L19:
 	p.Restore(x17, x18)
 L20:
-	v24 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v24)
-	v = v24
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_String(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[203], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 func s204(p *rt.TParser) (any, bool) {
@@ -18922,10 +20723,10 @@ func s204(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func s206(p *rt.TParser) (any, bool) {
+func s206(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1, x3, x5, x6, x8, x9, x21, size, x17, x18 int
-	var v, v20, bv any
+	var v tstr
 	var ok, x2, x14 bool
 	var x13 rune
 	start, rec = p.Pos, len(p.Recovered)
@@ -19043,24 +20844,34 @@ L19:
 	p.LookEnd(false)
 	p.Silent--
 	p.Restore(x17, x18)
-	v20 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v20)
-	v = v20
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_String(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[206], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 // rule char_class
-func u207(p *rt.TParser) (any, bool) {
+func u207(p *rt.TParser) (*types.CharClass, bool) {
 	p.Units++
 	if !p.FirstCall(rules[207]) {
-		return p.CallMemo(trules[207], i207)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[207], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.CharClass), true
+		}
+		v, ok := i207(p)
+		if !ok {
+			p.CallMemoEnd(trules[207], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[207], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i207(p)
@@ -19070,11 +20881,14 @@ func u207(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i207(p *rt.TParser) (any, bool) {
+func i207(p *rt.TParser) (*types.CharClass, bool) {
 	var start, x3, x4, x8, x12, x13, x15, x16, x17, x19, x20, x30 int
-	var v, k1, v5, v9, k10, v21, v24, v26, v27, v28 any
+	var v *types.CharClass
 	var c *rt.TActCtx
 	var ok, x14 bool
+	var k1, v5, v9, k10, v21, v27, v28 any
+	var v24 *types.CharRng
+	var v26 tstr
 	var x29 rt.ExpMark
 	var x31 []rt.ExpID
 	start = p.Pos
@@ -19129,14 +20943,14 @@ L7:
 		if v24, ok = u208(p); !ok {
 			goto L23
 		}
-		v21 = v24
+		v21 = any(v24)
 		goto L22
 	L23:
 		p.Restore(x19, x20)
 		if v26, ok = s209(p); !ok {
 			goto L25
 		}
-		v21 = v26
+		v21 = tbox_Char(p, v26)
 		goto L22
 	L25:
 		p.Restore(x19, x20)
@@ -19195,7 +21009,7 @@ L33:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "char_class"
 	{
-		var tr154 any
+		var tr153 *types.CharClass
 		{
 			tv1, tf1 := c.P.ActionBinary(rt.OpNe, k1, any(nil))
 			if tf1 != nil {
@@ -19205,10 +21019,9 @@ L33:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3 := tmk_CharClass(c, true, tv1, tv2)
-			tr154 = tv3
+			tr153 = tnewc_CharClass(c, tv1, tv2)
 		}
-		v = tr154
+		v = tr153
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -19217,7 +21030,7 @@ fail:
 }
 
 // rule char_class_rng
-func u208(p *rt.TParser) (any, bool) {
+func u208(p *rt.TParser) (*types.CharRng, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i208(p)
@@ -19227,11 +21040,12 @@ func u208(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i208(p *rt.TParser) (any, bool) {
+func i208(p *rt.TParser) (*types.CharRng, bool) {
 	var start, x4, x5 int
-	var v, k1, v3, k7, v9 any
-	var c *rt.TActCtx
+	var v *types.CharRng
+	var k1, v3, k7, v9 tstr
 	var ok bool
+	var t1, t2 *types.Char
 	start = p.Pos
 	if v3, ok = s209(p); !ok {
 		goto fail
@@ -19270,25 +21084,24 @@ L6:
 		goto fail
 	}
 	k7 = v9
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "char_class_rng"
+	t1 = tstr_Char(p, k1)
+	t2 = tstr_Char(p, k7)
 	{
-		var tr155 any
+		var tr154 *types.CharRng
 		{
-			tv1 := tmk_CharRng(c, true, k1, k7)
-			tr155 = tv1
+			tr154 = tnew_s3_CharRng(p, p.At(start), t1, t2, p.At(p.Pos))
 		}
-		v = tr155
+		v = tr154
 	}
 	return v, true
 fail:
 	return nil, false
 }
 
-func s209(p *rt.TParser) (any, bool) {
+func s209(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, rec, x1, x2, x3, x12, size int
-	var v, v11, bv any
+	var v tstr
 	var ok, x8 bool
 	var x7 rune
 	start, rec = p.Pos, len(p.Recovered)
@@ -19337,21 +21150,18 @@ L5:
 L9:
 	goto fail
 L4:
-	v11 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v11)
-	v = v11
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Char(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[209], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Restore(start, rec)
-	return nil, false
+	return tstr{}, false
 }
 
 // rule source_head
-func u210(p *rt.TParser) (any, bool) {
+func u210(p *rt.TParser) (*types.SourceLead, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i210(p)
@@ -19361,10 +21171,11 @@ func u210(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i210(p *rt.TParser) (any, bool) {
+func i210(p *rt.TParser) (*types.SourceLead, bool) {
 	var start, x3, x4 int
-	var v, k1, v5, v8, v10 any
+	var v *types.SourceLead
 	var c *rt.TActCtx
+	var k1, v5, v8, v10 *types.SourceBoundary
 	var ok bool
 	start = p.Pos
 	x3, x4 = p.Pos, len(p.Recovered)
@@ -19388,24 +21199,23 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_head"
 	{
-		var tr156 any
+		var tr155 *types.SourceLead
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Leading", "Leading")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Leading", "Leading")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k1, "Detached", "Detached")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k1), "Detached", "Detached")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k1, "HasNext", "HasNext")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k1), "HasNext", "HasNext")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4 := tmk_SourceLead(c, true, tv1, tv2, tv3)
-			tr156 = tv4
+			tr155 = tnewc_SourceLead(c, tv1, tv2, tv3)
 		}
-		v = tr156
+		v = tr155
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -19414,10 +21224,23 @@ fail:
 }
 
 // rule source_head_open
-func u211(p *rt.TParser) (any, bool) {
+func u211(p *rt.TParser) (*types.SourceLead, bool) {
 	p.Units++
 	if !p.FirstCall(rules[211]) {
-		return p.CallMemo(trules[211], i211)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[211], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceLead), true
+		}
+		v, ok := i211(p)
+		if !ok {
+			p.CallMemoEnd(trules[211], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[211], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i211(p)
@@ -19427,10 +21250,11 @@ func u211(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i211(p *rt.TParser) (any, bool) {
+func i211(p *rt.TParser) (*types.SourceLead, bool) {
 	var start, x3, x4 int
-	var v, k1, v5, v8, v10 any
+	var v *types.SourceLead
 	var c *rt.TActCtx
+	var k1, v5, v8, v10 *types.SourceBoundary
 	var ok bool
 	start = p.Pos
 	x3, x4 = p.Pos, len(p.Recovered)
@@ -19454,24 +21278,23 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_head_open"
 	{
-		var tr157 any
+		var tr156 *types.SourceLead
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Leading", "Leading")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Leading", "Leading")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k1, "Detached", "Detached")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k1), "Detached", "Detached")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k1, "HasNext", "HasNext")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k1), "HasNext", "HasNext")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4 := tmk_SourceLead(c, true, tv1, tv2, tv3)
-			tr157 = tv4
+			tr156 = tnewc_SourceLead(c, tv1, tv2, tv3)
 		}
-		v = tr157
+		v = tr156
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -19479,16 +21302,16 @@ fail:
 	return nil, false
 }
 
-func s212(p *rt.TParser) (any, bool) {
+func s212(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	var start int
-	var v any
+	var v *types.SourceBoundary
 	var c *rt.TActCtx
 	start = p.Pos
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_empty_boundary"
 	{
-		var tr158 any
+		var tr157 *types.SourceBoundary
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -19496,26 +21319,38 @@ func s212(p *rt.TParser) (any, bool) {
 			tm3 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk4 := c.P.Kids(tm3)
-			tv5 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), any(""), any(c.P.ActionHull(c, false, tk4)), any(false))
-			tr158 = tv5
+			tr157 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk2)), any(""), any(c.P.ActionHull(c, false, tk4)), any(false))
 		}
-		v = tr158
+		v = tr157
 	}
 	return v, true
 }
 
 // rule source_item_tail
-func u213(p *rt.TParser) (any, bool) {
+func u213(p *rt.TParser) (*types.SourceItem, bool) {
 	p.Units++
 	if !p.FirstCall(rules[213]) {
-		return p.CallMemo(trules[213], inv213)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[213], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceItem), true
+		}
+		v, ok := inv213(p)
+		if !ok {
+			p.CallMemoEnd(trules[213], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[213], &st, v, true)
+		return v, true
 	}
 	return inv213(p)
 }
 
-func inv213(p *rt.TParser) (any, bool) {
+func inv213(p *rt.TParser) (*types.SourceItem, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v6, v8, v10, v12 any
+	var v, v3, v6, v8, v10, v12 *types.SourceItem
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -19550,9 +21385,6 @@ L11:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -19560,7 +21392,7 @@ fail:
 }
 
 // rule source_tail_after_separator_trailing
-func u214(p *rt.TParser) (any, bool) {
+func u214(p *rt.TParser) (*types.SourceItem, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i214(p)
@@ -19570,10 +21402,11 @@ func u214(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i214(p *rt.TParser) (any, bool) {
+func i214(p *rt.TParser) (*types.SourceItem, bool) {
 	var start int
-	var v, k1, v3, k4, v6 any
+	var v *types.SourceItem
 	var c *rt.TActCtx
+	var k1, v3, k4, v6 *types.SourceBoundary
 	var ok bool
 	start = p.Pos
 	if v3, ok = u223(p); !ok {
@@ -19590,13 +21423,13 @@ func i214(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_tail_after_separator_trailing"
 	{
-		var tr159 any
+		var tr158 *types.SourceItem
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Trailing", "Trailing")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Trailing", "Trailing")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Trailing", "Trailing")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Trailing", "Trailing")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
@@ -19615,23 +21448,22 @@ func i214(p *rt.TParser) (any, bool) {
 			if !c.P.ActionConforms(fieldType3, tc8) {
 				c.ActionRaise(c.ActionCastFailed(tc8, fieldType3, 0, 0))
 			}
-			tv9, tf9 := c.P.ActionMember(c, rt.MemberField, k4, "Leading", "Leading")
+			tv9, tf9 := c.P.ActionMember(c, rt.MemberField, any(k4), "Leading", "Leading")
 			if tf9 != nil {
 				c.ActionRaise(tf9)
 			}
-			tv10, tf10 := c.P.ActionMember(c, rt.MemberField, k4, "Detached", "Detached")
+			tv10, tf10 := c.P.ActionMember(c, rt.MemberField, any(k4), "Detached", "Detached")
 			if tf10 != nil {
 				c.ActionRaise(tf10)
 			}
-			tv11, tf11 := c.P.ActionMember(c, rt.MemberField, k4, "HasNext", "HasNext")
+			tv11, tf11 := c.P.ActionMember(c, rt.MemberField, any(k4), "HasNext", "HasNext")
 			if tf11 != nil {
 				c.ActionRaise(tf11)
 			}
 			tv12 := tmk_SourceLead(c, false, tv9, tv10, tv11)
-			tv13 := tmk_SourceItem(c, true, tc8, tv12)
-			tr159 = tv13
+			tr158 = tnewc_SourceItem(c, tc8, tv12)
 		}
-		v = tr159
+		v = tr158
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -19640,7 +21472,7 @@ fail:
 }
 
 // rule source_tail_after_separator
-func u215(p *rt.TParser) (any, bool) {
+func u215(p *rt.TParser) (*types.SourceItem, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i215(p)
@@ -19650,10 +21482,11 @@ func u215(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i215(p *rt.TParser) (any, bool) {
+func i215(p *rt.TParser) (*types.SourceItem, bool) {
 	var start int
-	var v, k1, v3, k4, v6 any
+	var v *types.SourceItem
 	var c *rt.TActCtx
+	var k1, v3, k4, v6 *types.SourceBoundary
 	var ok bool
 	start = p.Pos
 	if v3, ok = u223(p); !ok {
@@ -19670,29 +21503,28 @@ func i215(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_tail_after_separator"
 	{
-		var tr160 any
+		var tr159 *types.SourceItem
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Trailing", "Trailing")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Trailing", "Trailing")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Leading", "Leading")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Leading", "Leading")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k4, "Detached", "Detached")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k4), "Detached", "Detached")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, k4, "HasNext", "HasNext")
+			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, any(k4), "HasNext", "HasNext")
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
 			tv5 := tmk_SourceLead(c, false, tv2, tv3, tv4)
-			tv6 := tmk_SourceItem(c, true, tv1, tv5)
-			tr160 = tv6
+			tr159 = tnewc_SourceItem(c, tv1, tv5)
 		}
-		v = tr160
+		v = tr159
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -19701,10 +21533,23 @@ fail:
 }
 
 // rule source_tail_plain
-func u216(p *rt.TParser) (any, bool) {
+func u216(p *rt.TParser) (*types.SourceItem, bool) {
 	p.Units++
 	if !p.FirstCall(rules[216]) {
-		return p.CallMemo(trules[216], i216)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[216], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceItem), true
+		}
+		v, ok := i216(p)
+		if !ok {
+			p.CallMemoEnd(trules[216], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[216], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i216(p)
@@ -19714,10 +21559,11 @@ func u216(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i216(p *rt.TParser) (any, bool) {
+func i216(p *rt.TParser) (*types.SourceItem, bool) {
 	var start int
-	var v, k1, v3 any
+	var v *types.SourceItem
 	var c *rt.TActCtx
+	var k1, v3 *types.SourceBoundary
 	var ok bool
 	start = p.Pos
 	if v3, ok = u223(p); !ok {
@@ -19727,29 +21573,28 @@ func i216(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_tail_plain"
 	{
-		var tr161 any
+		var tr160 *types.SourceItem
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Trailing", "Trailing")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Trailing", "Trailing")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k1, "Leading", "Leading")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k1), "Leading", "Leading")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k1, "Detached", "Detached")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k1), "Detached", "Detached")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, k1, "HasNext", "HasNext")
+			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, any(k1), "HasNext", "HasNext")
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
 			tv5 := tmk_SourceLead(c, false, tv2, tv3, tv4)
-			tv6 := tmk_SourceItem(c, true, tv1, tv5)
-			tr161 = tv6
+			tr160 = tnewc_SourceItem(c, tv1, tv5)
 		}
-		v = tr161
+		v = tr160
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -19757,16 +21602,16 @@ fail:
 	return nil, false
 }
 
-func s217(p *rt.TParser) (any, bool) {
+func s217(p *rt.TParser) (*types.SourceItem, bool) {
 	p.Units++
 	var start int
-	var v any
+	var v *types.SourceItem
 	var c *rt.TActCtx
 	start = p.Pos
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_tail_empty"
 	{
-		var tr162 any
+		var tr161 *types.SourceItem
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -19775,19 +21620,18 @@ func s217(p *rt.TParser) (any, bool) {
 			tk4 := c.P.Kids(tm3)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
 			tv6 := tmk_SourceLead(c, false, any(""), any(tn5), any(false))
-			tv7 := tmk_SourceItem(c, true, any(c.P.ActionHull(c, false, tk2)), tv6)
-			tr162 = tv7
+			tr161 = tnewc_SourceItem(c, any(c.P.ActionHull(c, false, tk2)), tv6)
 		}
-		v = tr162
+		v = tr161
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
 }
 
-func s220(p *rt.TParser) (any, bool) {
+func s220(p *rt.TParser) (*types.SourceItem, bool) {
 	p.Units++
 	var start, rec, x1, x2 int
-	var v, v3, v6, v8, v10, v12 any
+	var v, v3, v6, v8, v10, v12 *types.SourceItem
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -19822,9 +21666,6 @@ L11:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -19832,7 +21673,7 @@ fail:
 }
 
 // rule source_comma_after_separator_trailing
-func u221(p *rt.TParser) (any, bool) {
+func u221(p *rt.TParser) (*types.SourceItem, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i221(p)
@@ -19842,11 +21683,12 @@ func u221(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i221(p *rt.TParser) (any, bool) {
+func i221(p *rt.TParser) (*types.SourceItem, bool) {
 	var start int
-	var v, k1, v3 any
+	var v *types.SourceItem
 	var c *rt.TActCtx
 	var ok bool
+	var k1, v3 *types.SourceBoundary
 	start = p.Pos
 	if _, ok = u310(p); !ok {
 		goto fail
@@ -19867,29 +21709,28 @@ func i221(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_comma_after_separator_trailing"
 	{
-		var tr163 any
+		var tr162 *types.SourceItem
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Trailing", "Trailing")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Trailing", "Trailing")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k1, "Leading", "Leading")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k1), "Leading", "Leading")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k1, "Detached", "Detached")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k1), "Detached", "Detached")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, k1, "HasNext", "HasNext")
+			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, any(k1), "HasNext", "HasNext")
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
 			tv5 := tmk_SourceLead(c, false, tv2, tv3, tv4)
-			tv6 := tmk_SourceItem(c, true, tv1, tv5)
-			tr163 = tv6
+			tr162 = tnewc_SourceItem(c, tv1, tv5)
 		}
-		v = tr163
+		v = tr162
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -19898,7 +21739,7 @@ fail:
 }
 
 // rule source_comma_after_separator
-func u222(p *rt.TParser) (any, bool) {
+func u222(p *rt.TParser) (*types.SourceItem, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i222(p)
@@ -19908,10 +21749,11 @@ func u222(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i222(p *rt.TParser) (any, bool) {
+func i222(p *rt.TParser) (*types.SourceItem, bool) {
 	var start int
-	var v, k1, v3, k4, v6 any
+	var v *types.SourceItem
 	var c *rt.TActCtx
+	var k1, v3, k4, v6 *types.SourceBoundary
 	var ok bool
 	start = p.Pos
 	if v3, ok = u223(p); !ok {
@@ -19934,29 +21776,28 @@ func i222(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_comma_after_separator"
 	{
-		var tr164 any
+		var tr163 *types.SourceItem
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Trailing", "Trailing")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Trailing", "Trailing")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, k4, "Leading", "Leading")
+			tv2, tf2 := c.P.ActionMember(c, rt.MemberField, any(k4), "Leading", "Leading")
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k4, "Detached", "Detached")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k4), "Detached", "Detached")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, k4, "HasNext", "HasNext")
+			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, any(k4), "HasNext", "HasNext")
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
 			tv5 := tmk_SourceLead(c, false, tv2, tv3, tv4)
-			tv6 := tmk_SourceItem(c, true, tv1, tv5)
-			tr164 = tv6
+			tr163 = tnewc_SourceItem(c, tv1, tv5)
 		}
-		v = tr164
+		v = tr163
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -19965,17 +21806,30 @@ fail:
 }
 
 // rule source_after_boundary
-func u223(p *rt.TParser) (any, bool) {
+func u223(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	if !p.FirstCall(rules[223]) {
-		return p.CallMemo(trules[223], inv223)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[223], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceBoundary), true
+		}
+		v, ok := inv223(p)
+		if !ok {
+			p.CallMemoEnd(trules[223], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[223], &st, v, true)
+		return v, true
 	}
 	return inv223(p)
 }
 
-func inv223(p *rt.TParser) (any, bool) {
+func inv223(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v6, v8, v10, v12, v14, v16 any
+	var v, v3, v6, v8, v10, v12, v14, v16 *types.SourceBoundary
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -20024,9 +21878,6 @@ L15:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -20034,10 +21885,23 @@ fail:
 }
 
 // rule source_inline_line_boundary
-func u224(p *rt.TParser) (any, bool) {
+func u224(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	if !p.FirstCall(rules[224]) {
-		return p.CallMemo(trules[224], i224)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[224], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceBoundary), true
+		}
+		v, ok := i224(p)
+		if !ok {
+			p.CallMemoEnd(trules[224], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[224], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i224(p)
@@ -20047,11 +21911,12 @@ func u224(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i224(p *rt.TParser) (any, bool) {
+func i224(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start int
-	var v, k1, v3, k4, v6 any
+	var v, k4, v6 *types.SourceBoundary
 	var c *rt.TActCtx
 	var ok bool
+	var k1, v3 *types.SourceComment
 	start = p.Pos
 	if _, ok = u311(p); !ok {
 		goto fail
@@ -20067,9 +21932,9 @@ func i224(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_inline_line_boundary"
 	{
-		var tr165 any
+		var tr164 *types.SourceBoundary
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Text", "Text")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -20080,22 +21945,21 @@ func i224(p *rt.TParser) (any, bool) {
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm2)
 			tk4 := c.P.Kids(tm2)
-			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, k4, "Leading", "Leading")
+			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, any(k4), "Leading", "Leading")
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6, tf6 := c.P.ActionMember(c, rt.MemberField, k4, "Detached", "Detached")
+			tv6, tf6 := c.P.ActionMember(c, rt.MemberField, any(k4), "Detached", "Detached")
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
-			tv7, tf7 := c.P.ActionMember(c, rt.MemberField, k4, "HasNext", "HasNext")
+			tv7, tf7 := c.P.ActionMember(c, rt.MemberField, any(k4), "HasNext", "HasNext")
 			if tf7 != nil {
 				c.ActionRaise(tf7)
 			}
-			tv8 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
-			tr165 = tv8
+			tr164 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
 		}
-		v = tr165
+		v = tr164
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20104,10 +21968,23 @@ fail:
 }
 
 // rule source_inline_run_boundary
-func u225(p *rt.TParser) (any, bool) {
+func u225(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	if !p.FirstCall(rules[225]) {
-		return p.CallMemo(trules[225], i225)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[225], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceBoundary), true
+		}
+		v, ok := i225(p)
+		if !ok {
+			p.CallMemoEnd(trules[225], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[225], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i225(p)
@@ -20117,11 +21994,13 @@ func u225(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i225(p *rt.TParser) (any, bool) {
+func i225(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, x3, x4, x6, x7, x8, x11 int
-	var v, k1, k9, v14, v15, v16, v17, v18, k19, v21, k22, v24 any
+	var v, k22, v24 *types.SourceBoundary
 	var c *rt.TActCtx
+	var k1, v15, v16, v17, v18, k19, v21 any
 	var x5, ok bool
+	var k9, v14 *types.SourceComment
 	var x12 []any
 	start = p.Pos
 	x3, x4 = p.Pos, len(p.KidStack)
@@ -20143,7 +22022,6 @@ func i225(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x7, x8 = p.Pos, len(p.Recovered)
-		k9 = nil
 		x11 = p.Pos
 		x12 = p.NewVals(1)[:0]
 		if _, ok = u311(p); !ok {
@@ -20153,10 +22031,10 @@ func i225(p *rt.TParser) (any, bool) {
 			goto L10
 		}
 		k9 = v14
-		x12 = append(x12, v14)
+		x12 = append(x12, any(v14))
 		v15 = p.NewNodeOrdinary("tuple", x11, p.Pos, x12, false)
 		v16 = v15
-		v17 = p.AttachCaptures(v16, scope446, []any{k9}, x7, p.Pos, false)
+		v17 = p.AttachCaptures(v16, scope446, []any{any(k9)}, x7, p.Pos, false)
 		x6++
 		if x5 {
 			p.SkipValue(v17)
@@ -20199,7 +22077,7 @@ func i225(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_inline_run_boundary"
 	{
-		var tr166 any
+		var tr165 *types.SourceBoundary
 		{
 			tm1 := len(c.P.KidStack)
 			ti2, tf2 := c.P.ActionItems("map", k1)
@@ -20243,22 +22121,21 @@ func i225(p *rt.TParser) (any, bool) {
 			if !c.P.ActionConforms(fieldType4, tc18) {
 				c.ActionRaise(c.ActionCastFailed(tc18, fieldType4, 0, 0))
 			}
-			tv19, tf19 := c.P.ActionMember(c, rt.MemberField, k22, "Leading", "Leading")
+			tv19, tf19 := c.P.ActionMember(c, rt.MemberField, any(k22), "Leading", "Leading")
 			if tf19 != nil {
 				c.ActionRaise(tf19)
 			}
-			tv20, tf20 := c.P.ActionMember(c, rt.MemberField, k22, "Detached", "Detached")
+			tv20, tf20 := c.P.ActionMember(c, rt.MemberField, any(k22), "Detached", "Detached")
 			if tf20 != nil {
 				c.ActionRaise(tf20)
 			}
-			tv21, tf21 := c.P.ActionMember(c, rt.MemberField, k22, "HasNext", "HasNext")
+			tv21, tf21 := c.P.ActionMember(c, rt.MemberField, any(k22), "HasNext", "HasNext")
 			if tf21 != nil {
 				c.ActionRaise(tf21)
 			}
-			tv22 := tmk_SourceBoundary(c, true, tc18, tv19, tv20, tv21)
-			tr166 = tv22
+			tr165 = tnewc_SourceBoundary(c, tc18, tv19, tv20, tv21)
 		}
-		v = tr166
+		v = tr165
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20312,9 +22189,10 @@ func u227(p *rt.TParser) (any, bool) {
 
 func i227(p *rt.TParser) (any, bool) {
 	var start int
-	var v, k1, v3 any
+	var v any
 	var c *rt.TActCtx
 	var ok bool
+	var k1, v3 *types.SourceComment
 	start = p.Pos
 	if _, ok = u311(p); !ok {
 		goto fail
@@ -20326,9 +22204,9 @@ func i227(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_run_line"
 	{
-		var tr167 any
+		var tr166 any
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Text", "Text")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -20339,9 +22217,9 @@ func i227(p *rt.TParser) (any, bool) {
 			}
 			tk4 := c.P.Kids(tm2)
 			tn5 := c.P.ActionHullLogical(c, false, tk4)
-			tr167 = any(tn5)
+			tr166 = any(tn5)
 		}
-		v = tr167
+		v = tr166
 	}
 	v = c.Finish(v)
 	return v, true
@@ -20390,14 +22268,14 @@ L3:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_run_end"
 	{
-		var tr168 any
+		var tr167 any
 		{
 			tm1 := len(c.P.KidStack)
 			tk2 := c.P.Kids(tm1)
 			tn3 := c.P.ActionHullLogical(c, false, tk2)
-			tr168 = any(tn3)
+			tr167 = any(tn3)
 		}
-		v = tr168
+		v = tr167
 	}
 	v = c.Finish(v)
 	return v, true
@@ -20407,10 +22285,23 @@ fail:
 }
 
 // rule source_inline_block_boundary
-func u229(p *rt.TParser) (any, bool) {
+func u229(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	if !p.FirstCall(rules[229]) {
-		return p.CallMemo(trules[229], i229)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[229], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceBoundary), true
+		}
+		v, ok := i229(p)
+		if !ok {
+			p.CallMemoEnd(trules[229], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[229], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i229(p)
@@ -20420,11 +22311,12 @@ func u229(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i229(p *rt.TParser) (any, bool) {
+func i229(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, x4, x7, x8 int
-	var v, k1, v3, k13, v15 any
+	var v, k13, v15 *types.SourceBoundary
 	var c *rt.TActCtx
 	var ok bool
+	var k1, v3 *types.SourceComment
 	start = p.Pos
 	if _, ok = u311(p); !ok {
 		goto fail
@@ -20477,9 +22369,9 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_inline_block_boundary"
 	{
-		var tr169 any
+		var tr168 *types.SourceBoundary
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Text", "Text")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -20490,22 +22382,21 @@ L6:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm2)
 			tk4 := c.P.Kids(tm2)
-			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, k13, "Leading", "Leading")
+			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, any(k13), "Leading", "Leading")
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6, tf6 := c.P.ActionMember(c, rt.MemberField, k13, "Detached", "Detached")
+			tv6, tf6 := c.P.ActionMember(c, rt.MemberField, any(k13), "Detached", "Detached")
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
-			tv7, tf7 := c.P.ActionMember(c, rt.MemberField, k13, "HasNext", "HasNext")
+			tv7, tf7 := c.P.ActionMember(c, rt.MemberField, any(k13), "HasNext", "HasNext")
 			if tf7 != nil {
 				c.ActionRaise(tf7)
 			}
-			tv8 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
-			tr169 = tv8
+			tr168 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
 		}
-		v = tr169
+		v = tr168
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20514,17 +22405,30 @@ fail:
 }
 
 // rule source_after_opener_boundary
-func u230(p *rt.TParser) (any, bool) {
+func u230(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	if !p.FirstCall(rules[230]) {
-		return p.CallMemo(trules[230], inv230)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[230], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceBoundary), true
+		}
+		v, ok := inv230(p)
+		if !ok {
+			p.CallMemoEnd(trules[230], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[230], &st, v, true)
+		return v, true
 	}
 	return inv230(p)
 }
 
-func inv230(p *rt.TParser) (any, bool) {
+func inv230(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v6, v8, v10, v12, v14, v16 any
+	var v, v3, v6, v8, v10, v12, v14, v16 *types.SourceBoundary
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -20573,9 +22477,6 @@ L15:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -20583,7 +22484,7 @@ fail:
 }
 
 // rule source_opener_block_boundary
-func u231(p *rt.TParser) (any, bool) {
+func u231(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i231(p)
@@ -20593,11 +22494,12 @@ func u231(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i231(p *rt.TParser) (any, bool) {
+func i231(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, x4 int
-	var v, k1, v3 any
+	var v *types.SourceBoundary
 	var c *rt.TActCtx
 	var ok bool
+	var k1, v3 *types.SourceComment
 	start = p.Pos
 	if _, ok = u311(p); !ok {
 		goto fail
@@ -20628,22 +22530,21 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_opener_block_boundary"
 	{
-		var tr170 any
+		var tr169 *types.SourceBoundary
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk2 := c.P.Kids(tm1)
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k1), "Text", "Text")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
 			tm4 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk5 := c.P.Kids(tm4)
-			tv6 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), tv3, any(c.P.ActionHull(c, false, tk5)), any(true))
-			tr170 = tv6
+			tr169 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk2)), tv3, any(c.P.ActionHull(c, false, tk5)), any(true))
 		}
-		v = tr170
+		v = tr169
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20652,17 +22553,30 @@ fail:
 }
 
 // rule source_after_delimiter_boundary
-func u232(p *rt.TParser) (any, bool) {
+func u232(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	if !p.FirstCall(rules[232]) {
-		return p.CallMemo(trules[232], inv232)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[232], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceBoundary), true
+		}
+		v, ok := inv232(p)
+		if !ok {
+			p.CallMemoEnd(trules[232], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[232], &st, v, true)
+		return v, true
 	}
 	return inv232(p)
 }
 
-func inv232(p *rt.TParser) (any, bool) {
+func inv232(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v6, v8 any
+	var v, v3, v6, v8 *types.SourceBoundary
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -20683,9 +22597,6 @@ L7:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -20693,7 +22604,7 @@ fail:
 }
 
 // rule source_delimiter_scope_boundary
-func u233(p *rt.TParser) (any, bool) {
+func u233(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i233(p)
@@ -20703,12 +22614,10 @@ func u233(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i233(p *rt.TParser) (any, bool) {
-	var start, x1 int
-	var v, k4, v6 any
-	var c *rt.TActCtx
+func i233(p *rt.TParser) (*types.SourceBoundary, bool) {
+	var v, k4, v6 *types.SourceBoundary
+	var x1 int
 	var ok bool
-	start = p.Pos
 	x1 = p.Pos
 	p.Silent++
 	p.LookBegin(172)
@@ -20729,23 +22638,20 @@ L3:
 		goto fail
 	}
 	k4 = v6
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "source_delimiter_scope_boundary"
 	{
-		var tr171 any
+		var tr170 *types.SourceBoundary
 		{
-			tr171 = k4
+			tr170 = k4
 		}
-		v = tr171
+		v = tr170
 	}
-	v = c.Finish(v)
 	return v, true
 fail:
 	return nil, false
 }
 
 // rule source_ambiguous_block_boundary
-func u235(p *rt.TParser) (any, bool) {
+func u235(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i235(p)
@@ -20755,11 +22661,12 @@ func u235(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i235(p *rt.TParser) (any, bool) {
+func i235(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, x4 int
-	var v, k1, v3 any
+	var v *types.SourceBoundary
 	var c *rt.TActCtx
 	var ok bool
+	var k1, v3 *types.SourceComment
 	start = p.Pos
 	if _, ok = u311(p); !ok {
 		goto fail
@@ -20790,22 +22697,21 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_ambiguous_block_boundary"
 	{
-		var tr172 any
+		var tr171 *types.SourceBoundary
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk2 := c.P.Kids(tm1)
 			tm3 := len(c.P.KidStack)
-			tf4 := c.P.ActionPush(c, "list", k1)
+			tf4 := c.P.ActionPush(c, "list", any(k1))
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm3)
 			tk5 := c.P.Kids(tm3)
-			tv6 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), any(""), any(c.P.ActionHull(c, false, tk5)), any(true))
-			tr172 = tv6
+			tr171 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk2)), any(""), any(c.P.ActionHull(c, false, tk5)), any(true))
 		}
-		v = tr172
+		v = tr171
 	}
 	return v, true
 fail:
@@ -20813,10 +22719,23 @@ fail:
 }
 
 // rule source_newline_boundary
-func u236(p *rt.TParser) (any, bool) {
+func u236(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	if !p.FirstCall(rules[236]) {
-		return p.CallMemo(trules[236], i236)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[236], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceBoundary), true
+		}
+		v, ok := i236(p)
+		if !ok {
+			p.CallMemoEnd(trules[236], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[236], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i236(p)
@@ -20826,11 +22745,12 @@ func u236(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i236(p *rt.TParser) (any, bool) {
+func i236(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start int
-	var v, k1, v3, k4, v6 any
+	var v, k4, v6 *types.SourceBoundary
 	var c *rt.TActCtx
 	var ok bool
+	var k1, v3 *types.SourceComment
 	start = p.Pos
 	if _, ok = u311(p); !ok {
 		goto fail
@@ -20852,9 +22772,9 @@ func i236(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_newline_boundary"
 	{
-		var tr173 any
+		var tr172 *types.SourceBoundary
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Text", "Text")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -20865,22 +22785,21 @@ func i236(p *rt.TParser) (any, bool) {
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm2)
 			tk4 := c.P.Kids(tm2)
-			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, k4, "Leading", "Leading")
+			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, any(k4), "Leading", "Leading")
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6, tf6 := c.P.ActionMember(c, rt.MemberField, k4, "Detached", "Detached")
+			tv6, tf6 := c.P.ActionMember(c, rt.MemberField, any(k4), "Detached", "Detached")
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
-			tv7, tf7 := c.P.ActionMember(c, rt.MemberField, k4, "HasNext", "HasNext")
+			tv7, tf7 := c.P.ActionMember(c, rt.MemberField, any(k4), "HasNext", "HasNext")
 			if tf7 != nil {
 				c.ActionRaise(tf7)
 			}
-			tv8 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
-			tr173 = tv8
+			tr172 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
 		}
-		v = tr173
+		v = tr172
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -20889,17 +22808,30 @@ fail:
 }
 
 // rule source_after_boundary_trailing
-func u237(p *rt.TParser) (any, bool) {
+func u237(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	if !p.FirstCall(rules[237]) {
-		return p.CallMemo(trules[237], inv237)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[237], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceBoundary), true
+		}
+		v, ok := inv237(p)
+		if !ok {
+			p.CallMemoEnd(trules[237], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[237], &st, v, true)
+		return v, true
 	}
 	return inv237(p)
 }
 
-func inv237(p *rt.TParser) (any, bool) {
+func inv237(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v6, v8, v10, v12 any
+	var v, v3, v6, v8, v10, v12 *types.SourceBoundary
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -20934,9 +22866,6 @@ L11:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -20944,7 +22873,7 @@ fail:
 }
 
 // rule source_newline_trailing_boundary
-func u238(p *rt.TParser) (any, bool) {
+func u238(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i238(p)
@@ -20954,11 +22883,12 @@ func u238(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i238(p *rt.TParser) (any, bool) {
+func i238(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start int
-	var v, k1, v3, k4, v6 any
+	var v, k4, v6 *types.SourceBoundary
 	var c *rt.TActCtx
 	var ok bool
+	var k1, v3 *types.SourceComment
 	start = p.Pos
 	if _, ok = u311(p); !ok {
 		goto fail
@@ -20980,9 +22910,9 @@ func i238(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_newline_trailing_boundary"
 	{
-		var tr174 any
+		var tr173 *types.SourceBoundary
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Text", "Text")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -20993,22 +22923,21 @@ func i238(p *rt.TParser) (any, bool) {
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm2)
 			tk4 := c.P.Kids(tm2)
-			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, k4, "Leading", "Leading")
+			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, any(k4), "Leading", "Leading")
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6, tf6 := c.P.ActionMember(c, rt.MemberField, k4, "Detached", "Detached")
+			tv6, tf6 := c.P.ActionMember(c, rt.MemberField, any(k4), "Detached", "Detached")
 			if tf6 != nil {
 				c.ActionRaise(tf6)
 			}
-			tv7, tf7 := c.P.ActionMember(c, rt.MemberField, k4, "HasNext", "HasNext")
+			tv7, tf7 := c.P.ActionMember(c, rt.MemberField, any(k4), "HasNext", "HasNext")
 			if tf7 != nil {
 				c.ActionRaise(tf7)
 			}
-			tv8 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
-			tr174 = tv8
+			tr173 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk4)), tv5, tv6, tv7)
 		}
-		v = tr174
+		v = tr173
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -21017,10 +22946,23 @@ fail:
 }
 
 // rule source_first_trailing
-func u239(p *rt.TParser) (any, bool) {
+func u239(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	if !p.FirstCall(rules[239]) {
-		return p.CallMemo(trules[239], i239)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[239], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceComment), true
+		}
+		v, ok := i239(p)
+		if !ok {
+			p.CallMemoEnd(trules[239], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[239], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i239(p)
@@ -21030,14 +22972,11 @@ func u239(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i239(p *rt.TParser) (any, bool) {
-	var start, x1, x2, x10, x17 int
-	var v, k3, x4, v9, v16 any
-	var c *rt.TActCtx
+func i239(p *rt.TParser) (*types.SourceComment, bool) {
+	var v, k3, v9, v16 *types.SourceComment
+	var x1, x2, x10, x17 int
 	var ok bool
-	start = p.Pos
 	x1, x2 = p.Pos, len(p.Recovered)
-	x4 = k3
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 30)
 		p.SkipCalls(30, rules[252], rules[253])
@@ -21066,7 +23005,6 @@ L12:
 	goto L5
 L7:
 	p.Restore(x1, x2)
-	k3 = x4
 L6:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth {
 		p.Expect(p.Pos, 13)
@@ -21096,37 +23034,46 @@ L19:
 	goto L5
 L14:
 	p.Restore(x1, x2)
-	k3 = x4
 L13:
 	goto fail
 L5:
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "source_first_trailing"
 	{
-		var tr175 any
+		var tr174 *types.SourceComment
 		{
-			tr175 = k3
+			tr174 = k3
 		}
-		v = tr175
+		v = tr174
 	}
-	v = c.Finish(v)
 	return v, true
 fail:
 	return nil, false
 }
 
 // rule source_remaining
-func u240(p *rt.TParser) (any, bool) {
+func u240(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	if !p.FirstCall(rules[240]) {
-		return p.CallMemo(trules[240], inv240)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[240], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceBoundary), true
+		}
+		v, ok := inv240(p)
+		if !ok {
+			p.CallMemoEnd(trules[240], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[240], &st, v, true)
+		return v, true
 	}
 	return inv240(p)
 }
 
-func inv240(p *rt.TParser) (any, bool) {
+func inv240(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v6, v8 any
+	var v, v3, v6, v8 *types.SourceBoundary
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -21147,9 +23094,6 @@ L7:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -21157,7 +23101,7 @@ fail:
 }
 
 // rule source_scope_tail
-func u241(p *rt.TParser) (any, bool) {
+func u241(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i241(p)
@@ -21167,11 +23111,13 @@ func u241(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i241(p *rt.TParser) (any, bool) {
+func i241(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, x2, x4, x5, x8, x9, x11, x12, x18, x20, x21, x24 int
-	var v, k7, k13, v16, v23 any
+	var v *types.SourceBoundary
 	var c *rt.TActCtx
 	var x1, ok, x17 bool
+	var k7, v23 any
+	var k13, v16 *types.SourceComment
 	start = p.Pos
 	x2 = p.Pos
 	x1 = p.RunHot(24)
@@ -21213,7 +23159,6 @@ func i241(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x11, x12 = p.Pos, len(p.Recovered)
-		k13 = nil
 		if v16, ok = u251(p); !ok {
 			goto L14
 		}
@@ -21252,7 +23197,7 @@ func i241(p *rt.TParser) (any, bool) {
 				p.RunWalked(26, x18)
 			}
 		}
-		p.PushKid(k13)
+		p.PushKid(any(k13))
 		if p.Pos == x11 {
 			break
 		}
@@ -21282,7 +23227,7 @@ L26:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_scope_tail"
 	{
-		var tr176 any
+		var tr175 *types.SourceBoundary
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
@@ -21292,10 +23237,9 @@ L26:
 				c.ActionRaise(tf3)
 			}
 			tv4 := (c.NewListLogical(ti3))
-			tv5 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), any(""), tv4, any(false))
-			tr176 = tv5
+			tr175 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk2)), any(""), tv4, any(false))
 		}
-		v = tr176
+		v = tr175
 	}
 	return v, true
 fail:
@@ -21303,7 +23247,7 @@ fail:
 }
 
 // rule source_next_boundary
-func u242(p *rt.TParser) (any, bool) {
+func u242(p *rt.TParser) (*types.SourceBoundary, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i242(p)
@@ -21313,11 +23257,13 @@ func u242(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i242(p *rt.TParser) (any, bool) {
+func i242(p *rt.TParser) (*types.SourceBoundary, bool) {
 	var start, x2, x4, x5, x9, x10, x13, x14, x17, x22, x24, x25, x33, x34, x42, x44, x45, x47 int
-	var v, k7, k15, v20, v27, v28, v29, v30, k31, v35, v38, v40 any
+	var v *types.SourceBoundary
 	var c *rt.TActCtx
 	var x1, ok, x11, x21, x41 bool
+	var k7, v27, v28, v29, v30 any
+	var k15, v20, k31, v35, v38, v40 *types.SourceComment
 	var x18 []any
 	start = p.Pos
 	x2 = p.Pos
@@ -21370,14 +23316,13 @@ func i242(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x13, x14 = p.Pos, len(p.Recovered)
-		k15 = nil
 		x17 = p.Pos
 		x18 = p.NewVals(1)[:0]
 		if v20, ok = u244(p); !ok {
 			goto L16
 		}
 		k15 = v20
-		x18 = append(x18, v20)
+		x18 = append(x18, any(v20))
 		x22 = p.Pos
 		x21 = p.RunHot(29)
 		if x21 {
@@ -21414,7 +23359,7 @@ func i242(p *rt.TParser) (any, bool) {
 		}
 		v27 = p.NewNodeOrdinary("tuple", x17, p.Pos, x18, false)
 		v28 = v27
-		v29 = p.AttachCaptures(v28, scope447, []any{k15}, x13, p.Pos, false)
+		v29 = p.AttachCaptures(v28, scope447, []any{any(k15)}, x13, p.Pos, false)
 		if x11 {
 			p.SkipValue(v29)
 		} else {
@@ -21508,12 +23453,12 @@ L49:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_next_boundary"
 	{
-		var tr177 any
+		var tr176 *types.SourceBoundary
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk2 := c.P.Kids(tm1)
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k31, "Text", "Text")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k31), "Text", "Text")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
@@ -21540,10 +23485,9 @@ L49:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm4)
 			tk13 := c.P.Kids(tm4)
-			tv14 := tmk_SourceBoundary(c, true, any(c.P.ActionHull(c, false, tk2)), tv3, any(c.P.ActionHull(c, false, tk13)), any(true))
-			tr177 = tv14
+			tr176 = tnewc_SourceBoundary(c, any(c.P.ActionHull(c, false, tk2)), tv3, any(c.P.ActionHull(c, false, tk13)), any(true))
 		}
-		v = tr177
+		v = tr176
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -21551,27 +23495,23 @@ fail:
 	return nil, false
 }
 
-func s243(p *rt.TParser) (any, bool) {
+func s243(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	var start int
-	var v any
-	var c *rt.TActCtx
+	var v *types.SourceComment
 	start = p.Pos
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "source_empty_comment"
 	{
-		var tr178 any
+		var tr177 *types.SourceComment
 		{
-			tv1 := tmk_SourceComment(c, true, any(""))
-			tr178 = tv1
+			tr177 = tnew_SourceComment(p, p.At(start), any(""), p.At(p.Pos))
 		}
-		v = tr178
+		v = tr177
 	}
 	return v, true
 }
 
 // rule source_detached_group
-func u244(p *rt.TParser) (any, bool) {
+func u244(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i244(p)
@@ -21581,14 +23521,11 @@ func u244(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i244(p *rt.TParser) (any, bool) {
-	var start, x1, x2, x10, x17 int
-	var v, k3, x4, v9, v16 any
-	var c *rt.TActCtx
+func i244(p *rt.TParser) (*types.SourceComment, bool) {
+	var v, k3, v9, v16 *types.SourceComment
+	var x1, x2, x10, x17 int
 	var ok bool
-	start = p.Pos
 	x1, x2 = p.Pos, len(p.Recovered)
-	x4 = k3
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth <= p.MaxDepth {
 		p.Expect(p.Pos, 30)
 		p.SkipCalls(30, rules[252], rules[253])
@@ -21617,7 +23554,6 @@ L12:
 	goto L5
 L7:
 	p.Restore(x1, x2)
-	k3 = x4
 L6:
 	if (uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80 && p.Src[p.Pos] != 47 || !(uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] < 0x80) && !p.HasCharOrdinary(47, false)) && p.Depth+1 <= p.MaxDepth {
 		p.Expect(p.Pos, 13)
@@ -21647,27 +23583,23 @@ L19:
 	goto L5
 L14:
 	p.Restore(x1, x2)
-	k3 = x4
 L13:
 	goto fail
 L5:
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "source_detached_group"
 	{
-		var tr179 any
+		var tr178 *types.SourceComment
 		{
-			tr179 = k3
+			tr178 = k3
 		}
-		v = tr179
+		v = tr178
 	}
-	v = c.Finish(v)
 	return v, true
 fail:
 	return nil, false
 }
 
 // rule source_leading_group
-func u245(p *rt.TParser) (any, bool) {
+func u245(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i245(p)
@@ -21677,12 +23609,10 @@ func u245(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i245(p *rt.TParser) (any, bool) {
-	var start, x5, x7, x8, x10 int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+func i245(p *rt.TParser) (*types.SourceComment, bool) {
+	var v, k1, v3 *types.SourceComment
+	var x5, x7, x8, x10 int
 	var ok, x4 bool
-	start = p.Pos
 	if v3, ok = u251(p); !ok {
 		goto fail
 	}
@@ -21737,33 +23667,43 @@ L11:
 	p.Pos = x10
 	goto fail
 L12:
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "source_leading_group"
 	{
-		var tr180 any
+		var tr179 *types.SourceComment
 		{
-			tr180 = k1
+			tr179 = k1
 		}
-		v = tr180
+		v = tr179
 	}
-	v = c.Finish(v)
 	return v, true
 fail:
 	return nil, false
 }
 
 // rule source_comment
-func u251(p *rt.TParser) (any, bool) {
+func u251(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	if !p.FirstCall(rules[251]) {
-		return p.CallMemo(trules[251], inv251)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[251], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceComment), true
+		}
+		v, ok := inv251(p)
+		if !ok {
+			p.CallMemoEnd(trules[251], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[251], &st, v, true)
+		return v, true
 	}
 	return inv251(p)
 }
 
-func inv251(p *rt.TParser) (any, bool) {
+func inv251(p *rt.TParser) (*types.SourceComment, bool) {
 	var start, rec, x1, x2 int
-	var v, v3, v7, v10 any
+	var v, v3, v7, v10 *types.SourceComment
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1, x2 = p.Pos, len(p.Recovered)
@@ -21796,9 +23736,6 @@ L8:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	return v, true
 fail:
 	p.Restore(start, rec)
@@ -21806,10 +23743,23 @@ fail:
 }
 
 // rule source_line_group
-func u252(p *rt.TParser) (any, bool) {
+func u252(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	if !p.FirstCall(rules[252]) {
-		return p.CallMemo(trules[252], i252)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[252], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceComment), true
+		}
+		v, ok := i252(p)
+		if !ok {
+			p.CallMemoEnd(trules[252], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[252], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i252(p)
@@ -21819,11 +23769,12 @@ func u252(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i252(p *rt.TParser) (any, bool) {
+func i252(p *rt.TParser) (*types.SourceComment, bool) {
 	var start, x6, x7, x10, x11, x14 int
-	var v, k1, v3, k4, k12, v17, v18, v19, v20, v21 any
+	var v, k1, v3, k12, v17 *types.SourceComment
 	var c *rt.TActCtx
 	var ok, x8 bool
+	var k4, v18, v19, v20, v21 any
 	var x15 []any
 	start = p.Pos
 	if v3, ok = u253(p); !ok {
@@ -21846,7 +23797,6 @@ func i252(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x10, x11 = p.Pos, len(p.Recovered)
-		k12 = nil
 		x14 = p.Pos
 		x15 = p.NewVals(1)[:0]
 		if _, ok = u311(p); !ok {
@@ -21856,10 +23806,10 @@ func i252(p *rt.TParser) (any, bool) {
 			goto L13
 		}
 		k12 = v17
-		x15 = append(x15, v17)
+		x15 = append(x15, any(v17))
 		v18 = p.NewNodeOrdinary("tuple", x14, p.Pos, x15, false)
 		v19 = v18
-		v20 = p.AttachCaptures(v19, scope448, []any{k12}, x10, p.Pos, false)
+		v20 = p.AttachCaptures(v19, scope448, []any{any(k12)}, x10, p.Pos, false)
 		if x8 {
 			p.SkipValue(v20)
 		} else {
@@ -21885,9 +23835,9 @@ func i252(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_line_group"
 	{
-		var tr181 any
+		var tr180 *types.SourceComment
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Text", "Text")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -21916,10 +23866,9 @@ func i252(p *rt.TParser) (any, bool) {
 				tv11 := tv10
 				ta3 = tv11
 			}
-			tv12 := tmk_SourceComment(c, true, ta3)
-			tr181 = tv12
+			tr180 = tnewc_SourceComment(c, ta3)
 		}
-		v = tr181
+		v = tr180
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -21928,10 +23877,23 @@ fail:
 }
 
 // rule source_line_comment
-func u253(p *rt.TParser) (any, bool) {
+func u253(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	if !p.FirstCall(rules[253]) {
-		return p.CallMemo(trules[253], i253)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[253], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceComment), true
+		}
+		v, ok := i253(p)
+		if !ok {
+			p.CallMemoEnd(trules[253], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[253], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i253(p)
@@ -21941,11 +23903,12 @@ func u253(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i253(p *rt.TParser) (any, bool) {
+func i253(p *rt.TParser) (*types.SourceComment, bool) {
 	var start, x3, x4, x6, x7, size, x9, x15, x16 int
-	var v, k1, v10, v11, v12, k13, v17, v20 any
+	var v *types.SourceComment
 	var c *rt.TActCtx
 	var ok bool
+	var k1, v10, v11, v12, k13, v17, v20 any
 	var ch rune
 	start = p.Pos
 	if p.Pos+2 <= len(p.Src) && p.Src[p.Pos:p.Pos+2] == "//" {
@@ -22002,7 +23965,7 @@ L19:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_line_comment"
 	{
-		var tr182 any
+		var tr181 *types.SourceComment
 		{
 			ts1, tf1 := c.P.ActionText(k1)
 			if tf1 != nil {
@@ -22016,10 +23979,9 @@ L19:
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4 := tmk_SourceComment(c, true, tv3)
-			tr182 = tv4
+			tr181 = tnewc_SourceComment(c, tv3)
 		}
-		v = tr182
+		v = tr181
 	}
 	return v, true
 fail:
@@ -22027,13 +23989,26 @@ fail:
 }
 
 // rule source_block_comment
-func u254(p *rt.TParser) (any, bool) {
+func u254(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	if !p.FirstCall(rules[254]) {
-		return p.CallMemo(trules[254], i254)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[254], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceComment), true
+		}
+		v, ok := i254(p)
+		if !ok {
+			p.CallMemoEnd(trules[254], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[254], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i254(p)
@@ -22043,11 +24018,12 @@ func u254(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i254(p *rt.TParser) (any, bool) {
+func i254(p *rt.TParser) (*types.SourceComment, bool) {
 	var start, x6, x7, x10, x11, x15, x19, x20 int
-	var v, k1, v3, k4, k12, k13, v18, v24, v25, v26, v27, v28 any
+	var v, k1, v3, k13, v24 *types.SourceComment
 	var c *rt.TActCtx
 	var ok, x8 bool
+	var k4, k12, v18, v25, v26, v27, v28 any
 	var x16 []any
 	start = p.Pos
 	p.Enter()
@@ -22081,7 +24057,6 @@ func i254(p *rt.TParser) (any, bool) {
 		}
 		x10, x11 = p.Pos, len(p.Recovered)
 		k12 = nil
-		k13 = nil
 		x15 = p.Pos
 		x16 = p.NewVals(2)[:0]
 		if v18, ok = s260(p); !ok {
@@ -22104,10 +24079,10 @@ func i254(p *rt.TParser) (any, bool) {
 			goto L14
 		}
 		k13 = v24
-		x16 = append(x16, v24)
+		x16 = append(x16, any(v24))
 		v25 = p.NewNodeOrdinary("tuple", x15, p.Pos, x16, false)
 		v26 = v25
-		v27 = p.AttachCaptures(v26, scope449, []any{k12, k13}, x10, p.Pos, false)
+		v27 = p.AttachCaptures(v26, scope449, []any{k12, any(k13)}, x10, p.Pos, false)
 		if x8 {
 			p.SkipValue(v27)
 		} else {
@@ -22142,9 +24117,9 @@ func i254(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_block_comment"
 	{
-		var tr183 any
+		var tr182 *types.SourceComment
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Text", "Text")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -22185,10 +24160,9 @@ func i254(p *rt.TParser) (any, bool) {
 				tv14 := tv13
 				ta3 = tv14
 			}
-			tv15 := tmk_SourceComment(c, true, ta3)
-			tr183 = tv15
+			tr182 = tnewc_SourceComment(c, ta3)
 		}
-		v = tr183
+		v = tr182
 	}
 	p.DropCreated(c.Cbase)
 	p.Depth--
@@ -22199,13 +24173,26 @@ fail:
 }
 
 // rule source_block_line
-func u256(p *rt.TParser) (any, bool) {
+func u256(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	if !p.FirstCall(rules[256]) {
-		return p.CallMemo(trules[256], i256)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[256], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.SourceComment), true
+		}
+		v, ok := i256(p)
+		if !ok {
+			p.CallMemoEnd(trules[256], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[256], &st, v, true)
+		return v, true
 	}
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i256(p)
@@ -22215,10 +24202,11 @@ func u256(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i256(p *rt.TParser) (any, bool) {
+func i256(p *rt.TParser) (*types.SourceComment, bool) {
 	var start, x3, x4, x7, x8 int
-	var v, k1, k9, v12, v13, v14, v15 any
+	var v, k9, v12 *types.SourceComment
 	var c *rt.TActCtx
+	var k1, v13, v14, v15 any
 	var x5, ok bool
 	start = p.Pos
 	p.Enter()
@@ -22238,13 +24226,12 @@ func i256(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x7, x8 = p.Pos, len(p.Recovered)
-		k9 = nil
 		if v12, ok = s257(p); !ok {
 			goto L10
 		}
 		k9 = v12
-		v13 = p.ScopeValue(sh4, v12, x7)
-		v14 = p.AttachCaptures(v13, scope450, []any{k9}, x7, p.Pos, false)
+		v13 = p.ScopeValue(sh4, any(v12), x7)
+		v14 = p.AttachCaptures(v13, scope450, []any{any(k9)}, x7, p.Pos, false)
 		if x5 {
 			p.SkipValue(v14)
 		} else {
@@ -22270,7 +24257,7 @@ func i256(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_block_line"
 	{
-		var tr184 any
+		var tr183 *types.SourceComment
 		{
 			ti1, tf1 := c.P.ActionItems("foldl", k1)
 			if tf1 != nil {
@@ -22297,23 +24284,22 @@ func i256(p *rt.TParser) (any, bool) {
 				tv10 := tv9
 				ta2 = tv10
 			}
-			tv11 := tmk_SourceComment(c, true, ta2)
-			tr184 = tv11
+			tr183 = tnewc_SourceComment(c, ta2)
 		}
-		v = tr184
+		v = tr183
 	}
 	p.DropCreated(c.Cbase)
 	p.Depth--
 	return v, true
 }
 
-func s257(p *rt.TParser) (any, bool) {
+func s257(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
 	}
 	var start, rec, x1, x2 int
-	var v, v3, v7, v9 any
+	var v, v3, v7, v9 *types.SourceComment
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	p.Enter()
@@ -22341,9 +24327,6 @@ L8:
 	goto fail
 L4:
 	v = v3
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
-	}
 	p.Depth--
 	return v, true
 fail:
@@ -22353,7 +24336,7 @@ fail:
 }
 
 // rule source_nested_piece
-func u258(p *rt.TParser) (any, bool) {
+func u258(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -22366,9 +24349,9 @@ func u258(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i258(p *rt.TParser) (any, bool) {
+func i258(p *rt.TParser) (*types.SourceComment, bool) {
 	var start int
-	var v, k1, v3 any
+	var v, k1, v3 *types.SourceComment
 	var c *rt.TActCtx
 	var ok bool
 	start = p.Pos
@@ -22380,9 +24363,9 @@ func i258(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_nested_piece"
 	{
-		var tr185 any
+		var tr184 *types.SourceComment
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k1, "Text", "Text")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k1), "Text", "Text")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -22394,10 +24377,9 @@ func i258(p *rt.TParser) (any, bool) {
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4 := tmk_SourceComment(c, true, tv3)
-			tr185 = tv4
+			tr184 = tnewc_SourceComment(c, tv3)
 		}
-		v = tr185
+		v = tr184
 	}
 	p.DropCreated(c.Cbase)
 	p.Depth--
@@ -22408,7 +24390,7 @@ fail:
 }
 
 // rule source_character_piece
-func u259(p *rt.TParser) (any, bool) {
+func u259(p *rt.TParser) (*types.SourceComment, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i259(p)
@@ -22418,10 +24400,11 @@ func u259(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i259(p *rt.TParser) (any, bool) {
+func i259(p *rt.TParser) (*types.SourceComment, bool) {
 	var start, x3, x4, x5, x7, x8, size int
-	var v, k1, v15 any
+	var v *types.SourceComment
 	var c *rt.TActCtx
+	var k1, v15 any
 	var ok bool
 	start = p.Pos
 	x3 = p.Pos
@@ -22495,16 +24478,15 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_character_piece"
 	{
-		var tr186 any
+		var tr185 *types.SourceComment
 		{
 			ts1, tf1 := c.P.ActionText(k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := tmk_SourceComment(c, true, any(ts1))
-			tr186 = tv2
+			tr185 = tnewc_SourceComment(c, any(ts1))
 		}
-		v = tr186
+		v = tr185
 	}
 	return v, true
 fail:
@@ -22580,16 +24562,17 @@ func u264(p *rt.TParser) (any, bool) {
 
 func i264(p *rt.TParser) (any, bool) {
 	var start, x3, x4, x10, x11, x15, x16, x18, x19, x22, x24, x25, x30, x38, x48, x49 int
-	var v, k1, v5, v8, k13, k20, x26, v27, v33, v34, v35, v41, v42, v43, v46, v51, v52, v53, v54 any
+	var v, k1, v5, k13, k20, x26, v27, v34, v35, v42, v43, v51, v52, v53, v54 any
 	var c *rt.TActCtx
 	var ok bool
+	var v8, v33, v41, v46 *types.CommentGap
 	var x23, x31, x39 []any
 	start = p.Pos
 	x3, x4 = p.Pos, len(p.Recovered)
 	if v8, ok = u271(p); !ok {
 		goto L6
 	}
-	v5 = v8
+	v5 = any(v8)
 	goto L7
 L6:
 	p.Restore(x3, x4)
@@ -22631,8 +24614,8 @@ L7:
 		if v33, ok = u274(p); !ok {
 			goto L29
 		}
-		k20 = v33
-		x31 = append(x31, v33)
+		k20 = any(v33)
+		x31 = append(x31, any(v33))
 		v34 = p.NewNodeOrdinary("tuple", x30, p.Pos, x31, false)
 		v35, _ = p.ShapeSingle(sh9, v34, x24)
 		v27 = v35
@@ -22658,8 +24641,8 @@ L7:
 		if v41, ok = u273(p); !ok {
 			goto L37
 		}
-		k20 = v41
-		x39 = append(x39, v41)
+		k20 = any(v41)
+		x39 = append(x39, any(v41))
 		v42 = p.NewNodeOrdinary("tuple", x38, p.Pos, x39, false)
 		v43, _ = p.ShapeSingle(sh9, v42, x24)
 		v27 = v43
@@ -22671,8 +24654,8 @@ L7:
 		if v46, ok = u272(p); !ok {
 			goto L44
 		}
-		k20 = v46
-		v27 = v46
+		k20 = any(v46)
+		v27 = any(v46)
 		goto L28
 	L44:
 		p.Restore(x24, x25)
@@ -22717,7 +24700,7 @@ L7:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_gaps"
 	{
-		var tr187 any
+		var tr186 any
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPush(c, "list", k1)
@@ -22790,9 +24773,9 @@ L7:
 			if !c.P.ActionConforms(fieldType5, tc32) {
 				c.ActionRaise(c.ActionCastFailed(tc32, fieldType5, 0, 0))
 			}
-			tr187 = tc32
+			tr186 = tc32
 		}
-		v = tr187
+		v = tr186
 	}
 	v = c.Finish(v)
 	return v, true
@@ -22801,7 +24784,7 @@ fail:
 }
 
 // rule source_gap_head
-func u271(p *rt.TParser) (any, bool) {
+func u271(p *rt.TParser) (*types.CommentGap, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i271(p)
@@ -22811,11 +24794,12 @@ func u271(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i271(p *rt.TParser) (any, bool) {
+func i271(p *rt.TParser) (*types.CommentGap, bool) {
 	var start, x1, x4, x9, x10 int
-	var v, k7, v11, v14, v16 any
+	var v *types.CommentGap
 	var c *rt.TActCtx
 	var ok bool
+	var k7, v11, v14, v16 *types.SourceBoundary
 	start = p.Pos
 	if p.Pos != 0 {
 		p.Expect(p.Pos, rt.IdBeginInput)
@@ -22871,27 +24855,26 @@ L6:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_gap_head"
 	{
-		var tr188 any
+		var tr187 *types.CommentGap
 		{
 			tm1 := len(c.P.KidStack)
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk2 := c.P.Kids(tm1)
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k7, "Leading", "Leading")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k7), "Leading", "Leading")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, k7, "Detached", "Detached")
+			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, any(k7), "Detached", "Detached")
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, k7, "HasNext", "HasNext")
+			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, any(k7), "HasNext", "HasNext")
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6 := tmk_CommentGap(c, true, any(c.P.ActionHull(c, false, tk2)), any(false), tv3, tv4, tv5)
-			tr188 = tv6
+			tr187 = tnewc_CommentGap(c, any(c.P.ActionHull(c, false, tk2)), any(false), tv3, tv4, tv5)
 		}
-		v = tr188
+		v = tr187
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -22900,7 +24883,7 @@ fail:
 }
 
 // rule source_gap
-func u272(p *rt.TParser) (any, bool) {
+func u272(p *rt.TParser) (*types.CommentGap, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i272(p)
@@ -22910,11 +24893,14 @@ func u272(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i272(p *rt.TParser) (any, bool) {
+func i272(p *rt.TParser) (*types.CommentGap, bool) {
 	var start, x1, x4, x9, x10, x19, x20 int
-	var v, k7, v11, v14, v16, k17, v21, v24 any
+	var v *types.CommentGap
 	var c *rt.TActCtx
 	var ok bool
+	var k7, v11, v14, v16 *types.SourceBoundary
+	var k17, v21 any
+	var v24 *types.GapFlag
 	start = p.Pos
 	x1 = p.Pos
 	p.Silent++
@@ -22964,7 +24950,7 @@ L6:
 	if v24, ok = u275(p); !ok {
 		goto L22
 	}
-	v21 = v24
+	v21 = any(v24)
 	goto L23
 L22:
 	p.Restore(x19, x20)
@@ -22977,9 +24963,9 @@ L23:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_gap"
 	{
-		var tr189 any
+		var tr188 *types.CommentGap
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k7, "Trailing", "Trailing")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k7), "Trailing", "Trailing")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -22987,22 +24973,21 @@ L23:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k7, "Leading", "Leading")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k7), "Leading", "Leading")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, k7, "Detached", "Detached")
+			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, any(k7), "Detached", "Detached")
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, k7, "HasNext", "HasNext")
+			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, any(k7), "HasNext", "HasNext")
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6 := tmk_CommentGap(c, true, tv1, tv2, tv3, tv4, tv5)
-			tr189 = tv6
+			tr188 = tnewc_CommentGap(c, tv1, tv2, tv3, tv4, tv5)
 		}
-		v = tr189
+		v = tr188
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -23011,7 +24996,7 @@ fail:
 }
 
 // rule source_open_gap
-func u273(p *rt.TParser) (any, bool) {
+func u273(p *rt.TParser) (*types.CommentGap, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i273(p)
@@ -23021,11 +25006,14 @@ func u273(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i273(p *rt.TParser) (any, bool) {
+func i273(p *rt.TParser) (*types.CommentGap, bool) {
 	var start, x1, x4, x9, x10, x19, x20 int
-	var v, k7, v11, v14, v16, k17, v21, v24 any
+	var v *types.CommentGap
 	var c *rt.TActCtx
 	var ok bool
+	var k7, v11, v14, v16 *types.SourceBoundary
+	var k17, v21 any
+	var v24 *types.GapFlag
 	start = p.Pos
 	x1 = p.Pos
 	p.Silent++
@@ -23075,7 +25063,7 @@ L6:
 	if v24, ok = u275(p); !ok {
 		goto L22
 	}
-	v21 = v24
+	v21 = any(v24)
 	goto L23
 L22:
 	p.Restore(x19, x20)
@@ -23088,9 +25076,9 @@ L23:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_open_gap"
 	{
-		var tr190 any
+		var tr189 *types.CommentGap
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k7, "Trailing", "Trailing")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k7), "Trailing", "Trailing")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -23098,22 +25086,21 @@ L23:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k7, "Leading", "Leading")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k7), "Leading", "Leading")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, k7, "Detached", "Detached")
+			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, any(k7), "Detached", "Detached")
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, k7, "HasNext", "HasNext")
+			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, any(k7), "HasNext", "HasNext")
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6 := tmk_CommentGap(c, true, tv1, tv2, tv3, tv4, tv5)
-			tr190 = tv6
+			tr189 = tnewc_CommentGap(c, tv1, tv2, tv3, tv4, tv5)
 		}
-		v = tr190
+		v = tr189
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -23122,7 +25109,7 @@ fail:
 }
 
 // rule source_delimiter_gap
-func u274(p *rt.TParser) (any, bool) {
+func u274(p *rt.TParser) (*types.CommentGap, bool) {
 	p.Units++
 	start, rec := p.Pos, len(p.Recovered)
 	v, ok := i274(p)
@@ -23132,11 +25119,14 @@ func u274(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i274(p *rt.TParser) (any, bool) {
+func i274(p *rt.TParser) (*types.CommentGap, bool) {
 	var start, x1, x4, x9, x10, x19, x20 int
-	var v, k7, v11, v14, v16, k17, v21, v24 any
+	var v *types.CommentGap
 	var c *rt.TActCtx
 	var ok bool
+	var k7, v11, v14, v16 *types.SourceBoundary
+	var k17, v21 any
+	var v24 *types.GapFlag
 	start = p.Pos
 	x1 = p.Pos
 	p.Silent++
@@ -23186,7 +25176,7 @@ L6:
 	if v24, ok = u275(p); !ok {
 		goto L22
 	}
-	v21 = v24
+	v21 = any(v24)
 	goto L23
 L22:
 	p.Restore(x19, x20)
@@ -23199,9 +25189,9 @@ L23:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "source_delimiter_gap"
 	{
-		var tr191 any
+		var tr190 *types.CommentGap
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, k7, "Trailing", "Trailing")
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberField, any(k7), "Trailing", "Trailing")
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
@@ -23209,22 +25199,21 @@ L23:
 			if tf2 != nil {
 				c.ActionRaise(tf2)
 			}
-			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, k7, "Leading", "Leading")
+			tv3, tf3 := c.P.ActionMember(c, rt.MemberField, any(k7), "Leading", "Leading")
 			if tf3 != nil {
 				c.ActionRaise(tf3)
 			}
-			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, k7, "Detached", "Detached")
+			tv4, tf4 := c.P.ActionMember(c, rt.MemberField, any(k7), "Detached", "Detached")
 			if tf4 != nil {
 				c.ActionRaise(tf4)
 			}
-			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, k7, "HasNext", "HasNext")
+			tv5, tf5 := c.P.ActionMember(c, rt.MemberField, any(k7), "HasNext", "HasNext")
 			if tf5 != nil {
 				c.ActionRaise(tf5)
 			}
-			tv6 := tmk_CommentGap(c, true, tv1, tv2, tv3, tv4, tv5)
-			tr191 = tv6
+			tr190 = tnewc_CommentGap(c, tv1, tv2, tv3, tv4, tv5)
 		}
-		v = tr191
+		v = tr190
 	}
 	p.DropCreated(c.Cbase)
 	return v, true
@@ -23233,18 +25222,30 @@ fail:
 }
 
 // rule source_gap_flag
-func u275(p *rt.TParser) (any, bool) {
+func u275(p *rt.TParser) (*types.GapFlag, bool) {
 	p.Units++
 	if !p.FirstCall(rules[275]) {
-		return p.CallMemo(trules[275], inv275)
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[275], &st); hit {
+			if !ok {
+				return nil, false
+			}
+			return v.(*types.GapFlag), true
+		}
+		v, ok := inv275(p)
+		if !ok {
+			p.CallMemoEnd(trules[275], &st, nil, false)
+			return nil, false
+		}
+		p.CallMemoEnd(trules[275], &st, v, true)
+		return v, true
 	}
 	return inv275(p)
 }
 
-func inv275(p *rt.TParser) (any, bool) {
+func inv275(p *rt.TParser) (*types.GapFlag, bool) {
 	var start, rec, x1 int
-	var v any
-	var c *rt.TActCtx
+	var v *types.GapFlag
 	var ok bool
 	start, rec = p.Pos, len(p.Recovered)
 	x1 = p.Pos
@@ -23263,15 +25264,12 @@ L2:
 	p.Pos = x1
 	goto fail
 L3:
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "source_gap_flag"
 	{
-		var tr192 any
+		var tr191 *types.GapFlag
 		{
-			tv1 := tmk_GapFlag(c, true)
-			tr192 = tv1
+			tr191 = tnew_GapFlag(p, p.At(start), p.At(p.Pos))
 		}
-		v = tr192
+		v = tr191
 	}
 	return v, true
 fail:

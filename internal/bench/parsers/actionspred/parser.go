@@ -111,6 +111,23 @@ func tmk_Line(c *rt.TActCtx, final bool, f0 any) any {
 	return c.MadeOf(v, f0)
 }
 
+func tnew_s1_Doc(p *rt.TParser, start int32, f0 []*types.Line, end int32) *types.Doc {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tDoc)
+	v.Lines = f0
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnewc_Line(c *rt.TActCtx, f0 any) *types.Line {
+	a := c.P.Ext.(*tslabs)
+	v := rt.Alloc(&a.tLine)
+	v.N = astInt(f0)
+	s, e := c.Range()
+	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+	return v
+}
+
 func convList0(a *tslabs, v any) []*types.Line {
 	a.spend()
 	if v == nil {
@@ -137,6 +154,31 @@ type tslabs struct {
 	pubMatch       rt.Chunk[rt.TNode[string]]
 	pubMatchV      rt.Chunk[rt.TValue[string]]
 	convList0Chunk rt.Chunk[*types.Line]
+	tstacks
+	kept *tstacks
+}
+
+type tstacks struct {
+	convList0Stack rt.Stack[*types.Line]
+}
+
+var _ rt.StackSet = (*tslabs)(nil)
+
+func (a *tslabs) LendStacks(kept any) {
+	if k, ok := kept.(*tstacks); ok {
+		a.kept, a.tstacks = k, *k
+	}
+}
+
+func (a *tslabs) KeepStacks(b *rt.StackBudget) any {
+	a.convList0Stack.Keep(b)
+	k := a.kept
+	if k == nil {
+		k = new(tstacks)
+	}
+	*k = a.tstacks
+	a.kept, a.tstacks = nil, tstacks{}
+	return k
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -166,6 +208,8 @@ func (a *tslabs) spend() {
 		a.control.Check()
 	}
 }
+
+func (a *tslabs) HeldBytes() uint64 { return a.convList0Stack.MemoryBytes() }
 
 func (a *tslabs) MemoryBytes() uint64 {
 	return a.pubMatch.MemoryBytes() + a.pubMatchV.MemoryBytes() + a.tDoc.MemoryBytes() + a.tLine.MemoryBytes() + a.convList0Chunk.MemoryBytes()
@@ -303,7 +347,7 @@ func init() {
 	sxirRecGrammar.Share(sxirGrammar)
 	trules = rt.NewTRules(rules)
 	defer tinit()
-	trules[0].Entry = u0
+	trules[0].Entry = u0Boxed
 }
 
 func e1(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -806,8 +850,16 @@ func q2(p *rt.Parser) (*rt.StoredNode, bool) {
 
 var trules []*rt.TRule
 
+func u0Boxed(p *rt.TParser) (any, bool) {
+	v, ok := u0(p)
+	if !ok {
+		return nil, false
+	}
+	return v, true
+}
+
 // rule main
-func u0(p *rt.TParser) (any, bool) {
+func u0(p *rt.TParser) (*types.Doc, bool) {
 	p.Units++
 	start := p.Pos
 	v, ok := i0(p)
@@ -817,13 +869,16 @@ func u0(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i0(p *rt.TParser) (any, bool) {
-	var start, x3, x4, x6 int
-	var v, k1, v8, v9, v10 any
-	var c *rt.TActCtx
+func i0(p *rt.TParser) (*types.Doc, bool) {
+	var start, x6, lm2 int
+	var v *types.Doc
 	var ok bool
+	var v8 *types.Line
+	var ls1 *tslabs
+	var lr3 rt.StackRange
 	start = p.Pos
-	x3, x4 = p.Pos, len(p.KidStack)
+	ls1 = p.Ext.(*tslabs)
+	lm2 = ls1.convList0Stack.Len()
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -832,8 +887,7 @@ func i0(p *rt.TParser) (any, bool) {
 		if v8, ok = u1(p); !ok {
 			goto L7
 		}
-		v9 = v8
-		p.PushKid(v9)
+		ls1.convList0Stack.Push(v8)
 		if p.Pos == x6 {
 			break
 		}
@@ -842,34 +896,28 @@ func i0(p *rt.TParser) (any, bool) {
 		p.Pos = x6
 		break
 	}
-	v10 = p.NewNodeOrdinary("list", x3, p.Pos, p.Kids(x4), false)
-	k1 = v10
+	lr3 = rt.StackRange{Start: lm2, End: ls1.convList0Stack.Len()}
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
+		ls1.convList0Stack.CutHeld(p, lm2)
 		goto fail
 	}
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "main"
 	{
-		var tr10 any
+		var tr10 *types.Doc
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberValue, k1, "Value", "Value")
-			if tf1 != nil {
-				c.ActionRaise(tf1)
-			}
-			tv2 := tmk_Doc(c, true, tv1)
-			tr10 = tv2
+			tp_ls := lr3
+			tr10 = tnew_s1_Doc(p, p.At(start), ls1.convList0Stack.Take(rt.AllocSlice(&ls1.convList0Chunk, tp_ls.Len()), tp_ls.Start), p.At(p.Pos))
 		}
 		v = tr10
 	}
-	p.DropCreated(c.Cbase)
+	ls1.convList0Stack.CutHeld(p, lm2)
 	return v, true
 fail:
 	return nil, false
 }
 
 // rule line
-func u1(p *rt.TParser) (any, bool) {
+func u1(p *rt.TParser) (*types.Line, bool) {
 	p.Units++
 	start := p.Pos
 	v, ok := i1(p)
@@ -879,10 +927,11 @@ func u1(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i1(p *rt.TParser) (any, bool) {
+func i1(p *rt.TParser) (*types.Line, bool) {
 	var start, x3, x4, x6, x7 int
-	var v, k1, v9, v10, v11 any
+	var v *types.Line
 	var c *rt.TActCtx
+	var k1, v9, v10, v11 any
 	var x5, ok bool
 	start = p.Pos
 	x3, x4 = p.Pos, len(p.KidStack)
@@ -1020,14 +1069,13 @@ func i1(p *rt.TParser) (any, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "line"
 	{
-		var tr15 any
+		var tr15 *types.Line
 		{
 			tv1, tf1 := c.P.ActionLength(k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tv2 := tmk_Line(c, true, tv1)
-			tr15 = tv2
+			tr15 = tnewc_Line(c, tv1)
 		}
 		v = tr15
 	}

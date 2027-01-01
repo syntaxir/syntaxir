@@ -124,14 +124,99 @@ func tmk_Record(c *rt.TActCtx, final bool, f0 any) any {
 	return c.MadeOf(v, f0)
 }
 
-func tmk_e1_Record(c *rt.TActCtx, f0 []any) any {
-	a := c.P.Ext.(*tslabs)
-	v := rt.Alloc(&a.tRecord)
-	a.spend()
-	v.Fields = convList1e(a, f0)
-	s, e := c.Range()
-	v.Span = sxirinput.Span{Start: int32(s), End: int32(e)}
+func tnew_s1_File(p *rt.TParser, start int32, f0 []*types.Record, end int32) *types.File {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tFile)
+	v.Records = f0
+	v.Span = sxirinput.Span{Start: start, End: end}
 	return v
+}
+
+func tnew_s1_Record(p *rt.TParser, start int32, f0 []*types.Field, end int32) *types.Record {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tRecord)
+	v.Fields = f0
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+type tstr struct {
+	start, end int
+	c          *rt.TMatch
+}
+
+func tstr_Field(p *rt.TParser, o tstr) *types.Field {
+	if o.c != nil {
+		return rt.TMatchAs[types.Field](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Field](v)
+}
+
+func tbox_Field(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[1]
+	return m
+}
+
+func toff_Field(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Field(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Field(start, end int, p *rt.TParser) tstr {
+	return tcell_Field(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Field(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[1]
+	return tstr{c: m}
+}
+
+type tstrElem struct {
+	start, end int32
+	c          *rt.TMatch
+}
+
+func tstrElemOf(v any, typ uint16) tstrElem {
+	if c, _ := v.(*rt.TMatch); c != nil && (typ == 0 || c.Nt == typ) {
+		return tstrElem{c: c}
+	}
+	return tstrElem{start: -1}
+}
+
+func convList1Take(p *rt.TParser, out []*types.Field, start int) []*types.Field {
+	a := p.Ext.(*tslabs)
+	elems := a.convList1Stack.From(start, len(out))
+	if p.Stream != nil {
+		for i := range elems {
+			if c := elems[i].c; c != nil {
+				out[i] = rt.TMatchAs[types.Field](a, c)
+			}
+		}
+		return out
+	}
+	for i := range elems {
+		e := &elems[i]
+		if e.c != nil {
+			out[i] = tstr_Field(p, tstr{c: e.c})
+		} else if e.start >= 0 {
+			v := a.TAllocMatch()
+			v.Value = p.Text(int(e.start), int(e.end))
+			v.Span = sxirinput.Span{Start: p.At(int(e.start)), End: p.At(int(e.end))}
+			out[i] = rt.TNodeAs[types.Field](v)
+		}
+	}
+	return out
 }
 
 func convList0(a *tslabs, v any) []*types.Record {
@@ -160,12 +245,8 @@ func convList1(a *tslabs, v any) []*types.Field {
 	if n == nil {
 		return []*types.Field{}
 	}
-	return convList1e(a, n.Kids)
-}
-
-func convList1e(a *tslabs, kids []any) []*types.Field {
-	out := rt.AllocSlice(&a.convList1Chunk, len(kids))
-	for i, c := range kids {
+	out := rt.AllocSlice(&a.convList1Chunk, len(n.Kids))
+	for i, c := range n.Kids {
 		a.spend()
 		out[i] = conv0(a, c)
 	}
@@ -191,6 +272,33 @@ type tslabs struct {
 	pubMatchV      rt.Chunk[rt.TValue[string]]
 	convList0Chunk rt.Chunk[*types.Record]
 	convList1Chunk rt.Chunk[*types.Field]
+	tstacks
+	kept *tstacks
+}
+
+type tstacks struct {
+	convList0Stack rt.Stack[*types.Record]
+	convList1Stack rt.Stack[tstrElem]
+}
+
+var _ rt.StackSet = (*tslabs)(nil)
+
+func (a *tslabs) LendStacks(kept any) {
+	if k, ok := kept.(*tstacks); ok {
+		a.kept, a.tstacks = k, *k
+	}
+}
+
+func (a *tslabs) KeepStacks(b *rt.StackBudget) any {
+	a.convList0Stack.Keep(b)
+	a.convList1Stack.Keep(b)
+	k := a.kept
+	if k == nil {
+		k = new(tstacks)
+	}
+	*k = a.tstacks
+	a.kept, a.tstacks = nil, tstacks{}
+	return k
 }
 
 func (a *tslabs) SetBudgetControl(c *rt.BudgetControl) { a.control = c }
@@ -219,6 +327,10 @@ func (a *tslabs) spend() {
 	if a.steps%256 == 0 {
 		a.control.Check()
 	}
+}
+
+func (a *tslabs) HeldBytes() uint64 {
+	return a.convList0Stack.MemoryBytes() + a.convList1Stack.MemoryBytes()
 }
 
 func (a *tslabs) MemoryBytes() uint64 {
@@ -371,7 +483,7 @@ func init() {
 	sxirRecGrammar.Share(sxirGrammar)
 	trules = rt.NewTRules(rules)
 	defer tinit()
-	trules[0].Entry = u0
+	trules[0].Entry = u0Boxed
 }
 
 func e2(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -1312,8 +1424,16 @@ fail:
 
 var trules []*rt.TRule
 
+func u0Boxed(p *rt.TParser) (any, bool) {
+	v, ok := u0(p)
+	if !ok {
+		return nil, false
+	}
+	return v, true
+}
+
 // rule main
-func u0(p *rt.TParser) (any, bool) {
+func u0(p *rt.TParser) (*types.File, bool) {
 	p.Units++
 	start := p.Pos
 	v, ok := i0(p)
@@ -1323,15 +1443,14 @@ func u0(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i0(p *rt.TParser) (any, bool) {
-	var start, x1, x3, x8, x9, x11 int
-	var v, k6, v13, v14, v15 any
-	var c *rt.TActCtx
-	var x2 []any
+func i0(p *rt.TParser) (*types.File, bool) {
+	var start, x3, x11, lm2 int
+	var v *types.File
 	var ok bool
+	var v13 *types.Record
+	var ls1 *tslabs
+	var lr3 rt.StackRange
 	start = p.Pos
-	x1 = p.Pos
-	x2 = p.NewVals(1)[:0]
 	x3 = p.Pos
 	if p.Pos+3 <= len(p.Src) && p.Src[p.Pos:p.Pos+3] == "\ufeff" {
 		p.Pos += 3
@@ -1346,7 +1465,8 @@ func i0(p *rt.TParser) (any, bool) {
 L4:
 	p.Pos = x3
 L5:
-	x8, x9 = p.Pos, len(p.KidStack)
+	ls1 = p.Ext.(*tslabs)
+	lm2 = ls1.convList0Stack.Len()
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
@@ -1355,8 +1475,7 @@ L5:
 		if v13, ok = u1(p); !ok {
 			goto L12
 		}
-		v14 = v13
-		p.PushKid(v14)
+		ls1.convList0Stack.Push(v13)
 		if p.Pos == x11 {
 			break
 		}
@@ -1365,36 +1484,28 @@ L5:
 		p.Pos = x11
 		break
 	}
-	v15 = p.NewNodeOrdinary("list", x8, p.Pos, p.Kids(x9), false)
-	k6 = v15
-	x2 = append(x2, v15)
+	lr3 = rt.StackRange{Start: lm2, End: ls1.convList0Stack.Len()}
 	if !p.AtEndOrdinary() {
 		p.Expect(p.Pos, rt.IdEndInput)
+		ls1.convList0Stack.CutHeld(p, lm2)
 		goto fail
 	}
-	_ = p.NewNodeOrdinary("tuple", x1, p.Pos, x2, false)
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "main"
 	{
-		var tr2 any
+		var tr2 *types.File
 		{
-			tv1, tf1 := c.P.ActionMember(c, rt.MemberValue, k6, "Value", "Value")
-			if tf1 != nil {
-				c.ActionRaise(tf1)
-			}
-			tv2 := tmk_File(c, true, tv1)
-			tr2 = tv2
+			tp_rs := lr3
+			tr2 = tnew_s1_File(p, p.At(start), ls1.convList0Stack.Take(rt.AllocSlice(&ls1.convList0Chunk, tp_rs.Len()), tp_rs.Start), p.At(p.Pos))
 		}
 		v = tr2
 	}
-	p.DropCreated(c.Cbase)
+	ls1.convList0Stack.CutHeld(p, lm2)
 	return v, true
 fail:
 	return nil, false
 }
 
 // rule record
-func u1(p *rt.TParser) (any, bool) {
+func u1(p *rt.TParser) (*types.Record, bool) {
 	p.Units++
 	start := p.Pos
 	v, ok := i1(p)
@@ -1404,11 +1515,13 @@ func u1(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i1(p *rt.TParser) (any, bool) {
-	var start, x1, x7, x8, x10 int
-	var v, k3, v5, k6, k11, v14, v15 any
-	var c *rt.TActCtx
+func i1(p *rt.TParser) (*types.Record, bool) {
+	var start, x1, x10, lm2, lm4 int
+	var v *types.Record
 	var ok bool
+	var v5, v14 tstr
+	var ls1 *tslabs
+	var lr3, lr5 rt.StackRange
 	start = p.Pos
 	x1 = p.Pos
 	p.Silent++
@@ -1428,14 +1541,16 @@ L2:
 	if v5, ok = s2(p); !ok {
 		goto fail
 	}
-	k3 = v5
-	x7, x8, _ = p.Pos, len(p.KidStack), 0
+	ls1 = p.Ext.(*tslabs)
+	lm2 = ls1.convList1Stack.Len()
+	ls1.convList1Stack.Push(tstrElem{int32(v5.start), int32(v5.end), v5.c})
+	lr3 = rt.StackRange{Start: lm2, End: ls1.convList1Stack.Len()}
+	lm4 = ls1.convList1Stack.Len()
 	for {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
 		x10 = p.Pos
-		k11 = nil
 		if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 44 {
 			p.Pos++
 			p.Units += 1
@@ -1448,8 +1563,7 @@ L2:
 		if v14, ok = s2(p); !ok {
 			goto L12
 		}
-		k11 = v14
-		p.PushKid(k11)
+		ls1.convList1Stack.Push(tstrElem{int32(v14.start), int32(v14.end), v14.c})
 		if p.Pos == x10 {
 			break
 		}
@@ -1458,42 +1572,32 @@ L2:
 		p.Pos = x10
 		break
 	}
-	v15 = p.NewNodeOrdinary("list", x7, p.Pos, p.Kids(x8), false)
-	k6 = v15
+	lr5 = rt.StackRange{Start: lm4, End: ls1.convList1Stack.Len()}
 	if _, ok = s4(p); !ok {
+		ls1.convList1Stack.CutHeld(p, lm2)
 		goto fail
 	}
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "record"
 	{
-		var tr3 any
+		var tr3 *types.Record
 		{
-			tm1 := len(c.P.KidStack)
-			tf2 := c.P.ActionPush(c, "list", k3)
-			if tf2 != nil {
-				c.ActionRaise(tf2)
-			}
-			c.P.UnitsSized(1)
-			c.P.UnitsOfItems(k6, 2)
-			tf3 := c.P.ActionPushItems(c, "concat", k6)
-			if tf3 != nil {
-				c.ActionRaise(tf3)
-			}
-			c.P.UnitsSized(len(c.P.KidStack) - tm1)
-			tk4 := c.P.Kids(tm1)
-			tv5 := tmk_e1_Record(c, tk4)
-			tr3 = tv5
+			tp_first := lr3
+			tp_rest := lr5
+			p.UnitsSized(1)
+			p.UnitsSized(2 * tp_rest.Len())
+			p.UnitsSized(1 + tp_rest.Len())
+			tr3 = tnew_s1_Record(p, p.At(start), convList1Take(p, rt.AllocSlice(&ls1.convList1Chunk, tp_rest.End-tp_first.Start), tp_first.Start), p.At(p.Pos))
 		}
 		v = tr3
 	}
+	ls1.convList1Stack.CutHeld(p, lm2)
 	return v, true
 fail:
 	return nil, false
 }
 
-func s2(p *rt.TParser) (any, bool) {
+func s2(p *rt.TParser) (tstr, bool) {
 	p.Units++
-	var v, v28, bv any
+	var v tstr
 	var x1, x2, size, x6, x7, x9, x11, x13, x14, x16, x17, x19, x21, x23, x26, x27 int
 	var ok, x8, x18 bool
 	var ch rune
@@ -1731,13 +1835,10 @@ L4:
 	}
 	goto L3
 L3:
-	v28 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v28)
-	v = v28
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Field(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[2], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 }
 

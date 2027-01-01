@@ -127,6 +127,48 @@ func tmk_Unary(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	return c.MadeOf(v, f0, f1)
 }
 
+type tstr struct {
+	start, end int
+	c          *rt.TMatch
+}
+
+func tstr_Number(p *rt.TParser, o tstr) *types.Number {
+	if o.c != nil {
+		return rt.TMatchAs[types.Number](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Number](v)
+}
+
+func tbox_Number(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[1]
+	return m
+}
+
+func toff_Number(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Number(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Number(start, end int, p *rt.TParser) tstr {
+	return tcell_Number(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Number(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[1]
+	return tstr{c: m}
+}
+
 func conv0(a *tslabs, v any) types.Expr {
 	switch x := v.(type) {
 	case *types.Binary:
@@ -2325,9 +2367,10 @@ func u9(p *rt.TParser) (any, bool) {
 
 func i9(p *rt.TParser) (any, bool) {
 	var start, x3 int
-	var v, k1, v4, v7, v10 any
+	var v, k1, v4, v10 any
 	var c *rt.TActCtx
 	var ok bool
+	var v7 tstr
 	start = p.Pos
 	p.Enter()
 	if _, ok = s13(p); !ok {
@@ -2337,7 +2380,7 @@ func i9(p *rt.TParser) (any, bool) {
 	if v7, ok = s11(p); !ok {
 		goto L6
 	}
-	v4 = v7
+	v4 = tbox_Number(p, v7)
 	goto L5
 L6:
 	p.Pos = x3
@@ -2437,10 +2480,10 @@ fail:
 	return nil, false
 }
 
-func s11(p *rt.TParser) (any, bool) {
+func s11(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, x1, size, x2, x3, x4, x7, x8 int
-	var v, v9, bv any
+	var v tstr
 	var ch rune
 	var ok bool
 	start = p.Pos
@@ -2515,17 +2558,14 @@ func s11(p *rt.TParser) (any, bool) {
 L5:
 	p.Pos = x4
 L6:
-	v9 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v9)
-	v = v9
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Number(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[11], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Pos = start
-	return nil, false
+	return tstr{}, false
 }
 
 func s13(p *rt.TParser) (any, bool) {
