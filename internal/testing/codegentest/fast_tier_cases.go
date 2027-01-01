@@ -37,6 +37,7 @@ const (
 	fastBinding   = "binding"
 	fastVariable  = "variable"
 	fastCut       = "#cut"
+	fastRecover   = "#recover"
 	fastMissing   = "#missing"
 	fastLeft      = "left recursion"
 	fastOperators = "Operators Rule"
@@ -415,6 +416,10 @@ rule main = "a" #cut x:"b" {text($x) == "b"} $$ / "c" $$
 rule main = x:"a" {text($x) == "a"} semi $$
 rule semi = ";" #missing
 `, Inputs: []string{"a;", "a"}}, Exact: []string{fastMissing}},
+		{Case: Case{Name: "recovery", Src: `@start
+rule main = (stmt ";")* $$
+rule stmt = ("a" "b") #recover(skip=[^;]*)
+`, Inputs: []string{"", "ab;", "ab;a;ab;", "a", "x;"}}, Exact: []string{fastRecover}},
 		{Case: Case{Name: "Operators Rule", Src: CalcOps, Inputs: calcInputs}, Exact: []string{fastOperators}},
 	}
 }

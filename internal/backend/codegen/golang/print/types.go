@@ -199,7 +199,11 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 			newConv = "\t\ta := &astConv{control: c}\n"
 		}
 		returnResult := t.returnConverted("\t\t", "return %s", result)
-		fmt.Fprintf(&entries, `%sfunc ParseValue(input string, opts ...ParseOption) (%s, error) {
+		note := ""
+		if g.params.FastTier {
+			note = "//\n// ParseValue has no fast tier: it converts the nodes of the exact tier, as the typed parser cannot build every value of the grammar.\n"
+		}
+		fmt.Fprintf(&entries, `%s%sfunc ParseValue(input string, opts ...ParseOption) (%s, error) {
  convert := func(n *StoredNode, c *BudgetControl, err error) %s {
 %s%s }
  o, err := ResolveOptions(sxirGrammar, opts)
@@ -207,7 +211,7 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
  return RunParseConverted(rules[%d], input, o, convert)
 }
 
-`, doc, t.goType(st), t.goType(st), newConv, returnResult, start.ID)
+`, doc, note, t.goType(st), t.goType(st), newConv, returnResult, start.ID)
 		for _, f := range valueReaderForms {
 			entries.WriteString(f.doc)
 			fmt.Fprintf(&entries, `func %s(%s, opts ...ParseOption) (%s, error) {

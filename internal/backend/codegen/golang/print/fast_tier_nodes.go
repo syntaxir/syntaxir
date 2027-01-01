@@ -12,6 +12,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/middleend/execlower/execdata"
+	"syntaxir.dev/sxir/internal/middleend/fastsubset"
 	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
@@ -97,6 +98,13 @@ func fastNodeFunc(id int) string { return "fastN" + strconv.Itoa(id) }
 // fastNodes prints the fast tier of the entry point e, which runs the Node table, whose rules g.rules has
 // printed, and records its outcome in e.
 func (g *Generator) fastNodes(e *fastEntry) {
+	// The other constructs that Entry names are inside the subset of Parse or found by fastNode.
+	for _, b := range fastsubset.Analyze(g.Core()).Entry(e.start.ID).Blockers {
+		if b.Construct == fastsubset.Recover {
+			e.off = b.String()
+			return
+		}
+	}
 	var fns []*fastNode
 	e.off = g.eachFastRule(e.start.ID, func(r *common.Rule) ([]int, string) {
 		fn, why := g.fastNode(r)
@@ -385,7 +393,7 @@ func (n *fastNode) subset() {
 			return
 		}
 		if !fastNodeOps[c.Callee] && !fastNodeDrops[c.Callee] && !fastHostMoves[c.Callee] && !fastNodeReads[c.Callee] {
-			n.fail("the operation %s", strings.TrimPrefix(c.Callee, "runtime."))
+			n.fail("%s", outsideOp(c.Callee))
 			return
 		}
 		switch c.Callee {

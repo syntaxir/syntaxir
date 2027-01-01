@@ -150,16 +150,18 @@ func typedFastCases() map[string]fastTierCase {
 
 // typedFastModes are the settings of the typed parsers whose fast tiers are checked: with the registers of static
 // types, with the values of the library, with registers of values without ranges, and the first two with rule-ends and
-// the settings of the Operators Rules, which change the bodies and the calls that the tier is printed from.
+// the settings of the Operators Rules, which change the bodies and the calls that the tier is printed from. With
+// recognize the parsers also have Recognize, whose fast tier shares the package with that of ParseValue.
 var typedFastModes = []struct {
-	name string
-	opt  map[string]int
+	name      string
+	opt       map[string]int
+	recognize bool
 }{
-	{"lowered", typedLoweringOn},
-	{"library values", nil},
-	{"without ranges", map[string]int{typedlower.TypedLowering: 1, "spanless-values": 1}},
-	{"lowered, rule ends and operators", map[string]int{typedlower.TypedLowering: 1, "rule-ends": 1, "operator-line-state": 1, "returned-operators": 1}},
-	{"library values, rule ends and operators", map[string]int{"rule-ends": 1, "operator-line-state": 1, "returned-operators": 1}},
+	{name: "lowered", opt: typedLoweringOn},
+	{name: "library values, with Recognize", recognize: true},
+	{name: "without ranges", opt: map[string]int{typedlower.TypedLowering: 1, "spanless-values": 1}},
+	{name: "lowered, rule ends and operators", opt: map[string]int{typedlower.TypedLowering: 1, "rule-ends": 1, "operator-line-state": 1, "returned-operators": 1}},
+	{name: "library values, rule ends and operators", opt: map[string]int{"rule-ends": 1, "operator-line-state": 1, "returned-operators": 1}},
 }
 
 // TestTypedFastTierParity checks the fast tier of ParseValue against the exact tier (fixtureFastTier): the values
@@ -192,7 +194,9 @@ func TestTypedFastTierParity(t *testing.T) {
 	}
 	for _, m := range typedFastModes {
 		t.Run(m.name, func(t *testing.T) {
-			if failed := parseValueEntry(m.opt).run(t, cases, codegentest.LibCopy()); len(failed) > 0 {
+			e := parseValueEntry(m.opt)
+			e.opts.Recognize = m.recognize
+			if failed := e.run(t, cases, codegentest.LibCopy()); len(failed) > 0 {
 				t.Fatalf("typed fast tier fixture: %v failed", failed)
 			}
 		})
@@ -250,6 +254,51 @@ func TestTypedFastTierMutants(t *testing.T) {
 	for _, c := range cases {
 		if !slices.Contains(failed, c.name) {
 			t.Errorf("ParseValue without the lowering %s passes the parity checks", c.name)
+		}
+	}
+}
+
+// TestFastTierReasons checks that the comment of an entry point without a fast tier names the construct of the
+// grammar that is outside the subset, and not an operation of the lowering.
+func TestFastTierReasons(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	const typed = "type W = node[string]\ntype Out = { A W }\n@start\n"
+	const word = "\nrule word W = [a-z]+ #atomic"
+	nodes := ""
+	for _, c := range spanlessCases {
+		if c.cells == "none" { // the parser converts the Node tree
+			nodes = c.grammar
+		}
+	}
+	for _, c := range []struct{ name, src, recognize, parse, value string }{
+		{"recovery", typed + "rule main Out = a:word more \";\" $$ => Out{A: $a}\nrule more = (\",\" word) #recover(skip=[^;]*)" + word,
+			"#recover in rule more is", "#recover in rule more is", "#recover in rule more is"},
+		{"recovery that only another start rule reaches", strings.Replace(typed, "@start", "@start(default)", 1) + "rule main Out = a:word (\",\" word)? $$ => Out{A: $a}\n@start\nrule other = (\",\" word) #recover(skip=[^;]*) $$" + word,
+			"rule main: the mark of the errors of #recover in another rule is", "", "rule main: the mark of the errors of #recover in another rule is"},
+		{"a missing token", typed + "rule main Out = a:word semi $$ => Out{A: $a}\nrule semi = \";\" #missing" + word,
+			"#missing in rule semi", "", "#missing in rule semi"},
+		{"a cut", typed + "rule main Out = a:word #cut \";\" $$ => Out{A: $a}" + word, "#cut in rule main", "rule main: a cut is", "#cut in rule main"},
+		{"a stream", "@start\nrule main = word* #stream $$\nrule word = [a-z]+ \";\"", "", "", ""},
+		{"a line anchor", typed + "rule main Out = (^ \"#\" \"\\n\")* a:word $$ => Out{A: $a}" + word, "rule main: a line anchor is", "rule main: a line anchor is", ""},
+		{"a variable", "var n int\n" + typed + "rule main Out = {n := 1} a:word {n == 1} $$ => Out{A: $a}" + word, "variable in rule main", "rule main: a binding is", "variable in rule main"},
+		{"values that need the nodes", nodes, "", "", "it converts the nodes of the exact tier"},
+	} {
+		g, err := parseTest(c.src)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: "p", Module: "example.com/generated", Lib: common.LibImport, Types: true,
+			Recognize: true, Stream: strings.Contains(c.src, "#stream"), KeepComments: true, Opt: map[string]int{print.FastTier: 1, "rule-ends": 1}})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		code := string(codegentest.MergeGenerated(files))
+		for entry, want := range map[string]string{"Recognize": c.recognize, "Parse": c.parse, "ParseValue": c.value} {
+			got := regexp.MustCompile(`// ` + entry + ` has no fast tier: (.*)`).FindStringSubmatch(code)
+			if want == "" && got != nil || want != "" && (got == nil || !strings.HasPrefix(got[1], want)) {
+				t.Errorf("%s: the reason of %s is %q, not %q", c.name, entry, got, want)
+			}
 		}
 	}
 }

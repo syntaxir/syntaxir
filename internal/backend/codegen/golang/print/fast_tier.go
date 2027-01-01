@@ -235,6 +235,24 @@ var fastValueReads = opSet(prim.OpSkipKids, prim.OpScanKids, prim.OpShapeSingle,
 // fastDiagnostics are the operations of expectations, which count no unit and have no effect on the match.
 var fastDiagnostics = opSet(prim.OpExpect, prim.OpIsolate, prim.OpUnisolate, prim.OpMergeExpected, prim.OpMergeRenamed)
 
+// fastConstructs names the construct of the grammar that the operations outside the subsets of the fast tiers come
+// from, where neither fastsubset.Analysis.Entry nor the checks of the printers name it first. An operation that is not
+// here keeps its own name (outsideOp).
+var fastConstructs = map[string]string{
+	// Every rule of a table with recovery marks the recovered errors, also one that reaches no #recover.
+	prim.OpRecLen:   "the mark of the errors of #recover in another rule",
+	prim.OpAtAnchor: "a line anchor",
+}
+
+// outsideOp returns the reason why a function that calls the operation op, which is outside a fast tier's subset,
+// has no fast tier: the construct of the grammar that op comes from (fastConstructs), or the operation.
+func outsideOp(op string) string {
+	if construct := fastConstructs[op]; construct != "" {
+		return construct
+	}
+	return "the operation " + strings.TrimPrefix(op, "runtime.")
+}
+
 // opSet returns the set of the operations ops.
 func opSet(ops ...string) map[string]bool {
 	set := map[string]bool{}
@@ -451,7 +469,7 @@ func (g *Generator) fastFunc(r *common.Rule, sub *fastsubset.Analysis) (*fastFn,
 			return
 		}
 		if !fastOps[c.Callee] {
-			why = "the operation " + strings.TrimPrefix(c.Callee, "runtime.")
+			why = outsideOp(c.Callee)
 			return
 		}
 		switch c.Callee {
