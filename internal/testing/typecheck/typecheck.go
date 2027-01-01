@@ -21,13 +21,14 @@ import (
 )
 
 // Importer returns an importer for the packages of fset that reads the export data of each package and
-// of its dependencies from `go list -export`, run in the working directory, with its GOFLAGS. It is for
-// one type check at a time.
+// of its dependencies from `go list -export`, run in the working directory, with its GOFLAGS but
+// -mod=readonly, since a workspace refuses the -mod=mod of the tests that build generated programs. It
+// is for one type check at a time.
 func Importer(fset *token.FileSet) types.Importer {
 	exports := map[string]string{}
 	return importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
 		if exports[path] == "" {
-			out, err := childexec.Command("go", "list", "-export", "-deps", "-f", "{{.ImportPath}}\t{{.Export}}", "--", path).Output()
+			out, err := childexec.Command("go", "list", "-mod=readonly", "-export", "-deps", "-f", "{{.ImportPath}}\t{{.Export}}", "--", path).Output()
 			if err != nil {
 				if e, ok := err.(*exec.ExitError); ok {
 					return nil, fmt.Errorf("go list %s: %v: %s", path, err, e.Stderr)
