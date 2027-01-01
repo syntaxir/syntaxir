@@ -120,6 +120,32 @@ func checkRefs(t *testing.T, c *Chunked[elem], want []eref) {
 	if _, _, ok := cur.Next(); ok {
 		t.Fatal("Cursor revives after the end")
 	}
+	for i := len(want) - 1; i >= 0; i-- {
+		if x, d, ok := cur.Prev(); !ok || resolved(x, d) != want[i] {
+			t.Fatalf("Cursor element %d, backward: %v, %v", i, x, ok)
+		}
+	}
+	if e, d, ok := cur.Prev(); ok || e != nil || d != 0 {
+		t.Fatal("Cursor reads before the start")
+	}
+	// A cursor placed anywhere, also at the edges of the leaves, reads the elements on both sides of it, in any order.
+	for start := 0; start <= len(want); start += 1 + len(want)/40 {
+		at, cur := start, c.CursorAt(start)
+		for _, steps := range []int{2, -5, 4, -1} {
+			for ; steps > 0 && at < len(want); steps-- {
+				if x, d, ok := cur.Next(); !ok || resolved(x, d) != want[at] {
+					t.Fatalf("Cursor element %d after a turn: %v, %v", at, x, ok)
+				}
+				at++
+			}
+			for ; steps < 0 && at > 0; steps++ {
+				at--
+				if x, d, ok := cur.Prev(); !ok || resolved(x, d) != want[at] {
+					t.Fatalf("Cursor element %d, backward after a turn: %v, %v", at, x, ok)
+				}
+			}
+		}
+	}
 	if len(want) == 0 {
 		if c != nil && c.root != nil {
 			t.Fatal("an empty list has a root")

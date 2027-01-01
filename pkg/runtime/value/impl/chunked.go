@@ -264,60 +264,98 @@ func (n *chunkNode[N]) eachBackward(i *int, d int32, yield func(int, Ref[N]) boo
 	return true
 }
 
-// ElemCursor reads the elements of a list in order, one call at a time, in constant time per
-// element: the pull form of All, for a reader that walks a list while it does other work between
-// elements or walks two lists in step, without the coroutine switch of a pulled iterator. The zero
-// value reads no elements.
+// ElemCursor reads the elements of a list one call at a time, in constant amortized time for each, forwards (Next)
+// and backwards (Prev): the pull form of All and Backward, for a reader that walks a list while it does other work
+// between elements or walks two lists in step, without the coroutine switch of a pulled iterator. It stands between two
+// elements. The zero value reads no elements.
 type ElemCursor[N any] struct {
-	leaf []*N // the elements of the leaf being read, from pos
+	leaf []*N // the elements of the leaf being read, of which Next reads that at pos
 	pos  int
 	dist int32           // the distance of the leaf
-	path []cursorStep[N] // the inner nodes above the leaf, each with the next child to read
+	path []cursorStep[N] // the inner nodes above the leaf
 }
 
+// cursorStep is an inner node on the path of a cursor, which stands below its child next-1.
 type cursorStep[N any] struct {
 	n    *chunkNode[N]
 	d    int32 // the distance of n
 	next int
 }
 
-// Cursor returns a cursor at the first element of c.
-func (c *Chunked[N]) Cursor() ElemCursor[N] {
+// Cursor returns a cursor before the first element of c.
+func (c *Chunked[N]) Cursor() ElemCursor[N] { return c.CursorAt(0) }
+
+// CursorAt returns a cursor before the element i of c, and after the last one if i is Len(), in time logarithmic in
+// the number of the elements. It panics if i is out of the range [0, Len()].
+func (c *Chunked[N]) CursorAt(i int) ElemCursor[N] {
 	var cur ElemCursor[N]
-	if c.Len() > 0 {
-		cur.descend(c.root, c.dist)
+	switch n := c.Len(); {
+	case i < 0 || i > n:
+		panic("valueimpl: chunked list index out of range")
+	case n > 0:
+		cur.path = make([]cursorStep[N], 0, c.height)
+		cur.descend(c.root, c.dist, i)
 	}
 	return cur
 }
 
-// descend goes down the first children from n, reached at d, to its first leaf.
-func (cur *ElemCursor[N]) descend(n *chunkNode[N], d int32) {
+// descend goes down from n, reached at d, to the leaf of its element i, or to its last leaf if i is the number of its
+// elements, and stands before that element.
+func (cur *ElemCursor[N]) descend(n *chunkNode[N], d int32, i int) {
 	for n.kids != nil {
-		cur.path = append(cur.path, cursorStep[N]{n: n, d: d, next: 1})
-		d += n.kidDist(0)
-		n = n.kids[0]
+		j := 0
+		for i >= n.kids[j].size && j+1 < len(n.kids) {
+			i -= n.kids[j].size
+			j++
+		}
+		cur.path = append(cur.path, cursorStep[N]{n: n, d: d, next: j + 1})
+		d += n.kidDist(j)
+		n = n.kids[j]
 	}
-	cur.leaf, cur.pos, cur.dist = n.elems, 0, d
+	cur.leaf, cur.pos, cur.dist = n.elems, i, d
 }
 
-// Next returns the next element, the distance of its path and true, or nil, 0 and false after the
-// last. An element can be nil.
+// Next returns the element after the cursor, the distance of its path and true, and moves over it, or returns nil, 0
+// and false after the last. An element can be nil.
 func (cur *ElemCursor[N]) Next() (*N, int32, bool) {
 	for cur.pos >= len(cur.leaf) {
-		for len(cur.path) > 0 && cur.path[len(cur.path)-1].next == len(cur.path[len(cur.path)-1].n.kids) {
-			cur.path = cur.path[:len(cur.path)-1]
+		k := len(cur.path) - 1
+		for k >= 0 && cur.path[k].next == len(cur.path[k].n.kids) {
+			k--
 		}
-		if len(cur.path) == 0 {
+		if k < 0 {
 			return nil, 0, false
 		}
-		s := &cur.path[len(cur.path)-1]
+		cur.path = cur.path[:k+1]
+		s := &cur.path[k]
 		j := s.next
 		s.next++
-		cur.descend(s.n.kids[j], s.d+s.n.kidDist(j))
+		cur.descend(s.n.kids[j], s.d+s.n.kidDist(j), 0)
 	}
 	x := cur.leaf[cur.pos]
 	cur.pos++
 	return x, cur.dist, true
+}
+
+// Prev returns the element before the cursor, the distance of its path and true, and moves back over it, or returns
+// nil, 0 and false before the first.
+func (cur *ElemCursor[N]) Prev() (*N, int32, bool) {
+	for cur.pos == 0 {
+		k := len(cur.path) - 1
+		for k >= 0 && cur.path[k].next == 1 {
+			k--
+		}
+		if k < 0 {
+			return nil, 0, false
+		}
+		cur.path = cur.path[:k+1]
+		s := &cur.path[k]
+		s.next--
+		j := s.next - 1
+		cur.descend(s.n.kids[j], s.d+s.n.kidDist(j), s.n.kids[j].size)
+	}
+	cur.pos--
+	return cur.leaf[cur.pos], cur.dist, true
 }
 
 // AppendTo appends the elements of c to dst in order, an element under a distance as the shift
