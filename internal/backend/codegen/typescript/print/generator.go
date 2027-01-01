@@ -924,7 +924,7 @@ export type StreamValue = %[2]s;
  * element without a value. stream is null when the options are invalid, with the error.
  */
 export function createStreamValue(options?: %[3]s): { stream: Stream<StreamValue> | null; error: Error | null } {
-  return createStreamBase<StreamValue>(G, R%[4]d, nseen, bodyGens, options, (n, control) => astConvert(unboxNode(n), %[5]d, control) as StreamValue);
+  return createStreamBase<StreamValue>(G, R%[4]d, nseen, bodyGens, options, (n, control) => astConvert(unboxNode(n), %[5]d, control, true) as StreamValue);
 }
 
 `, start.Name, g.streamType, options, start.ID, g.streamRepr)

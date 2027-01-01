@@ -669,9 +669,17 @@ export function marshal(n: Node | null): string;
   at a poll. A stream counts the memo slots of the positions from the last one at which it
   pruned its memo to the furthest position with an entry, and the line starts it has found after
   its last commit point, both by their number, so that no chunk past the window adds to them.
-  Not counted are the caller's input, the storage of the typed conversion of `parseValue` and of
-  `createStreamValue` (its values, its cache from nodes to values and its pending work), and what
-  the JavaScript engine adds beyond the model.
+  Not counted are the caller's input and what the JavaScript engine
+  adds beyond the model.
+  The typed values that `parseValue`, `parseRuleValue`, the `parseValue` of a `Document`
+  and `createStreamValue` convert from the nodes count too: each object and array of a
+  value, the cache from nodes to values (its map, a map for each converted node and an
+  entry for each value of the node) and the pending work of the conversion, at the most
+  held at once. A string or number that a value holds is the parse's own, and a node that
+  a value holds as it is was counted by the parse; neither is counted again. The
+  conversion counts what it takes into use before its next check, checks every 256 steps and,
+  under a memory limit, when it is done. A stream counts the typed value of an element
+  while it converts it and no longer once it hands the element over.
   A count above the limit returns a `ParseInterruptionError` whose `kind` is
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the
   memory limit, `used` the count and `requested` zero.

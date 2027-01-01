@@ -4337,14 +4337,14 @@ values without a static type and while its actions make strings and read struct
 fields, after each 4 KiB of what they make. Where the parser converts, its
 actions read the fields of nodes, which hold the values, so that a read of a set
 field makes and counts nothing, and a read of an unset one counts the nodes of
-the zero value that it makes, if any; its maps from nodes to the values made of them are counted,
-by their keys and values, as are the storage of the parse, which stays counted
-during the conversion, and, as working stacks, the lists of the conversions left
-pending where values nest deeply. A stream that converts its elements counts the
-typed value of an element while it converts it and no longer once it has handed
-the element over. Generated TypeScript does not count the storage of its typed
-conversion ([Generated Parsers](generated-parsers.md#generated-typescript-api));
-its conversion observes the limit on the storage of the parse.
+the zero value that it makes, if any; its maps from nodes to the values made of
+them are counted, by their keys and values, as are the storage of the parse,
+which stays counted during the conversion, and, as working stacks, the lists of
+the conversions left pending where values nest deeply. A stream that converts
+its elements counts the typed value of an element while it converts it and no
+longer once it has handed the element over. Generated TypeScript counts the
+storage of its typed conversion by the same events, at the sizes of its model
+([Generated Parsers](generated-parsers.md#generated-typescript-api)).
 
 The input of a stream and of a [reader parse](#reader-input) is counted by its
 window, not by what the reads delivered, so that no count depends on how the

@@ -655,6 +655,21 @@ function astKid(n: Node, i: number): Value {
   return kid === undefined ? null : unboxNode(kid);
 }
 
+// visitBytes is what the memory limit counts when a conversion enters out, the value of the node v by
+// recipe, into the cache, which holds values entries for v and nodes nodes: the entry, the map of a
+// node that enters the cache with its entry and, for the first, the cache itself, and the object or
+// array of out, if it made one.
+function visitBytes(recipe: ValueRecipe, v: Node, out: unknown, values: number, nodes: number): number {
+  let n = mapEntryBytes;
+  if (values === 0) n += (nodes === 1 ? mapBytes : 0) + mapEntryBytes + mapBytes;
+  if (out === null) return n;
+  if (recipe.kind === "list") return n + arrayBytes(v.children.length);
+  if (recipe.kind === "tuple") return n + arrayBytes(recipe.elems!.length);
+  if (recipe.kind === "tnode") return n + objectBytes(4);
+  // type, start and end, then the fields, the message of an error and the literal of a missing value.
+  return n + objectBytes(3 + (recipe.fields?.length ?? 0) + (recipe.kind === "missing" ? 2 : recipe.kind === "error" ? 1 : 0));
+}
+
 // astResult converts the result of a parse. A parse without a result, failed or nil, has a null value,
 // whatever the type of the rule: only the value of a result converts, with its scalars defaulted.
 function astResult<T>(r: ParseResult, repr: number, control: BudgetControl | null = null): Types.TypedParseResult<T> {
@@ -666,12 +681,19 @@ function astResult<T>(r: ParseResult, repr: number, control: BudgetControl | nul
 // Register shells before filling edges: shared fold/LR DAGs stay shared and deep
 // output graphs do not consume the JavaScript call stack. Source Nodes stay intact.
 // The conversion counts no compute units: converting the values of a parse to a representation
-// is no event of the parse. It polls the signal and the memory limit every 256 steps.
-function astConvert(value: Value, repr: number, control: BudgetControl | null = null): unknown {
+// is no event of the parse. It polls the signal and the memory limit every 256 steps. Under a
+// memory limit it also checks when it is done, and counts each object, array and map entry before
+// its next check, and the slots of its pending work at the most held at once; with handOver, as for
+// an element of a stream, the count ends with the conversion, whose value the caller takes.
+function astConvert(value: Value, repr: number, control: BudgetControl | null = null, handOver = false): unknown {
   const cache = new Map<Node, Map<number, unknown>>();
   const pending: ValuePending[] = [];
   let steps = 0;
   const step = (): void => { if (control !== null && ++steps % 256 === 0) control.check(); };
+  // Every count is behind counting, so that a conversion without a memory limit computes no size.
+  const counting = control !== null && control.memoryLimited();
+  const before = counting ? control!.mem : 0;
+  let held = 0;
   const get = (v: Value, id: number): unknown => {
     for (;;) {
       step();
@@ -720,6 +742,7 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
       if (!(v instanceof Node)) {
         if (recipe.kind !== "tuple") return null;
         step();
+        if (counting) control!.mem += arrayBytes(recipe.elems!.length);
         return recipe.elems!.map(e => get(null, e));
       }
       if (recipe.kind === "tnode" && (v.type === "error" || v.type === "missing" || v.type === typeTupleValue || v.type === typeListValue)) return null;
@@ -738,7 +761,9 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
         out = new Array<unknown>(recipe.elems!.length);
       } else if (recipe.kind === "tnode") {
         // A named node type takes only its own nodes.
-        out = recipe.name === undefined || v.type === recipe.name ? { type: recipe.type ?? v.type, start: v.start, end: v.end, value: null } : null;
+        if (recipe.name === undefined || v.type === recipe.name) {
+          out = { type: recipe.type ?? v.type, start: v.start, end: v.end, value: null };
+        }
       } else if (v.type === recipe.name) {
         const obj: ValueObject = { type: v.type, start: v.start, end: v.end };
         if (recipe.kind === "missing") {
@@ -751,8 +776,14 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
         }
         out = obj;
       }
+      // One test for all that the visit made: no check comes between.
+      if (counting) control!.mem += visitBytes(recipe, v, out, reps.size, cache.size);
       reps.set(id, out);
       if (out !== null && (recipe.kind === "list" || recipe.kind === "struct" || recipe.kind === "tuple" || recipe.kind === "tnode")) {
+        if (counting && pending.length === held) {
+          held++;
+          control!.mem += 8 + objectBytes(3);
+        }
         pending.push({ node: v, repr: id, out });
       }
       return out;
@@ -784,6 +815,7 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
       else {
         // The elements of an open value, converted like any other open value.
         step();
+        if (counting) control!.mem += arrayBytes(n.children.length);
         obj["value"] = n.children.map((_, i) => get(astKid(n, i), recipe.elem!));
       }
     } else {
@@ -794,6 +826,8 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
       }
     }
   }
+  if (counting) control!.check();
+  if (handOver && counting) control!.mem = before;
   return out;
 }
 `
