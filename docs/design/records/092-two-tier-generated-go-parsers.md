@@ -571,9 +571,9 @@ stretches; the points below are the differences.
   fragment is needed, so any predicate is within the subset.
 - **Calls printed in place.** The value of a rule that is printed in its caller reaches the caller through a local of
   its own, assigned at the end of the body.
-- **Memo.** A memoized rule uses the memo door of `Recognize` in a form whose entries hold values. A failure stores
-  the position that the exact tier's body leaves: the start for a rule without captures. The entries live in the host
-  and end with it: no entry of a fast parse reaches the exact tier.
+- **Memo.** A memoized rule uses the memo door of `Recognize` in a form whose entries hold values. The entry of a
+  failure has no end, as for `Recognize`. The entries live in the host and end with it: no entry of a fast parse
+  reaches the exact tier.
 - **Bail-outs.** A syntax failure, input after the match, an action that fails at run time and a conversion to a node
   type that fails end the fast parse without an outcome. The exact tier starts from offset 0 with its own host and its
   own storage of values.
