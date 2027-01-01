@@ -224,13 +224,14 @@ func tableIR[S code.Stage](name string, k *pipe.IR[code.At[S]], check func(*Tabl
 // verifier of the module does not see.
 var (
 	FlowTable = tableIR("table@flow", code.FlowStage, nil)
-	ExecTable = tableIR("table@exec", code.ExecStage, checkCalls)
+	ExecTable = tableIR("table@exec", code.ExecStage, CheckCalls)
 )
 
-// checkCalls checks the calls between the functions of the table t at the Exec stage. The function that gives the
-// value of a rule is its body, or, for an Operators Rule, which has none, its first operand line: a typed
-// Operators Rule holds its values in the registers that its operand lines return.
-func checkCalls(t *Table[code.Exec]) error {
+// CheckCalls checks the calls between the functions of the table t at the Exec stage, and the use of the scratch
+// stacks in each of them (tval.CheckCalls). The function that gives the value of a rule is its body, or, for an
+// Operators Rule, which has none, its first operand line: a typed Operators Rule holds its values in the registers
+// that its operand lines return.
+func CheckCalls(t *Table[code.Exec]) error {
 	if t.Plan == nil || t.IR == nil {
 		return nil // a module on its own, whose callees are not known
 	}

@@ -262,9 +262,14 @@ func TestCheckCalls(t *testing.T) {
 		{"static rule called for a value", prim.RuleCall{Rule: 0}, "gives a value of A, not a value of the runtime"},
 		{"rule of values", prim.RuleCall{Rule: 1}, ""},
 		{"rule of values called for a static type", prim.RuleCall{Rule: 1, Static: "A"}, "gives a value of the runtime, not a value of A"},
-		{"rule without a function", prim.RuleCall{Rule: 2, Static: "A"}, "gives a value of the runtime, not a value of A"},
+		{"rule of offsets", prim.RuleCall{Rule: 2, Static: "S"}, ""},
+		{"rule that gives a node where the call takes offsets", prim.RuleCall{Rule: 3, Static: "S"}, "gives its value in the form S, not"},
+		{"rule that gives a list where the call takes a range", prim.RuleCall{Rule: 4, Static: "[]A"}, "gives its value in the form []A, not"},
+		{"rule that gives offsets of a join that is not held", prim.RuleCall{Rule: 5, Static: "L"}, "gives its value in the form"},
+		{"rule without a function", prim.RuleCall{Rule: 6, Static: "A"}, "gives a value of the runtime, not a value of A"},
 	} {
-		m := testExec(map[string]code.Type{"r0": code.TStatic("A"), "r1": code.THandle(prim.TValue)}, func(b *code.Builder) {
+		m := testExec(map[string]code.Type{"r0": code.TStatic("A"), "r1": code.THandle(prim.TValue),
+			"r2": code.TStr("S"), "r3": code.TStatic("S"), "r4": code.TStatic("[]A"), "r5": code.TStr("L")}, func(b *code.Builder) {
 			op := OpEval
 			if _, ok := c.imm.(prim.RuleCall); ok {
 				op = prim.OpCallRule
@@ -272,7 +277,7 @@ func TestCheckCalls(t *testing.T) {
 			b.Let("v", code.CI(op, c.imm))
 		})
 		err := CheckCalls(m, actions, func(rule int) *code.Func {
-			if rule > 1 {
+			if rule > 5 {
 				return nil
 			}
 			return m.Funcs[rule]

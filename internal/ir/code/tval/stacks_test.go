@@ -49,12 +49,18 @@ func TestCheckStacks(t *testing.T) {
 	loop := func(of ...body) body { return func(b *code.Builder) { b.Loop("loop", seq(of...)) } }
 	brk := func(b *code.Builder) { b.Break("loop") }
 	maybe := func(of ...body) body { return func(b *code.Builder) { b.If(code.L("ok"), seq(of...)) } }
-	// eval evaluates an action that takes the ranges rs, all of the list type list, whose value has the type typ.
+	// eval evaluates an action that takes the ranges rs, all of the list type list, whose value has the type typ. An
+	// empty name ends the parts of one list and begins those of the next.
 	eval := func(typ, list string, rs ...string) body {
-		e := Eval{Type: typ}
+		e := Eval{Type: typ, Lists: [][]Part{nil}}
 		args := []code.Expr{code.Null(code.THandle(prim.TCtx)), code.Int(0)}
 		for _, r := range rs {
-			e.Names, e.Captures, e.Parts = append(e.Names, r), append(e.Captures, ""), append(e.Parts, Part{Name: r, List: list})
+			if r == "" {
+				e.Lists = append(e.Lists, nil)
+				continue
+			}
+			k := len(e.Lists) - 1
+			e.Names, e.Captures, e.Lists[k] = append(e.Names, r), append(e.Captures, ""), append(e.Lists[k], Part{Name: r, List: list})
 			args = append(args, code.L(r))
 		}
 		return func(b *code.Builder) { b.Set("v", code.CI(OpEval, e, append(args, code.L("s"))...)) }
@@ -92,6 +98,9 @@ func TestCheckStacks(t *testing.T) {
 		{"two parts of a list", "", seq(mark("m", a), push(a), rng("r", "m"), mark("m2", a), repeat, rng("r2", "m2"), eval("A", a, "r", "r2"), cut("m")), ""},
 		{"two parts, in the wrong order", "", seq(mark("m", a), push(a), rng("r", "m"), mark("m2", a), repeat, rng("r2", "m2"), eval("A", a, "r2", "r"), cut("m")), "do not follow"},
 		{"two parts, an element between", "", seq(mark("m", a), push(a), rng("r", "m"), push(a), mark("m2", a), repeat, rng("r2", "m2"), eval("A", a, "r", "r2"), cut("m")), "do not follow"},
+		{"two lists of a type, against the order of the stack", "", seq(mark("m", a), push(a), rng("r", "m"), mark("m2", a), repeat, rng("r2", "m2"), eval("A", a, "r2", "", "r"), cut("m")), ""},
+		{"two lists of a type, an element between", "", seq(mark("m", a), push(a), rng("r", "m"), push(a), mark("m2", a), repeat, rng("r2", "m2"), eval("A", a, "r", "", "r2"), cut("m")), ""},
+		{"two lists of a type, the second with an element between its parts", "", seq(mark("m", a), push(a), rng("r", "m"), mark("m2", a), push(a), rng("r2", "m2"), push(a), mark("m3", a), repeat, rng("r3", "m3"), eval("A", a, "r", "", "r2", "r3"), cut("m")), "do not follow"},
 		{"two parts, cut to the second", "", seq(mark("m", a), push(a), rng("r", "m"), mark("m2", a), repeat, rng("r2", "m2"), eval("A", a, "r", "r2"), cut("m2")), "where it succeeds, it leaves elements"},
 		{"two lists", "", seq(mark("m", a), push(a), rng("r", "m"), mark("n", b), push(b), rng("q", "n"), call("x", "", cut("m"), cut("n"), exit("fail")), cut("m"), cut("n")), ""},
 		{"two lists, one not cut", "", seq(mark("m", a), push(a), rng("r", "m"), mark("n", b), push(b), rng("q", "n"), call("x", "", cut("m"), exit("fail")), cut("m"), cut("n")), "where it fails, it leaves elements on the stack of []B"},
@@ -124,6 +133,7 @@ func TestCheckStacks(t *testing.T) {
 		{"a range as the value", a, seq(mark("m", a), repeat, rng("v", "m")), ""},
 		{"a range as the value, of an action", a, seq(mark("m", a), push(a), rng("r", "m"), call("r2", a, cut("m"), exit("fail")), eval(a, a, "r", "r2")), ""},
 		{"a range as the value, of an action without a part", a, seq(mark("m", a), push(a), rng("r", "m"), call("r2", a, cut("m"), exit("fail")), eval(a, a, "r")), "not all that it leaves"},
+		{"a range as the value, of an action with two lists", a, seq(mark("m", a), push(a), rng("r", "m"), mark("m2", a), repeat, rng("r2", "m2"), eval(a, a, "r", "", "r2")), "not all that it leaves"},
 		{"a range as the value, of the elements after the first", a, seq(push(a), mark("m", a), repeat, rng("v", "m")), "not all that it leaves"},
 		{"a range as the value, an element after it", a, seq(mark("m", a), repeat, rng("v", "m"), push(a)), "not all that it leaves"},
 		{"a range as the value, cut", a, seq(mark("m", a), push(a), rng("v", "m"), cut("m")), "not all that it leaves"},
@@ -135,7 +145,8 @@ func TestCheckStacks(t *testing.T) {
 		}
 		f := &code.Func{Name: "f", Attrs: &prim.Attrs{Result: "v"}, Locals: []code.Param{
 			code.P("v", result), code.P("x", code.THandle(prim.TValue)), code.P("ok", code.TBool), code.P("s", code.THandle(TScratch)),
-			code.P("m", code.TMark(a)), code.P("m2", code.TMark(a)), code.P("r", code.TRange(a)), code.P("r2", code.TRange(a)),
+			code.P("m", code.TMark(a)), code.P("m2", code.TMark(a)), code.P("m3", code.TMark(a)),
+			code.P("r", code.TRange(a)), code.P("r2", code.TRange(a)), code.P("r3", code.TRange(a)),
 			code.P("n", code.TMark(b)), code.P("q", code.TRange(b)),
 		}}
 		if c.list == bare {

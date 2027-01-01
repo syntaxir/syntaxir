@@ -129,9 +129,9 @@ type Eval struct {
 	prim.Action
 	Type     string
 	Captures []string
-	// Parts, if not empty, are the captures whose elements the function takes from scratch stacks
-	// (action.Site.Lists), in the order in which the caller pushed them.
-	Parts []Part
+	// Lists, if not empty, are the captures whose elements the function takes from scratch stacks
+	// (action.Site.Lists), for each list that it makes, in the order of the elements (the function Lists).
+	Lists [][]Part
 }
 
 // Declare adds the component and the operations to m, whose values of the runtime are of the handle
@@ -207,7 +207,7 @@ func Declare(m *code.Module, dyn, ctx string) {
 	op(&code.Op{Name: OpEval, Params: []code.Param{code.P("c", code.THandle(ctx)), code.P("start", code.TInt), code.P("x", checked)}, Variadic: true,
 		Results: []code.Type{checked}, Typing: typeEval(value), Reads: append(append([]string{}, eval.Reads...), Component), Writes: append(append([]string{}, eval.Writes...), Component),
 		NoReturn: true, Imm: "the action and the type of its value (Eval)", ImmType: reflect.TypeFor[Eval](),
-		Contract: "Evaluates the typed function of the action in Imm (action.Site.Static) over the captures x, one for each name in Imm, in a rule entered at start, and returns its value. Its value, its units and their checks, and its failure are those of runtime.eval of the action. The context c is null for a function that reads none (ReadsContext); start is read only by a function that makes a struct and reads no context. With Parts in Imm the function is that of action.Site.Lists, the captures that Parts names are ranges, and the last argument is the storage of the scratch stacks."})
+		Contract: "Evaluates the typed function of the action in Imm (action.Site.Static) over the captures x, one for each name in Imm, in a rule entered at start, and returns its value. Its value, its units and their checks, and its failure are those of runtime.eval of the action. The context c is null for a function that reads none (ReadsContext); start is read only by a function that makes a struct and reads no context. With Lists in Imm the function is that of action.Site.Lists, the captures that Lists names are ranges, those of each list follow each other on their stack, and the last argument is the storage of the scratch stacks."})
 }
 
 // static returns the static type that t names in m, or an error.
@@ -380,7 +380,7 @@ func typeNew(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]cod
 func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]code.Type, error) {
 	return func(m *code.Module, c *code.Call, args []code.Type) ([]code.Type, error) {
 		e := c.Imm.(Eval)
-		if len(e.Parts) > 0 {
+		if len(e.Lists) > 0 {
 			last := len(args) - 1
 			if args[last] != code.THandle(TScratch) {
 				return nil, fmt.Errorf("the last argument has the type %s, not %s", args[last], TScratch)
@@ -395,7 +395,7 @@ func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]co
 			if t := e.Captures[i]; t != "" {
 				want = code.TStatic(t)
 			}
-			for _, p := range e.Parts {
+			for _, p := range slices.Concat(e.Lists...) {
 				if p.Name == e.Names[i] {
 					want = code.TRange(p.List)
 				}
@@ -417,8 +417,9 @@ func typeEval(value code.Type) func(*code.Module, *code.Call, []code.Type) ([]co
 // operations, which see one module and take the types that a call names, cannot see: the typed function of the
 // action of each eval, in the Action module actions, gives a value of the type that the call names and reads each
 // capture in the type that the call gives it, and the function that gives the value of the rule of each call of a rule, which body
-// returns (nil for a rule without one), gives it in the static type that the call names, or in none. It checks
-// the use of the scratch stacks too (checkStacks), which depends on what the calls leave there.
+// returns (nil for a rule without one), gives it in the static type that the call names, in the form in which the call
+// takes it, or in none. It checks the use of the scratch stacks too (checkStacks), which depends on what the calls
+// leave there.
 func CheckCalls(m, actions *code.Module, body func(rule int) *code.Func) error {
 	var typed, lists map[int]*code.Func
 	if actions != nil {
@@ -438,15 +439,13 @@ func CheckCalls(m, actions *code.Module, body func(rule int) *code.Func) error {
 			var err error
 			switch imm := c.Imm.(type) {
 			case Eval:
-				if len(imm.Parts) > 0 {
+				if len(imm.Lists) > 0 {
 					err = checkEval(imm, lists[imm.Action.Action])
 				} else {
 					err = checkEval(imm, typed[imm.Action.Action])
 				}
 			case prim.RuleCall:
-				if got := resultType(body(imm.Rule)); got != imm.Static {
-					err = fmt.Errorf("the rule %d gives %s, not %s", imm.Rule, typeName(got), typeName(imm.Static))
-				}
+				err = checkRule(m, imm, body(imm.Rule))
 			}
 			if err != nil {
 				errs = append(errs, fmt.Errorf("func %s: call of %s: %w", f.Name, c.Callee, err))
@@ -470,24 +469,46 @@ func checkEval(e Eval, f *code.Func) error {
 			return fmt.Errorf("the action %d reads the capture %s as %s, not %s", e.Action.Action, name, typeName(reads[name]), typeName(e.Captures[i]))
 		}
 	}
-	if parts := Parts(f); !slices.Equal(parts, e.Parts) {
-		return fmt.Errorf("the action %d takes the parts %v, not %v", e.Action.Action, parts, e.Parts)
+	if lists := Lists(f); !slices.EqualFunc(lists, e.Lists, slices.Equal[[]Part]) {
+		return fmt.Errorf("the action %d takes the parts %v, not %v", e.Action.Action, lists, e.Lists)
 	}
 	return nil
 }
 
-// resultType returns the name of the static type of the result of the function f of a rule, or "".
-func resultType(f *code.Func) string {
+// checkRule checks the call c of a rule in m, whose value the function f gives: the local of the result of f has the
+// type that the typing rule of the call gives its first result (result), the offsets form, a published value or a
+// range, or holds a value of the runtime where the call names no static type.
+func checkRule(m *code.Module, c prim.RuleCall, f *code.Func) error {
+	got, want := resultType(f), code.Type{}
+	if c.Static != "" {
+		t, err := result(m, c.Static)
+		if err != nil {
+			return err
+		}
+		want = t[0]
+	}
+	switch {
+	case got.Handle != want.Handle:
+		return fmt.Errorf("the rule %d gives %s, not %s", c.Rule, typeName(got.Handle), typeName(want.Handle))
+	case got != want:
+		return fmt.Errorf("the rule %d gives its value in the form %s, not %s", c.Rule, got, want)
+	}
+	return nil
+}
+
+// resultType returns the type of the local of the result of the function f of a rule if it holds a value of a static
+// type in any form, or the zero type.
+func resultType(f *code.Func) code.Type {
 	if f == nil {
-		return ""
+		return code.Type{}
 	}
 	a := prim.AttrsOf(f)
 	for _, l := range f.Locals {
 		if a != nil && a.Result != "" && l.Name == a.Result && (l.Type.Kind == code.KStatic || l.Type.Kind == code.KRange || l.Type.Kind == code.KStr) {
-			return l.Type.Handle
+			return l.Type
 		}
 	}
-	return ""
+	return code.Type{}
 }
 
 func typeName(t string) string {
