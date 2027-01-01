@@ -80,7 +80,7 @@ the rule takes them, where the dynamic form may hold the first of them in a loca
 | 5,000 nested rules that keep the first element of a `concat` and fail | 95,225 | 124,985 | +29,760 |
 | 5,000 nested rules that keep 64 tuples of two strings and fail | 41,472,123 | 46,171,243 | +4,699,120 |
 
-Of the 29 files of the corpus that parse, the XML document alone rises, also on reader input, by the same 16 bytes. Of
+Of the 30 files of the corpus that parse, the XML document alone rises, also on reader input, by the same 16 bytes. Of
 Python's list targets nested up to 199 levels, 63 depths rise, by at most 2,160 bytes (0.13%) at 138 levels, and the
 others do not. XML elements with one attribute each, nested up to 300 levels, all fall. Nothing bounds the rise where
 rules nest: it grows with the depth and with the size of the elements. A parse close to its `Memory` limit can therefore
