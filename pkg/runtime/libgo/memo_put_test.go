@@ -60,7 +60,7 @@ func TestMemoPutStoresAsStore(t *testing.T) {
 					d.recs = recEntry{err: &sxirvalue.SyntaxError{}}
 				}
 				e := *d
-				if got.put(d, k.packed(), c.gen) {
+				if d.plain() && got.put(d.v, d.ref, d.pos, d.end, d.examined, d.reach, d.far, d.exps, k.packed(), c.gen) {
 					taken++
 				} else {
 					left++

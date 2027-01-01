@@ -86,9 +86,10 @@ var memoTableMutants = []struct {
 	{goMutant{"a short store takes an entry that an edit may have left behind", "memo_table.go", "put", " || gen > pendingEditLimit", ""}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store does not count the slots that it takes", "memo_table.go", "put", "t.slotBytes += uint64(i+1-n) * memoSlotBytes", "_ = n"}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store packs a distance past the field", "memo_table.go", "put", "} else if reach >= memoFieldMax {", "} else if reach > memoFieldMax {"}, "TestMemoPutStoresAsStore"},
-	{goMutant{"a short store drops all but one expectation", "memo_table.go", "put", " || len(d.exps) > 1", ""}, "TestMemoPutStoresAsStore"},
-	{goMutant{"a short store drops the errors", "memo_table.go", "put", " || !d.recs.None()", ""}, "TestMemoPutStoresAsStore"},
-	{goMutant{"a short store loses its edits", "memo_table.go", "put", " | uint64(gen)<<memoGenShift", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store drops all but one expectation", "memo_table.go", "put", " || len(exps) > 1", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store drops the errors", "memo_table.go", "plain", " && d.recs.None()", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store drops the present set", "memo_table.go", "plain", "d.present == 0 && ", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store loses its edits", "memo_table.go", "put", "ref |= uint64(gen) << memoGenShift", ""}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store keeps an entry without a record of its input", "memo_table.go", "put", "ref |= memoPinned", ""}, "TestMemoPutStoresAsStore"},
 }
 
@@ -129,6 +130,8 @@ func (m goMutant) memoLib(t *testing.T) string {
 		head = "func (s *memoSlab[T]) "
 	case "take":
 		head = "func (d *docSlots[S]) "
+	case "plain":
+		head = "func (d *memoDraft[V]) "
 	}
 	return mutatedLib(t, m.file, head, m.fn, m.old, m.new)
 }

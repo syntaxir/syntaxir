@@ -33,6 +33,11 @@ word. Writing the cell in steps, as the call learned each part, cost a first par
 instructions than the entries before, where the draft cost 2.3% (both on an earlier form of the slots). The store also
 takes the cell itself instead of getting it from a function of its own, and a walk loads each key once. These changes brought generated Go below the entries before.
 
+Most stores add a new entry that its cell holds, at a position that has a slot, while the chunks have a free record. A
+function of its own takes these. It calls nothing, so it keeps what it needs in registers, and every other store goes
+the general way. A typed call passes its result to it without a draft, and fills the draft only when that function
+leaves the store or the result has recovered errors or examined input to record.
+
 A distance does not change when an edit moves the entry, so an edit costs an entry only its count of edits, and a shift
 for a value until the value is reused. A lookup applies the pending edits from the last back to the first, because it
 knows where the entry is after all of them.
@@ -58,7 +63,7 @@ only; elsewhere it keeps one of 8 bytes for each position.
 
 ```sh
 go run ./bench/metrics collect -parts retained
-go test -run 'TestMemoTableBytesPerEntry|TestMemoTableFollowsEdits|TestMemoEntry' ./pkg/runtime/libgo
+go test -run 'TestMemoTableBytesPerEntry|TestMemoTableFollowsEdits|TestMemoEntry|TestMemoPut' ./pkg/runtime/libgo
 go test -run 'TestMemoTableMutants|TestMemoEntryMutants' ./pkg/runtime/libgo
 ```
 
@@ -99,20 +104,27 @@ against the entries and slots before:
 
 | Text | Recognize | Nodes | Typed values | Closures | Bytecode |
 |:--|--:|--:|--:|--:|--:|
-| Left-recursive calculator | −4.2% | −1.5% | **+2.9%** | −2.4% | −1.6% |
-| Its examples | −5.5% | −2.0% | −1.5% | −1.7% | −1.1% |
-| Calculator | −0.8% | +0.2% | +0.1% | 0.0% | +0.1% |
-| Its examples | −0.2% | 0.0% | +0.7% | −0.2% | +0.1% |
-| Minilang | −3.4% | −1.8% | −0.1% | −1.4% | −0.8% |
-| CSV | −0.2% | 0.0% | −0.1% | −0.1% | 0.0% |
-| JSON | 0.0% | +0.1% | −0.8% | +0.1% | 0.0% |
-| XML | +0.3% | −0.1% | −0.2% | 0.0% | 0.0% |
-| Outline | −0.5% | +0.1% | −0.3% | +0.3% | 0.0% |
+| Left-recursive calculator | −8.8% | −4.3% | −3.7% | −4.2% | −2.7% |
+| Its examples | −9.4% | −4.3% | −6.8% | −2.4% | −1.8% |
+| Calculator | −0.4% | +0.1% | −0.5% | −0.1% | 0.0% |
+| Its examples | −0.8% | −0.4% | −1.0% | +0.2% | −0.2% |
+| Minilang | −6.9% | −3.9% | −4.0% | −2.1% | −1.3% |
+| CSV | −0.3% | −0.1% | 0.0% | −0.1% | +0.1% |
+| JSON | −0.2% | −0.1% | +0.2% | +0.1% | 0.0% |
+| XML | −0.2% | −0.2% | −0.3% | −0.1% | 0.0% |
+| Outline | 0.0% | +0.2% | 0.0% | −0.1% | 0.0% |
 
-Two counts of one build differ by up to 0.4%. The rise for typed values of the left-recursive calculator is about 70
-instructions for each of its 15,390 stores. A parse allocates as much as before. The store may be the
-reason, which is not proved: a typed value is an interface of 16 bytes, which goes through the draft to the slot for
-values, where the call filled its entry in place before.
+Two counts of one build differ by up to 0.6%. A parse allocates as much as before.
+
+Typed values of the left-recursive calculator took 2.9% more at first, about 70 instructions for each of the 15,390
+stores of that text, all of new entries with a value. The profile put them in the store: a draft in memory, and three
+calls around it, each of which saves and loads what it needs. The store without a call removed the rise of a parser with
+limits, but one generated without limits still took 2.4% more, which the draft alone explains: without it such a parser
+takes 0.7% less than before.
+
+The examples of the calculator, which store nothing, took up to 1.1% more at first: 110 to 285 instructions for each
+parse. They were the copies of the parser at its release, which grew with the table. Cleared in place, it costs less
+than before.
 
 The time of the first parse of a Document of 10,000 lines on an Apple M5 Max, over 20 builds with the functions in other
 places: the median of the paired changes and its 95% interval. The third column compares with the same slots and the
@@ -174,7 +186,3 @@ to 2% more instructions on a first parse of generated Minilang. A form of these 
 arithmetic, costs the same as the blocks, within the noise of the counts, so the blocks keep the memory safety of Go for
 no work. They cost memory: a list with 8 bytes for each block, 0.4% of what a Document of Minilang keeps, and a first
 chunk of 64 records where 8 were enough. A Document of one line allocates 2 to 3 KB more with its first parse.
-
-**Open**: typed values of the left-recursive calculator take 2.9% more instructions from scratch than with the entries
-before. The rise is to be counted again with the default settings and with the optimization `operators` off, once that
-one is on by default. If it stays, a store that fills the slot for a typed value in place, without the draft, comes first.

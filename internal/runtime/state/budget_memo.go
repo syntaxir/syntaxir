@@ -69,7 +69,7 @@ func (p *Parser) memoStore(k MemoKey, d *memoDraft[*valueimpl.Node]) {
 	}
 	p.noteStored(k.Pos)
 	key := k.key()
-	if len(key.env) == 0 && p.Memo.put(d, key.packed(), p.Gen) {
+	if len(key.env) == 0 && d.plain() && p.Memo.put(d.v, d.ref, d.pos, d.end, d.examined, d.reach, d.far, d.exps, key.packed(), p.Gen) {
 		return
 	}
 	p.Memo.store(d, &key, p.Gen, p.memoPositions(), p.memoCurrent)

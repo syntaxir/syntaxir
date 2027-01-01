@@ -81,6 +81,9 @@ type machine struct {
 	reused               int
 	// last is the entry stored last (memo.store).
 	last *ref.Entry
+	// takes tells whether the memo takes an entry without a draft (memo.put); puts counts those it was offered.
+	takes bool
+	puts  int
 }
 
 // ctxModel scripts the context of the calls: the seed that ctx.enter returns, whether the call is
@@ -458,6 +461,16 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return []any{int64(1)}
 	case "ctx.storeCtx":
 		return []any{int64(2)}
+	case "memo.put":
+		m.puts++
+		if !m.takes {
+			return []any{false}
+		}
+		d := m.Model.Call(&code.Op{Name: "memo.draft"}, []any{args[1], args[5], args[6], args[7], args[8], []string(nil)})[0]
+		m.Call(&code.Op{Name: "memo.setExpected"}, []any{d, args[9], args[10]})
+		m.Call(&code.Op{Name: "memo.setPresent"}, []any{d, args[4]})
+		m.Call(&code.Op{Name: "memo.store"}, []any{args[0], args[1], args[2], args[3], d, false})
+		return []any{true}
 	case "memo.setPresent":
 		m.ctx.present[entryOf(args[0])] = true
 		return nil
@@ -1060,6 +1073,58 @@ func TestMemoizedDocument(t *testing.T) {
 		if m.examinedEnd != wantExamined || m.reused != wantReused {
 			t.Errorf("active=%v: the reuse leaves the examined end %d and %d reuses, want %d and %d",
 				active, m.examinedEnd, m.reused, wantExamined, wantReused)
+		}
+	}
+}
+
+// TestTypedCallStoresWithoutADraft checks that a typed call offers its result to the memo without a draft only if
+// the result recovered no error and the parse records no examined input, and that the entry is the same whether the
+// memo takes it or leaves it to the draft: a later call reuses it with its value, end, errors and expectations.
+func TestTypedCallStoresWithoutADraft(t *testing.T) {
+	mod := Build()
+	f := composition(t, mod, "call", exec.Observe, exec.Typed)
+	for _, takes := range []bool{true, false} {
+		for _, c := range []struct {
+			name            string
+			errs, observed  bool
+			ok              bool
+			puts            int
+			wantPos, wantAt int64
+		}{
+			{"plain", false, false, true, 1, 5, 5},
+			{"failure", false, false, false, 1, 3, 5},
+			{"errors", true, false, true, 0, 5, 5},
+			{"observed", false, true, true, 0, 5, 5},
+		} {
+			t.Run(fmt.Sprintf("%s takes=%v", c.name, takes), func(t *testing.T) {
+				m := newMachine()
+				m.takes, m.obsActive = takes, c.observed
+				r := &trule{id: 1, memo: true, body: func(m *machine) (any, bool) {
+					m.advance(2)
+					m.expect("x")
+					if c.errs {
+						m.recover("e")
+					}
+					m.examinedEnd = 7
+					if !c.ok {
+						return nil, false
+					}
+					return "v", true
+				}}
+				for i := range 2 {
+					m.rec, m.cur, m.examinedEnd = nil, record{}, 0
+					v, ok := callAt(t, mod, m, f, r, 3)
+					if ok != c.ok || ok && v != "v" || m.pos() != c.wantPos || r.runs != 1 || m.puts != c.puts {
+						t.Errorf("call %d: %v %v at %d after %d evaluations and %d entries without a draft", i, v, ok, m.pos(), r.runs, m.puts)
+					}
+					if m.cur.far != c.wantAt || !slices.Equal(m.cur.exps, []string{"x"}) || (len(m.rec) != 0) != c.errs {
+						t.Errorf("call %d records %v at %d and the errors %v", i, m.cur.exps, m.cur.far, m.rec)
+					}
+					if c.observed && m.examinedEnd != 7 {
+						t.Errorf("call %d examined the input to %d, want 7", i, m.examinedEnd)
+					}
+				}
+			})
 		}
 	}
 }

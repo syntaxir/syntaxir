@@ -344,6 +344,15 @@ a bit in a word of bits), ctx.storeCtx for the table of the context, or another 
 		Contract: `Records with the draft d the present set of the context state c, for ctx.allows. A draft without
 one has the empty set.`,
 		Requires: `The present set of c fits in a word of bits, which a call whose result ctx.pop sends to the memo meets.`})
+	m.AddOp(&code.Op{Name: "memo.put", Component: Memo, Params: []code.Param{code.P("rule", code.TInt), code.P("pos", code.TInt),
+		code.P("level", code.TInt), code.P("key", values), ctxArg, code.P("ok", code.TBool), code.P("end", code.TInt),
+		code.P("silent", code.TBool), code.P("value", value), code.P("far", code.TInt), code.P("k", kept)},
+		Results: []code.Type{code.TBool}, Reads: []string{Memo, Growth}, Writes: []string{Memo},
+		Contract: `Stores under the key the entry of a draft with the outcome ok, the end, the silent context and the value
+(memo.draft), without recovered errors, with the expectations k at far (memo.setExpected) and the present set of c
+(memo.setPresent), and returns true. Or it returns false and stores nothing, which a target may do for any entry and
+must do when an entry is stored under the key: the call then makes the draft and stores that (memo.store).`,
+		Requires: `end is at least pos, and the present set of c fits in a word of bits.`})
 	m.AddOp(&code.Op{Name: "ctx.keep", Component: Growth, Params: []code.Param{ctxArg, code.P("r", rule), code.P("pos", code.TInt),
 		code.P("min", code.TInt), code.P("key", values), code.P("ok", code.TBool), code.P("end", code.TInt), code.P("silent", code.TBool),
 		code.P("value", value), code.P("errs", errs), code.P("far", code.TInt), code.P("k", kept)},

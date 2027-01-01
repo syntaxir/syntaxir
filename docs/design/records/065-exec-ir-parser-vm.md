@@ -26,6 +26,9 @@ compositions as they stand; this record keeps the decision, the measurements and
 > 2026-12-30: a call fills the *draft* of its memo entry (`memo.draft`, then `memo.setExpected`, `memo.setPresent`,
 > `memo.examine` and `memo.pin` on it) before `memo.store` stores it; these operations used to change the stored
 > entry. The store joins the draft with the entry under its key, so a target can write an entry once, complete.
+>
+> 2027-01-01: a call of the typed Go runtime offers its result to the memo without a draft first (`memo.put`). The memo
+> takes it if it is a new entry without errors, and otherwise the call fills a draft as above.
 
 ## Summary
 

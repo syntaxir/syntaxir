@@ -805,6 +805,15 @@ func (m *Model) callCtx(o *code.Op, args []any) ([]any, bool) {
 	case "memo.setPresent":
 		args[0].(*Draft).e.present = args[1].(*CtxState).present
 		return nil, true
+	case "memo.put":
+		k := m.key(args[:4])
+		c := args[4].(*CtxState)
+		if m.entries[k] != nil || c.present != 0 {
+			return []any{false}, true
+		}
+		m.put(&Entry{key: k, ok: args[5].(bool), end: args[6].(int64), silent: args[7].(bool), value: args[8], applied: m.edits,
+			far: args[9].(int64), expected: args[10].(*ExpKept)})
+		return []any{true}, true
 	case "ctx.keep":
 		c, r := args[0].(*CtxState), args[1].(RuleRef)
 		if m.ctxRule(r).Leader {

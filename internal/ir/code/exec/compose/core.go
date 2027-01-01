@@ -331,11 +331,24 @@ func Build() *Module {
 			// The entry is complete before the store, which writes it once: the store joins it with the entry
 			// under its key.
 			takeCounted(b, L("rec"))
-			draft := b.Let("draft", C("memo.draft", L("start"), L("ok"), R(exec.Pos), silent, L("v"), C("rec.since", L("rec"))))
-			b.Do("memo.setExpected", draft, L("far"), L("kept"))
-			b.Do("memo.setPresent", draft, c)
-			examined(b, draft, doc)
-			b.Do("memo.store", id, L("start"), level, L("env"), draft, C("rule.docOnlyMemo", r))
+			store := func(b *Builder) {
+				draft := b.Let("draft", C("memo.draft", L("start"), L("ok"), R(exec.Pos), silent, L("v"), C("rec.since", L("rec"))))
+				b.Do("memo.setExpected", draft, L("far"), L("kept"))
+				b.Do("memo.setPresent", draft, c)
+				examined(b, draft, doc)
+				b.Do("memo.store", id, L("start"), level, L("env"), draft, C("rule.docOnlyMemo", r))
+			}
+			if doc != typedTrack {
+				store(b)
+				return
+			}
+			// A typed result that records neither errors nor examined input needs no draft, if the memo takes
+			// it as it is.
+			b.IfElse(F(exec.Typed), func(b *Builder) {
+				noDraft := And(And(Not(C("doc.tracking")), Eq(C("rec.mark"), L("rec"))), C("memo.put", id, L("start"), level, L("env"), c,
+					L("ok"), R(exec.Pos), silent, L("v"), L("far"), L("kept")))
+				b.If(Not(noDraft), store)
+			}, store)
 		}, func(b *Builder) {
 			b.If(Eq(L("store"), C("ctx.storeCtx")), func(b *Builder) {
 				takeCounted(b, L("rec"))

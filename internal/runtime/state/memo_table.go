@@ -1095,6 +1095,9 @@ func memoAttrs(valued, ok, silent bool) (ref uint64) {
 	return ref
 }
 
+// plain reports whether d has neither a present set nor errors, which put does not take.
+func (d *memoDraft[V]) plain() bool { return d.present == 0 && d.recs.None() }
+
 // setExpected sets the farthest failure position of the call and the expectations there.
 func (d *memoDraft[V]) setExpected(far int, exps []ExpID) { d.far, d.exps = uint(far-d.pos), exps }
 
@@ -1154,12 +1157,15 @@ func (t *memoTable[V]) store(d *memoDraft[V], k *memoKey, gen uint32, positions 
 }
 
 // put is store for what most stores are, and reports whether it stored: a new entry that is a cell alone, under the
-// packed key of a key without variables, for which the table has a slot, a cell and a slot of vals at hand. It leaves
-// every other store to store, before it takes a record. It calls no function, so it keeps its state in registers: that,
-// more than the draft, is what the three calls of store, find and write cost. So it packs the cell as write does,
-// and not by a function that both call. It takes the same slot, records and place in the chain as store.
-func (t *memoTable[V]) put(d *memoDraft[V], packed uint64, gen uint32) bool {
-	i := d.pos - t.base
+// packed key of a key without variables, for which the table has a slot, a cell and a slot of vals at hand. The entry is
+// that of a draft with v, the attributes ref (memoAttrs), the position pos, the end, the distance reach to the end of
+// the examined input if examined, and far and exps, without a present set and without errors. It leaves every other
+// store to store, before it takes a record. Its caller needs no draft, and it calls no function, so the whole store
+// keeps its state in registers: a draft in memory and the three calls of store, find and write cost more than the
+// store. So it packs the cell as write does, and not by a function that both call. It takes the same slot, records and
+// place in the chain as store.
+func (t *memoTable[V]) put(v V, ref uint64, pos, end int, examined bool, reach, far uint, exps []ExpID, packed uint64, gen uint32) bool {
+	i := pos - t.base
 	if i < 0 || t.reach != 0 || gen > pendingEditLimit || packed == memoWideKey {
 		return false // find may have entries to remove (stale)
 	}
@@ -1179,22 +1185,22 @@ func (t *memoTable[V]) put(d *memoDraft[V], packed uint64, gen uint32) bool {
 			return false
 		}
 	}
-	end, reach := uint(0), d.reach
-	if d.ref&memoOK != 0 {
-		end = uint(d.end - d.pos)
+	size := uint(0)
+	if ref&memoOK != 0 {
+		size = uint(end - pos)
 	}
-	ref := d.ref | uint64(gen)<<memoGenShift | uint64(d.present)<<memoPresentShift
-	if !d.examined {
+	ref |= uint64(gen) << memoGenShift
+	if !examined {
 		reach = memoFieldMax
 		ref |= memoPinned
 	} else if reach >= memoFieldMax {
 		return false
 	}
 	exp, one := uint64(0), true
-	if len(d.exps) != 0 {
-		exp, one = packExp(d.exps[0])
+	if len(exps) != 0 {
+		exp, one = packExp(exps[0])
 	}
-	if end|d.far > memoFieldMax || !one || len(d.exps) > 1 || d.present > memoPresentMax || !d.recs.None() {
+	if size|far > memoFieldMax || !one || len(exps) > 1 {
 		return false
 	}
 	var c *memoCell
@@ -1205,7 +1211,7 @@ func (t *memoTable[V]) put(d *memoDraft[V], packed uint64, gen uint32) bool {
 		t.free[list&1] = memoRef(c.key & memoRefMask)
 		if list != 0 {
 			val := c.ref & memoRefMask
-			*t.vals.at(memoRef(val)) = d.v
+			*t.vals.at(memoRef(val)) = v
 			ref |= val
 		}
 	} else {
@@ -1217,14 +1223,14 @@ func (t *memoTable[V]) put(d *memoDraft[V], packed uint64, gen uint32) bool {
 			if x == nil {
 				return false
 			}
-			*x = d.v
+			*x = v
 			ref |= uint64(t.vals.next - 1)
 		}
 		c = t.cells.takeInBlock()
 	}
 	c.key = *head&memoRefMask | packed<<memoRefBits
 	c.ref = ref
-	c.at = uint64(end) | uint64(reach)<<memoReachAt | uint64(d.far)<<memoFarAt | exp<<memoExpAt
+	c.at = uint64(size) | uint64(reach)<<memoReachAt | uint64(far)<<memoFarAt | exp<<memoExpAt
 	*head = uint64(r)
 	return true
 }

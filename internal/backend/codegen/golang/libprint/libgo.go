@@ -684,6 +684,10 @@ func goTarget(s goSpec) *print.Target {
 			return "storeCtx"
 		case "memo.setPresent":
 			return a[0] + ".present = " + a[1] + ".present"
+		case "memo.put":
+			// Without a draft in memory, which a typed store would spend more on than on the entry.
+			return fmt.Sprintf("%[5]s.present == 0 && len(%[4]s) == 0 && p.tmemo.put(%[9]s, memoAttrs(%[9]s != nil, %[6]s, %[8]s), %[2]s, %[7]s, false, 0, uint(%[10]s-%[2]s), %[11]s, packedKey(int32(%[1]s), int32(%[3]s), false), p.gen)",
+				a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10])
 		case "memo.store":
 			// The draft names its position.
 			return fmt.Sprintf("p.memoStore(%s, %s, %s, %s, &%s)", a[0], a[2], a[3], a[5], a[4])

@@ -1664,11 +1664,8 @@ func (p *TParser) memoGet(rule, pos, min int, key []any, ident bool) memoHit[any
 	return p.tmemo.get(pos, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen)
 }
 
-// memoStore is Parser.memoStore for the memo of typed results.
+// memoStore is Parser.memoStore for the memo of typed results, for what the call does not put itself (memo.put).
 func (p *TParser) memoStore(rule, min int, key []any, ident bool, d *memoDraft[any]) {
-	if len(key) == 0 && p.tmemo.put(d, packedKey(int32(rule), int32(min), false), p.gen) {
-		return
-	}
 	p.tmemo.store(d, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.memoCurrent)
 }
 

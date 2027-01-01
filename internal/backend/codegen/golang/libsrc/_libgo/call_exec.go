@@ -126,10 +126,12 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 				p.PollUnits()
 			}
 		}
-		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
-		draft.setExpected(far, kept)
-		draft.present = c.present
-		p.memoStore(r.Id, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), &draft)
+		{
+			draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+			draft.setExpected(far, kept)
+			draft.present = c.present
+			p.memoStore(r.Id, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), &draft)
+		}
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
@@ -488,13 +490,15 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 				p.PollUnits()
 			}
 		}
-		draft := memoDraft[any]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
-		draft.setExpected(far, kept)
-		draft.present = c.present
-		if p.track {
-			draft.examine(false, p.docExamined)
+		if !(!p.track && len(p.Recovered) == rec && (c.present == 0 && len(env) == 0 && p.tmemo.put(v, memoAttrs(v != nil, ok, p.Silent > 0), start, p.Pos, false, 0, uint(far-start), kept, packedKey(int32(r.Id), int32(min), false), p.gen))) {
+			draft := memoDraft[any]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+			draft.setExpected(far, kept)
+			draft.present = c.present
+			if p.track {
+				draft.examine(false, p.docExamined)
+			}
+			p.memoStore(r.Id, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), &draft)
 		}
-		p.memoStore(r.Id, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), &draft)
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
@@ -602,13 +606,15 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 				p.PollUnits()
 			}
 		}
-		draft := memoDraft[any]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
-		draft.setExpected(far, kept)
-		draft.present = c.present
-		if p.track {
-			draft.examine(false, p.docExamined)
+		if !(!p.track && len(p.Recovered) == rec && (c.present == 0 && len(env) == 0 && p.tmemo.put(v, memoAttrs(v != nil, ok, p.Silent > 0), start, p.Pos, false, 0, uint(far-start), kept, packedKey(int32(r.Id), int32(0), false), p.gen))) {
+			draft := memoDraft[any]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+			draft.setExpected(far, kept)
+			draft.present = c.present
+			if p.track {
+				draft.examine(false, p.docExamined)
+			}
+			p.memoStore(r.Id, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), &draft)
 		}
-		p.memoStore(r.Id, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), &draft)
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
@@ -723,13 +729,15 @@ func (p *TParser) CallMemoEnd(r *TRule, st *TCallState, v any, ok bool) (any, bo
 				p.PollUnits()
 			}
 		}
-		draft := memoDraft[any]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
-		draft.setExpected(far, kept)
-		draft.present = c.present
-		if p.track {
-			draft.examine(false, p.docExamined)
+		if !(!p.track && len(p.Recovered) == rec && (c.present == 0 && len(env) == 0 && p.tmemo.put(v, memoAttrs(v != nil, ok, p.Silent > 0), start, p.Pos, false, 0, uint(far-start), kept, packedKey(int32(r.Id), int32(0), false), p.gen))) {
+			draft := memoDraft[any]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+			draft.setExpected(far, kept)
+			draft.present = c.present
+			if p.track {
+				draft.examine(false, p.docExamined)
+			}
+			p.memoStore(r.Id, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), &draft)
 		}
-		p.memoStore(r.Id, 0, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r.Rule)), &draft)
 	} else if store == storeCtx {
 		if (len(p.Recovered) - rec) > 0 {
 			p.Units += uint64(len(p.Recovered) - rec)
