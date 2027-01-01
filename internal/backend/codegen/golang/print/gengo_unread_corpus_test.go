@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"go/types"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -129,6 +130,56 @@ func TestGeneratedLocalVariables(t *testing.T) {
 	})
 	if want := len(cases) * len(forms); int(checked.Load()) != want {
 		t.Errorf("checked %d generated packages, want %d", checked.Load(), want)
+	}
+}
+
+// fastLocalCases are rules whose captures no text of the fast tier reads: a predicate and an action that read none of
+// the captures of their scope, or one of them, in a rule and in a repetition.
+var fastLocalCases = []codegentest.Case{
+	{Name: "predicate without its capture", Src: "@start\nrule main = x:\"a\" ({!false} \"b\" / \"\") $$ => 1\n"},
+	{Name: "typed predicate without its capture", Src: "@start\nrule main int = x:\"a\" ({!false} \"b\" / \"\") $$ => 1\n"},
+	{Name: "predicate of one capture of two", Src: "@start\nrule main = x:[a-z] y:[a-z] {text($x) == \"a\"} \"b\" $$ => 1\n"},
+	{Name: "action without its captures", Src: "type R = { N int }\n@start\nrule main R = x:[a-z] y:[a-z]* $$ => R{N: 1}\n"},
+	{Name: "action of one capture of two", Src: "type R = { S string }\n@start\nrule main R = x:[a-z] y:[a-z]* $$ => R{S: text($y)}\n"},
+	{Name: "captures of a repetition", Src: "@start\nrule main = (x:[a-z] y:[0-9] {!false} => $y)* $$\n"},
+}
+
+// TestFastTierLocalVariables is TestGeneratedLocalVariables for the parsers with a fast tier, with limit controls and
+// without them, of the test grammars, of the rules of the fast tier's tests and of the generated action expressions.
+func TestFastTierLocalVariables(t *testing.T) {
+	t.Parallel()
+	cases := slices.Concat(fastLocalCases, codegentest.Representative(codegentest.GenCorpus(t)))
+	for _, c := range slices.Concat(codegentest.FastTierCases(), codegentest.FastGrowthCases()) {
+		cases = append(cases, c.Case)
+	}
+	for _, set := range [][]codegentest.ActionCase{codegentest.ActionCases(1, 150, true), codegentest.ActionCasesWide(1, 150, true), codegentest.MemberActionCases(),
+		codegentest.ConvertActionCases(), codegentest.StructActionCases(), codegentest.CastActionCases(), codegentest.ScalarActionCases(), codegentest.HullActionCases(), codegentest.IterActionCases(), codegentest.PushActionCases()} {
+		for _, c := range set {
+			cases = append(cases, c.Case)
+		}
+	}
+	var fast atomic.Int64
+	codegentest.EachParallel(t, cases, func(t *testing.T, c codegentest.Case) {
+		g, err := parseTest(c.Src)
+		if err != nil {
+			t.Fatalf("%s: %v", c.Name, err)
+		}
+		for _, noLimits := range []bool{false, true} {
+			files, err := codegentest.Generate(t, g, common.GenOptions{Package: "p", Start: "main", Lib: common.LibImport, Module: "example.com/p", Types: true, Recognize: true, NoLimitControls: noLimits, Opt: map[string]int{print.FastTier: 1}})
+			if err != nil {
+				t.Errorf("%s (no limits %v): %v", c.Name, noLimits, err)
+				continue
+			}
+			if strings.Contains(string(codegentest.MergeGenerated(files)), "StartFast(") {
+				fast.Add(1)
+			}
+			for _, e := range localErrors(t, files) {
+				t.Errorf("%s (no limits %v): %s", c.Name, noLimits, e)
+			}
+		}
+	})
+	if n := int(fast.Load()); n < len(cases) {
+		t.Errorf("%d of %d parsers have a fast tier: the check covers too few", n, 2*len(cases))
 	}
 }
 
