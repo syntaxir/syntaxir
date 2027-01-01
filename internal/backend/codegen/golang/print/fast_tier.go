@@ -140,7 +140,11 @@ var fastLowerings = map[string]bool{
 // test hook as fastLowerings is, for TestTypedFastTierMutants.
 //   - valueEnd off ends the values at the position of the host, not at that of the function.
 //   - storeBegin off stores the position that a body without captures left where it fails, not that of the call.
-var fastTypedLowerings = map[string]bool{"valueEnd": true, "storeBegin": true}
+//   - captureSync and scopeSync off make the value of a shape without the position stored in the host
+//     (fastShapeSyncs).
+var fastTypedLowerings = map[string]bool{
+	"valueEnd": true, "storeBegin": true, "captureSync": true, "scopeSync": true,
+}
 
 // fastFn is the lowered function of a rule's body copied and rewritten for the fast tier
 // (fastValues, fastRewrite), with the calls of matchLit that fail where hasLit failed before them
@@ -1172,7 +1176,7 @@ func (fp *fastPrinter) target() *Target {
 			}
 			return strings.Join(dst, ", ") + op + s
 		}
-		if r, class, ok := fp.g.scanOf(c, fp.scans); ok && !define && len(dst) >= 2 {
+		if r, class, ok := fp.g.scanOf(c, fp.scans); ok && !define && len(dst) >= 2 && !takesValue(dst) {
 			return fp.scanCall(c, r, class, dst), true
 		}
 		if x, ok := fp.stretches[c]; ok {
