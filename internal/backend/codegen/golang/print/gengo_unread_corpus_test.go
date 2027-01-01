@@ -141,11 +141,14 @@ var fastLocalCases = []codegentest.Case{
 	{Name: "predicate of one capture of two", Src: "@start\nrule main = x:[a-z] y:[a-z] {text($x) == \"a\"} \"b\" $$ => 1\n"},
 	{Name: "action without its captures", Src: "type R = { N int }\n@start\nrule main R = x:[a-z] y:[a-z]* $$ => R{N: 1}\n"},
 	{Name: "action of one capture of two", Src: "type R = { S string }\n@start\nrule main R = x:[a-z] y:[a-z]* $$ => R{S: text($y)}\n"},
+	{Name: "list action", Src: "@start\nrule main = first:word rest:(\",\" w:word => $w)* $$ => concat(list($first), $rest)\nrule word = [a-z]+ #atomic\n"},
+	{Name: "comparison of texts", Src: "@start\nrule main = (x:[a-z]+ {text($x) == \"ab\"} \";\")* $$\n"},
 	{Name: "captures of a repetition", Src: "@start\nrule main = (x:[a-z] y:[0-9] {!false} => $y)* $$\n"},
 }
 
 // TestFastTierLocalVariables is TestGeneratedLocalVariables for the parsers with a fast tier, with limit controls and
 // without them, of the test grammars, of the rules of the fast tier's tests and of the generated action expressions.
+// The parsers without limit controls count no units.
 func TestFastTierLocalVariables(t *testing.T) {
 	t.Parallel()
 	cases := slices.Concat(fastLocalCases, codegentest.Representative(codegentest.GenCorpus(t)))
@@ -175,6 +178,11 @@ func TestFastTierLocalVariables(t *testing.T) {
 			}
 			for _, e := range localErrors(t, files) {
 				t.Errorf("%s (no limits %v): %s", c.Name, noLimits, e)
+			}
+			for _, f := range files {
+				if noLimits && f.Path == "parser.go" && strings.Contains(string(f.Content), ".Units") {
+					t.Errorf("%s: a parser without limit controls counts units", c.Name)
+				}
 			}
 		}
 	})
