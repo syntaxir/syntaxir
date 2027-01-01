@@ -19,9 +19,11 @@ a generated Go parser, each as built for release, after any sequence of edits. W
 expectation over the secret of the hash, as in both proofs that this one composes, and $\Psi$ is the
 search factor of $P$ ([Searches by Hash](../runtime/parsing.md#searches-by-hash)). Its current text
 is $t$, of length $n$, and $\hat{n} = n + 1$. The Document has no missing-token insertion, and $P$
-runs with no change notifications and without a finite memory limit. The [Lemma 6 of
-Documents](documents.md#lemma-6-work-beyond-the-units) that the theorem uses does not bound the
-work that these add, so the three restrictions are part of the setting.
+runs with no change notifications and without a finite memory limit. [Lemma 6 of
+Documents](documents.md#lemma-6-work-beyond-the-units), which the theorem uses, does not bound the
+work that change notifications and a finite memory limit add, and neither [Lemma 7
+there](documents.md#lemma-7-published-errors) nor the Linear Cost classes cover insertion, so the
+three restrictions are part of the setting.
 
 Write $U$ for the compute units of $P$, $W$ for its work, $R$ and $J$ for the quantities of the
 bound, and $D_P$ for the number of recovered errors that $P$ publishes. Write $U_0$ for the compute
