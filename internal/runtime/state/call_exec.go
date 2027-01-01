@@ -269,7 +269,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			p.SpendN(uint64(len(p.Recovered) - rec))
 			p.CheckUnits()
 		}
-		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
 		draft.setExpected(far, kept)
 		draft.present = uint32(c.present)
 		draft.examine(p.lw < start, p.Hw)

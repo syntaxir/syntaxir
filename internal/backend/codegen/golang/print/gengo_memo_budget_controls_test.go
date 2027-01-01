@@ -75,7 +75,7 @@ func catchMemoFatal(f func())(err error){defer func(){if x:=recover();x!=nil{v,o
 // unitsParser returns p counting logical compute units under the compute limit limit.
 func unitsParser(p *sxirrt.Parser,limit uint64)*sxirrt.Parser{p.X_startUnits(sxirrt.X_parseOptions{X_controls:true,X_unitsLimit:limit});return p}
 // draftAt returns the draft of a result at pos.
-func draftAt[V comparable](pos int,v V,ok bool,end int)*sxirrt.X_memoDraft[V]{return &sxirrt.X_memoDraft[V]{X_v:v,X_ref:sxirrt.X_memoAttrs(ok,false),X_pos:pos,X_end:end}}
+func draftAt[V comparable](pos int,v V,ok bool,end int)*sxirrt.X_memoDraft[V]{return &sxirrt.X_memoDraft[V]{X_v:v,X_ref:sxirrt.X_memoAttrs(v!=*new(V),ok,false),X_pos:pos,X_end:end}}
 func makeEnvParser(limit uint64)*sxirrt.Parser{
  p:=unitsParser(&sxirrt.Parser{},limit)
  vals:=make([]any,300);for i:=range vals{vals[i]=i}

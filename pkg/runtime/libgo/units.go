@@ -389,7 +389,7 @@ func (p *Parser) skipCalls(rules []*Rule, exp ExpID) {
 	p.skipCalls(rules[1:], exp)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
-	draft := memoDraft[*valueimpl.Node]{ref: memoAttrs(false, p.Silent > 0), pos: start}
+	draft := memoDraft[*valueimpl.Node]{ref: memoAttrs(false, false, p.Silent > 0), pos: start}
 	draft.setExpected(far, kept)
 	if usedFeatures&featureObserve != 0 && p.track {
 		draft.examine(false, p.docExamined)
@@ -447,7 +447,7 @@ func (p *TParser) skipCalls(rules []*Rule, exp ExpID) {
 	p.skipCalls(rules[1:], exp)
 	far, inner := p.Unisolate(m)
 	kept := p.Keep(inner)
-	draft := memoDraft[any]{ref: memoAttrs(false, p.Silent > 0), pos: start}
+	draft := memoDraft[any]{ref: memoAttrs(false, false, p.Silent > 0), pos: start}
 	draft.setExpected(far, kept)
 	if usedFeatures&featureObserve != 0 && p.track {
 		draft.examine(false, p.docExamined)

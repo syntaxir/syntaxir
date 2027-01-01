@@ -81,6 +81,15 @@ var memoTableMutants = []struct {
 	{goMutant{"a lookup leaves the slot of a chain that it empties", "memo_table.go", "get", "t.dropSlot(i)", ""}, "TestMemoTableMarksEveryStore"},
 	{goMutant{"an entry that an edit moves takes the slot of a lookup", "memo_table.go", "splice", "head := t.doc.need(pos, t.doc.n)", "head := t.doc.at(pos)"}, "TestMemoTableMarksEveryStore"},
 	{goMutant{"an entry that an edit moves marks its position only in a new slot", "memo_table.go", "splice", "head := t.doc.need(pos, t.doc.n)", "head := t.doc.at(pos)\n\t\tif head == nil {\n\t\t\thead = t.doc.need(pos, t.doc.n)\n\t\t}"}, "TestSpliceMarksWhatItStores"},
+	{goMutant{"a short store ignores the entry of its key", "memo_table.go", "put", "next>>memoRefBits == packed {", "false {"}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store passes a chain longer than a walk", "memo_table.go", "put", "n == 0 || ", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store takes an entry that an edit may have left behind", "memo_table.go", "put", " || gen > pendingEditLimit", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store does not count the slots that it takes", "memo_table.go", "put", "t.slotBytes += uint64(i+1-n) * memoSlotBytes", "_ = n"}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store packs a distance past the field", "memo_table.go", "put", "} else if reach >= memoFieldMax {", "} else if reach > memoFieldMax {"}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store drops all but one expectation", "memo_table.go", "put", " || len(d.exps) > 1", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store drops the errors", "memo_table.go", "put", " || !d.recs.None()", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store loses its edits", "memo_table.go", "put", " | uint64(gen)<<memoGenShift", ""}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store keeps an entry without a record of its input", "memo_table.go", "put", "ref |= memoPinned", ""}, "TestMemoPutStoresAsStore"},
 }
 
 // TestMemoTableMutants is the proof that the tests of the table hold the size of an entry and the edits of a
@@ -114,7 +123,7 @@ func (m goMutant) memoLib(t *testing.T) string {
 	t.Helper()
 	head := "func (e memoHit[V]) "
 	switch m.fn {
-	case "write", "store", "retire", "heldSlot", "vacant", "get", "splice", "outOfReach", "dropIndexes", "endParse", "joinCopies", "hash":
+	case "write", "store", "put", "retire", "heldSlot", "vacant", "get", "splice", "outOfReach", "dropIndexes", "endParse", "joinCopies", "hash":
 		head = "func (t *memoTable[V]) "
 	case "reset", "directory":
 		head = "func (s *memoSlab[T]) "

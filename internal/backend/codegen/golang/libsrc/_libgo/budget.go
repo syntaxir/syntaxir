@@ -412,6 +412,9 @@ func (p *Parser) memoStore(rule, min int, key []any, ident bool, d *memoDraft[*v
 	if p.Stream != nil && p.countsMemory() {
 		p.Control.noteStored(d.pos)
 	}
+	if len(key) == 0 && p.memo.put(d, packedKey(int32(rule), int32(min), false), p.gen) {
+		return
+	}
 	p.memo.store(d, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.memoCurrent)
 }
 

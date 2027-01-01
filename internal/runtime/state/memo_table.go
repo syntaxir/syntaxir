@@ -175,12 +175,15 @@ const (
 )
 
 // packed returns the rule, the level and missing in memoKeyBits bits, or memoWideKey.
-func (k *memoKey) packed() uint64 {
-	if uint32(k.rule) >= 1<<memoRuleBits-1 || uint32(k.min) >= 1<<memoMinBits {
+func (k *memoKey) packed() uint64 { return packedKey(k.rule, k.min, k.missing) }
+
+// packedKey is memoKey.packed for a key that is not built.
+func packedKey(rule, min int32, missing bool) uint64 {
+	if uint32(rule) >= 1<<memoRuleBits-1 || uint32(min) >= 1<<memoMinBits {
 		return memoWideKey
 	}
-	n := uint64(k.rule)<<(memoMinBits+1) | uint64(k.min)<<1
-	if k.missing {
+	n := uint64(rule)<<(memoMinBits+1) | uint64(min)<<1
+	if missing {
 		n |= 1
 	}
 	return n
@@ -1063,7 +1066,7 @@ func (t *memoTable[V]) getIndexed(pos, i int, head, link *uint64, k *memoKey, pa
 // whose examined input is not recorded, so that every edit removes its entry (reach).
 type memoDraft[V comparable] struct {
 	v V
-	// ref holds the attributes of memoCell.ref: memoOK, memoSilent, memoBefore, memoReadSeed and memoPinned.
+	// ref holds the attributes of memoCell.ref: memoValued if v is not zero, memoOK, memoSilent, memoBefore, memoReadSeed and memoPinned.
 	ref uint64
 	pos int
 	// end is the end of the match, which counts only for a success.
@@ -1077,11 +1080,14 @@ type memoDraft[V comparable] struct {
 	recs       recEntry
 }
 
-// memoAttrs returns the attributes of a draft with the outcome ok that was computed inside a lookahead
-// if silent (memoDraft.ref).
-func memoAttrs(ok, silent bool) (ref uint64) {
+// memoAttrs returns the attributes of a draft that has a value if valued, with the outcome ok, computed inside a
+// lookahead if silent (memoDraft.ref).
+func memoAttrs(valued, ok, silent bool) (ref uint64) {
+	if valued {
+		ref = memoValued
+	}
 	if ok {
-		ref = memoOK
+		ref |= memoOK
 	}
 	if silent {
 		ref |= memoSilent
@@ -1147,6 +1153,82 @@ func (t *memoTable[V]) store(d *memoDraft[V], k *memoKey, gen uint32, positions 
 	*head = uint64(t.write(nil, *head, d, k, packed, gen))
 }
 
+// put is store for what most stores are, and reports whether it stored: a new entry that is a cell alone, under the
+// packed key of a key without variables, for which the table has a slot, a cell and a slot of vals at hand. It leaves
+// every other store to store, before it takes a record. It calls no function, so it keeps its state in registers: that,
+// more than the draft, is what the three calls of store, find and write cost. So it packs the cell as write does,
+// and not by a function that both call. It takes the same slot, records and place in the chain as store.
+func (t *memoTable[V]) put(d *memoDraft[V], packed uint64, gen uint32) bool {
+	i := d.pos - t.base
+	if i < 0 || t.reach != 0 || gen > pendingEditLimit || packed == memoWideKey {
+		return false // find may have entries to remove (stale)
+	}
+	var head *uint64
+	if n := len(t.slots); i < n {
+		head = &t.slots[i]
+	} else if i < cap(t.slots) {
+		t.slots = t.slots[:i+1]
+		t.slotBytes += uint64(i+1-n) * memoSlotBytes
+		head = &t.slots[i]
+	} else if head = t.heldSlot(i); head == nil {
+		return false
+	}
+	for n, next := memoScan, *head; next&memoRefMask != 0; n-- {
+		next = t.cells.at(memoRef(next & memoRefMask)).key
+		if n == 0 || next>>memoRefBits == packed {
+			return false
+		}
+	}
+	end, reach := uint(0), d.reach
+	if d.ref&memoOK != 0 {
+		end = uint(d.end - d.pos)
+	}
+	ref := d.ref | uint64(gen)<<memoGenShift | uint64(d.present)<<memoPresentShift
+	if !d.examined {
+		reach = memoFieldMax
+		ref |= memoPinned
+	} else if reach >= memoFieldMax {
+		return false
+	}
+	exp, one := uint64(0), true
+	if len(d.exps) != 0 {
+		exp, one = packExp(d.exps[0])
+	}
+	if end|d.far > memoFieldMax || !one || len(d.exps) > 1 || d.present > memoPresentMax || !d.recs.None() {
+		return false
+	}
+	var c *memoCell
+	list := ref & memoValued >> memoFormShift
+	r := t.free[list&1]
+	if r != 0 {
+		c = t.cells.at(r)
+		t.free[list&1] = memoRef(c.key & memoRefMask)
+		if list != 0 {
+			val := c.ref & memoRefMask
+			*t.vals.at(memoRef(val)) = d.v
+			ref |= val
+		}
+	} else {
+		if r = t.cells.next; r&(memoBlockLen-1) == 0 {
+			return false
+		}
+		if list != 0 {
+			x := t.vals.takeInBlock()
+			if x == nil {
+				return false
+			}
+			*x = d.v
+			ref |= uint64(t.vals.next - 1)
+		}
+		c = t.cells.takeInBlock()
+	}
+	c.key = *head&memoRefMask | packed<<memoRefBits
+	c.ref = ref
+	c.at = uint64(end) | uint64(reach)<<memoReachAt | uint64(d.far)<<memoFarAt | exp<<memoExpAt
+	*head = uint64(r)
+	return true
+}
+
 // storeIndexed is store for a chain whose first entries, up to link, do not have the key.
 //
 //go:noinline
@@ -1178,7 +1260,7 @@ func (t *memoTable[V]) update(i int, head *uint64, c *memoCell, d *memoDraft[V],
 		}
 		d.present |= present
 	}
-	if val := x.valRef(); (d.v != *new(V)) == (val != 0) {
+	if val := x.valRef(); (d.ref&memoValued != 0) == (val != 0) {
 		if ext := x.ext(); ext != nil {
 			x.dropExt(ext)
 		}
@@ -1210,12 +1292,12 @@ func (t *memoTable[V]) update(i int, head *uint64, c *memoCell, d *memoDraft[V],
 // cell if c is nil, with the draft d under the key k and the entry that next names as the next one of its chain:
 // with one store of each word if they hold the entry. It returns the reference of a new cell.
 func (t *memoTable[V]) write(c *memoCell, next uint64, d *memoDraft[V], k *memoKey, packed uint64, gen uint32) (r memoRef) {
-	ref := d.ref | uint64(gen)<<memoGenShift
+	ref := d.ref&^memoValued | uint64(gen)<<memoGenShift
 	if c != nil {
 		ref |= c.ref & (memoRefMask | memoFormMask)
 	} else {
 		list := 0
-		if d.v != *new(V) {
+		if d.ref&memoValued != 0 {
 			list = 1
 		}
 		if r = t.free[list]; r != 0 {

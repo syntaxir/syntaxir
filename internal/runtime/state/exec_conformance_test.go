@@ -197,7 +197,7 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		return m.lookedUp(e, found)
 	case "memo.draft":
 		// It has no record of the input that the call examined until memo.examine makes one.
-		return []any{&memoDraft[*valueimpl.Node]{ref: memoAttrs(args[1].(bool), args[3].(bool)), pos: int(args[0].(int64)), end: int(args[2].(int64)), recs: engineErrors(args[5])}}
+		return []any{&memoDraft[*valueimpl.Node]{ref: memoAttrs(false, args[1].(bool), args[3].(bool)), pos: int(args[0].(int64)), end: int(args[2].(int64)), recs: engineErrors(args[5])}}
 	case "memo.store":
 		k, d := m.key(args), args[4].(*memoDraft[*valueimpl.Node])
 		p.memoStore(k, d)

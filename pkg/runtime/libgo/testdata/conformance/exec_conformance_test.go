@@ -425,7 +425,7 @@ func rtSuites() []conform.Suite {
 // conformDraft returns the draft that memo.draft makes of a result without a value: it has no record of the
 // input that the call examined until memo.examine makes one.
 func conformDraft[V comparable](args []any) *memoDraft[V] {
-	return &memoDraft[V]{ref: memoAttrs(args[1].(bool), args[3].(bool)), pos: int(args[0].(int64)), end: int(args[2].(int64)), recs: recoveredErrors(args[5])}
+	return &memoDraft[V]{ref: memoAttrs(false, args[1].(bool), args[3].(bool)), pos: int(args[0].(int64)), end: int(args[2].(int64)), recs: recoveredErrors(args[5])}
 }
 
 // recoveredErrors returns the errors that an entry of the library holds for the recovered errors of

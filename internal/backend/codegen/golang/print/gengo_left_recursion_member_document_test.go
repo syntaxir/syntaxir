@@ -192,7 +192,7 @@ func TestGeneratedDocumentLeftRecursionMemberReparseControl(t *testing.T) {
 		return "if " + doc + " != nil {\n" +
 			"\t\t\trule, pos, silent, examined, low, errs := r.Id, p.Pos, p.Silent > 0, p.docExamined, p.docLow, p.RecSince(rec)\n" +
 			"\t\t\tkeptSeedResults = append(keptSeedResults, func() {\n" +
-			"\t\t\t\td := memoDraft[" + value + "]{v: v, ref: memoAttrs(ok, silent), pos: start, end: pos, present: ^uint32(0), recs: errs}\n" +
+			"\t\t\t\td := memoDraft[" + value + "]{v: v, ref: memoAttrs(v != nil, ok, silent), pos: start, end: pos, present: ^uint32(0), recs: errs}\n" +
 			"\t\t\t\td.setExpected(far, kept)\n" +
 			"\t\t\t\td.examine(low < start, examined)\n" +
 			"\t\t\t\tp.memoStore(rule, " + minExpr + ", env, false, &d)\n" +

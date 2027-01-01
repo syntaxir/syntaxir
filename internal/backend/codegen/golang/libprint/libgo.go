@@ -818,7 +818,11 @@ func goEntryOp(callee string, a []string, draft string) (string, bool) {
 		"memo.pinned", "memo.pin":
 		return a[0] + "." + strings.TrimPrefix(callee, "memo.") + "()", true
 	case "memo.draft":
-		return fmt.Sprintf("%s{v: %s, ref: memoAttrs(%s, %s), pos: %s, end: %s, recs: %s}", draft, a[4], a[1], a[3], a[0], a[2], a[5]), true
+		has := a[4] + " != nil"
+		if a[4] == "nil" {
+			has = "false" // Go does not compare nil with nil
+		}
+		return fmt.Sprintf("%s{v: %s, ref: memoAttrs(%s, %s, %s), pos: %s, end: %s, recs: %s}", draft, a[4], has, a[1], a[3], a[0], a[2], a[5]), true
 	case "memo.expected":
 		return a[0] + ".exps()", true
 	case "memo.errs":

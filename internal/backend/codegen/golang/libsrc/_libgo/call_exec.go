@@ -126,7 +126,7 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 				p.PollUnits()
 			}
 		}
-		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
 		draft.setExpected(far, kept)
 		draft.present = c.present
 		p.memoStore(r.Id, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), &draft)
@@ -488,7 +488,7 @@ func (p *TParser) callBody(r *TRule, min int) (any, bool) {
 				p.PollUnits()
 			}
 		}
-		draft := memoDraft[any]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft := memoDraft[any]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
 		draft.setExpected(far, kept)
 		draft.present = c.present
 		if p.track {
@@ -602,7 +602,7 @@ func (p *TParser) CallMemo(r *TRule, inv func(*TParser) (any, bool)) (any, bool)
 				p.PollUnits()
 			}
 		}
-		draft := memoDraft[any]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft := memoDraft[any]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
 		draft.setExpected(far, kept)
 		draft.present = c.present
 		if p.track {
@@ -723,7 +723,7 @@ func (p *TParser) CallMemoEnd(r *TRule, st *TCallState, v any, ok bool) (any, bo
 				p.PollUnits()
 			}
 		}
-		draft := memoDraft[any]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft := memoDraft[any]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
 		draft.setExpected(far, kept)
 		draft.present = c.present
 		if p.track {
@@ -778,7 +778,7 @@ func (p *Parser) FastLookup(r *Rule) int {
 // Printed from Exec IR function fastStore of internal/ir/code/exec/compose, specialized for units.
 func (p *Parser) FastStore(r *Rule, start int, ok bool) {
 	env := p.memoEnv(r)
-	draft := memoDraft[*valueimpl.Node]{v: nil, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(len(p.Recovered))}
+	draft := memoDraft[*valueimpl.Node]{v: nil, ref: memoAttrs(false, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(len(p.Recovered))}
 	p.memoStore(r.Id, 0, env, false, &draft)
 }
 
@@ -808,7 +808,7 @@ func (p *Parser) FastLookupNode(r *Rule) (*valueimpl.Node, int) {
 // Printed from Exec IR function fastStoreValue of internal/ir/code/exec/compose, specialized for units.
 func (p *Parser) FastStoreNode(r *Rule, start int, v *valueimpl.Node, ok bool) {
 	env := p.memoEnv(r)
-	draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(len(p.Recovered))}
+	draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(len(p.Recovered))}
 	p.memoStore(r.Id, 0, env, false, &draft)
 }
 
@@ -1118,7 +1118,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 				}
 			}
 		}
-		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
 		draft.setExpected(far, kept)
 		draft.present = c.present
 		if p.track {

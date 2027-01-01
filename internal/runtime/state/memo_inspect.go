@@ -75,7 +75,7 @@ func (t *MemoTable) Store(x MemoStored) { t.storeResult(x.Key, &x.CtxResult, x.P
 
 // draftOf returns the draft of the result x at pos with the present set given.
 func draftOf(pos int, x *CtxResult, present uint32) *memoDraft[*valueimpl.Node] {
-	d := &memoDraft[*valueimpl.Node]{v: x.Node, ref: memoAttrs(x.Ok, x.silent), pos: pos, end: int(x.End), recs: x.Errs, present: present}
+	d := &memoDraft[*valueimpl.Node]{v: x.Node, ref: memoAttrs(x.Node != nil, x.Ok, x.silent), pos: pos, end: int(x.End), recs: x.Errs, present: present}
 	d.setExpected(int(x.Far), x.Exps)
 	d.examine(int(x.From) < pos, int(x.Examined))
 	if x.Positional {
