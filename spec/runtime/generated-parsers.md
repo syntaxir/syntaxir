@@ -679,7 +679,8 @@ export function marshal(n: Node | null): string;
   a value holds as it is was counted by the parse; neither is counted again. The
   conversion counts what it takes into use before its next check, checks every 256 steps and,
   under a memory limit, when it is done. A stream counts the typed value of an element
-  while it converts it and no longer once it hands the element over.
+  while it converts it and no longer once it hands the element over to the list that
+  `feed` returns.
   A count above the limit returns a `ParseInterruptionError` whose `kind` is
   `"memory-limit"`, message `memory-limit exceeded: limit N, used M`, with `limit` the
   memory limit, `used` the count and `requested` zero.

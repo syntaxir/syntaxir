@@ -656,12 +656,11 @@ function astKid(n: Node, i: number): Value {
 }
 
 // visitBytes is what the memory limit counts when a conversion enters out, the value of the node v by
-// recipe, into the cache, which holds values entries for v and nodes nodes: the entry, the map of a
-// node that enters the cache with its entry and, for the first, the cache itself, and the object or
-// array of out, if it made one.
-function visitBytes(recipe: ValueRecipe, v: Node, out: unknown, values: number, nodes: number): number {
+// recipe, into the cache, which holds values entries for v: the entry, the map of a node that enters
+// the cache with its entry, and the object or array of out, if it made one.
+function visitBytes(recipe: ValueRecipe, v: Node, out: unknown, values: number): number {
   let n = mapEntryBytes;
-  if (values === 0) n += (nodes === 1 ? mapBytes : 0) + mapEntryBytes + mapBytes;
+  if (values === 0) n += mapEntryBytes + mapBytes;
   if (out === null) return n;
   if (recipe.kind === "list") return n + arrayBytes(v.children.length);
   if (recipe.kind === "tuple") return n + arrayBytes(recipe.elems!.length);
@@ -693,6 +692,7 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
   // Every count is behind counting, so that a conversion without a memory limit computes no size.
   const counting = control !== null && control.memoryLimited();
   const before = counting ? control!.mem : 0;
+  if (counting) control!.mem += mapBytes; // the cache, made above
   let held = 0;
   const get = (v: Value, id: number): unknown => {
     for (;;) {
@@ -777,7 +777,7 @@ function astConvert(value: Value, repr: number, control: BudgetControl | null = 
         out = obj;
       }
       // One test for all that the visit made: no check comes between.
-      if (counting) control!.mem += visitBytes(recipe, v, out, reps.size, cache.size);
+      if (counting) control!.mem += visitBytes(recipe, v, out, reps.size);
       reps.set(id, out);
       if (out !== null && (recipe.kind === "list" || recipe.kind === "struct" || recipe.kind === "tuple" || recipe.kind === "tnode")) {
         if (counting && pending.length === held) {

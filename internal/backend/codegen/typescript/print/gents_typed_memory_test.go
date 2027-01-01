@@ -47,7 +47,6 @@ for (const [name, tree, typed] of entries) {
   const want: number = WANT;
   const trees = count(tree), all = count(m => typed(m).error);
   if (all - trees !== want) console.log(name + ": " + (all - trees) + " more than the tree, want " + want);
-  if (want === 0) continue;
   const between = typed(all - 1);
   if (between.value !== null || !(between.error instanceof p.ParseInterruptionError) || between.error.kind !== "memory-limit" || between.error.used !== all) console.log(name + ": one below the count: " + between.error);
   const at = typed(all);
@@ -91,7 +90,7 @@ func TestGeneratedTSTypedValueMemory(t *testing.T) {
 	t.Parallel()
 	const (
 		pendingTake = "control!.mem += 8 + objectBytes(3);"
-		nodeTake    = "if (values === 0) n += (nodes === 1 ? mapBytes : 0) + mapEntryBytes + mapBytes;"
+		nodeTake    = "if (values === 0) n += mapEntryBytes + mapBytes;"
 		structTake  = "return n + objectBytes(3 + (recipe.fields?.length ?? 0) + (recipe.kind === \"missing\" ? 2 : recipe.kind === \"error\" ? 1 : 0));"
 		tnodeTake   = "return n + objectBytes(4);"
 	)
@@ -168,11 +167,12 @@ rule p P = a:[a-z] => P{T: (1, text($a))}`,
 			mutants: []mutant{without(tnodeTake), drop("if (counting) control!.mem += arrayBytes(n.children.length);")},
 		},
 		{
-			// A scalar makes nothing.
+			// A scalar makes no value; the cache of the conversion is there all the same.
 			name:    "scalar",
 			grammar: `rule main int = [a-z]* => 1`,
 			input:   `"a".repeat(100)`,
-			want:    `0`,
+			want:    `map`,
+			mutants: []mutant{drop("if (counting) control!.mem += mapBytes; // the cache, made above")},
 		},
 	}
 	options := common.GenOptions{Start: "main", Types: true, Document: true}

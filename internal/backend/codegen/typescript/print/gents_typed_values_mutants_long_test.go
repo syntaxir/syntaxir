@@ -29,6 +29,7 @@ var typedConversionMutants = []struct{ name, from, to string }{
 	{"an absent option of a bool converts as false", `case "optbool": return typeof v === "boolean" ? v : null;`, `case "optbool": return typeof v === "boolean" ? v : false;`},
 	{"an unset tuple converts as null", `if (recipe.kind !== "tuple") return null;
         step();
+        if (counting) control!.mem += arrayBytes(recipe.elems!.length);
         return recipe.elems!.map(e => get(null, e));`, `return null;`},
 	{"a join converts no member", `const next = recipe.members!.get(v.type);`, `const next = recipe.members!.get("");`},
 }
