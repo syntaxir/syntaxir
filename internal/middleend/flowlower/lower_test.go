@@ -382,7 +382,7 @@ func r() (value, bool) {
         flow.silent([-1])
         flow.reset(x7)
         v12 = flow.shapeCapture([{Elems:false K:0 Mode:0 Tuple:false Shared:false Own:false}], null(value), x6)
-        flow.setCapture([slot 0], v12)
+        flow.setCapture([slot 0 from x6], v12)
         flow.setFrame(x2)
         flow.dropTrail(x4)
         flow.freeFrame(x1)
