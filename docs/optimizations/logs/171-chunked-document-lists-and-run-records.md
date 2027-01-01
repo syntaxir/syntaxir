@@ -67,6 +67,8 @@ go test -run 'TestBudgetDocument|TestRunResync|TestDocumentShift' ./internal/run
 go test -run 'TestDocument(ResumesRuns|ResumedRunObservesCancellation|RunResyncsOnlyAtElementStarts|RecordsRunsInTextOrder|ShiftIsOneStep)' ./pkg/runtime/libgo
 go test -run 'TestFlowBodyDocumentRuns|TestCompiledDocumentRunsRefuseEarlierISA' ./internal/runtime/engine
 go test -run TestDocumentActionsReadMovedLists ./internal/backend/codegen/common
+go test -run 'TestDocumentRunListUses|TestDocumentListReads' ./internal/runtime/document
+go test -run TestDocumentListReads ./internal/backend/codegen/golang/print
 go test -run '^$' -bench 'BenchmarkDocumentEdit$' -benchtime 256x -benchmem ./bench
 hack/test-reference-tags.sh sxir_reference_flat_document_runs
 ```
@@ -103,8 +105,9 @@ No action reads the list of the lines of Settings or the rows of CSV, so the
 run and its list take work logarithmic in its length. The members of a JSON object or array and
 the functions of a Minilang program are the arguments of an action that writes
 their values out as a slice, which stays linear in the run and hides most of
-the gain. In generated Go an insertion or a deletion takes about 1% more in JSON
-and less than 1% more in Minilang. An action that writes the list out makes a
+the gain. In generated Go an insertion or a deletion takes more: 1.4% to 1.6% in JSON
+and 0.8% to 1.2% in Minilang, over 2,000 edits of one Document and the least of seven
+counts, where the table has 500 edits and three counts. An action that writes the list out makes a
 shift object for each element that lies under a distance, also for those before
 the edit, where the flat form kept the object of an earlier parse: an insertion
 in JSON makes 645 in place of 322, and a deletion in Minilang 353 in place of
@@ -201,8 +204,10 @@ Before, 4.0% of the edits of CSV in generated Go that keep the length took longe
 
 Insertions alone and deletions alone in JSON are the loss: the mean stays, and the 99th
 percentile rises by 14% [+7, +17] and 29% [+21, +41]. Such an edit allocates 5.35 MB in
-93,455 objects in place of 3.82 MB in 46,880, since the action that writes the members
-out makes a shift object for every member and not only for those after the edit. The
+93,454 objects in place of 3.82 MB in 46,879, since the action that writes the members
+out makes a shift object for every member and not only for those after the edit. It is
+`concat` of a `map` over the members, which reads every one of them, so an index or a
+cast that reads its one element in place (`list.at`) does not change these figures. The
 live heap is the same, about 720 MB, so the collector runs about 8 times in 1,024
 edits in place of 6.
 
@@ -214,6 +219,18 @@ target of 400% in place of 100%, two collections remain in 1,024 edits, and 20 o
 slowest edits overlap one. The other edits have a part in the loss: before, only an edit
 near the start of the text moved almost every member, and now every edit allocates as
 much as that one did.
+
+### Reads of a List in Chunks
+
+What an action reads of the list decides whether the list is written out. On closures
+and both bytecode interpreters the nodes placed and the bytes allocated by a parse
+after an edit are about the same for a list of 1,000 and one of 16,000 elements, if the
+action returns the list, puts it into another value, takes its length, reads its first
+or last element, or casts it to `[]_`. `map`, `concat` and a cast that examines the
+elements grow with the list, and count at least one unit for each element. Generated Go
+places the elements that an index or a cast reads and no others. An action in generated
+TypeScript places nothing for them either, but there the end of the resumed run itself
+builds the array of the whole list, which no unit counts.
 
 ## Correctness and Tradeoffs
 

@@ -744,8 +744,9 @@ train lands.
    resumed run takes its spans whole, and the reference control keeps the flat form. The steps per reused iteration
    go, but units, results and statistics do not change. The memory count of a reparse may: a span that the run takes
    whole builds nothing for its elements, so the count is often lower, and it is up to about 12% higher where an action
-   reads a moved list as a slice, since writing the list out makes an object for each element under a distance. Stage 4
-   defines the logical count.
+   takes the elements of a moved list as a slice (`seq.items`), since writing the list out makes an object for each
+   element under a distance. An index, a length and a cast to `[]_` do not write it out. Stage 4 defines the logical
+   count.
 4. **The units train.** In this order:
    - **Specification.** This covers:
      - element-wise occurrences, parts and spans in Compute Units and Cost;
