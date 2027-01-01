@@ -363,11 +363,12 @@ func (p *Parser) decodedOffset(off int) int {
 
 // rawValueEqual preserves the interface equality of memo keys and bindings.
 // In particular, a typed nil pointer differs from a nil interface. Action
-// valueEqual has different nil semantics and must not be used for these keys.
+// valueEqual has different nil semantics and must not be used for these keys. Comparing keys is no
+// event: the key is counted where it is made (spec/runtime/parsing.md, Compute Units).
 func (p *Parser) rawValueEqual(l, r any) bool {
 	if s, ok := l.(string); ok {
 		t, ok := r.(string)
-		return ok && len(s) == len(t) && p.compareText(s, t) == 0
+		return ok && s == t
 	}
 	return l == r
 }
