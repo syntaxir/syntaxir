@@ -42,7 +42,8 @@ const (
 // by evaluating an action that has a typed function (Actions), or by passing on the value of a register
 // of such a type. A local that only values of one static type reach holds them in that type. Every other
 // place takes the value of the runtime (tval.box), and a typed place that only such a value reaches takes
-// tval.unbox. spanless names the parameter that leaves structs without ranges.
+// tval.unbox. The step verifies the table that it made in every build (plandata.ExecTable), and the build fails
+// where the verifier does. spanless names the parameter that leaves structs without ranges.
 func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *plandata.Table[code.Exec]] {
 	return pipe.New(pipe.Def[*plandata.Table[code.Exec], *plandata.Table[code.Exec]]{
 		Decl: pipe.Decl{Name: PassRules, Required: true, After: []string{after},
@@ -57,6 +58,11 @@ func Rules(after, spanless string) *pipe.Pass[*plandata.Table[code.Exec], *pland
 			n, err := lower(t, c.Value(spanless) != 0, func(rule string) bool { return c.Allow(TypedLowering, RuleSite(rule)) })
 			if err != nil || n.rules == 0 {
 				return t, pass.PreserveAll(), err
+			}
+			// No other check of an ordinary build sees the registers, the calls and the scratch stacks of the table: the
+			// pipeline verifies a table only after an optional pass. A wrong one would read elements that a cut dropped.
+			if err := plandata.ExecTable.Verify(t); err != nil {
+				return t, pass.PreserveNone(), fmt.Errorf("the lowered table does not hold its own conditions: %w", err)
 			}
 			c.Count(CounterRules, n.rules)
 			c.Count(CounterOperators, n.operators)
@@ -719,7 +725,7 @@ func (w *rewriter) end(r *typedRule) error {
 	}
 	eval := tval.Eval{Action: act, Type: r.static.Name, Captures: types}
 	if r.parts != nil {
-		eval.Parts = tval.Parts(r.end.action)
+		eval.Lists = tval.Lists(r.end.action)
 		args = append(args, code.L(r.scratch))
 	}
 	var value code.Expr = code.CI(tval.OpEval, eval, args...)

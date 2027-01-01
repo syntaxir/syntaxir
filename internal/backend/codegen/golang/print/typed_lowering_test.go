@@ -396,13 +396,14 @@ func TestTypedLoweringOff(t *testing.T) {
 }
 
 // TestTypedLowering compares the typed Go parsers generated with typed-lowering on with the engine: errors and the
-// compute units of the typed parse, on typedLoweringCases and the corpus of the typed parsers.
+// compute units of the typed parse, on typedLoweringCases and the corpus of the typed parsers, with every table
+// verified after each pass.
 func TestTypedLowering(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
 	goBin := "go"
 	cases := append(append([]codegentest.Case{}, typedLoweringCases...), codegentest.GeneratedTypesCases(t)...)
-	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{Opt: typedLoweringOn}, nil) {
+	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, common.GenOptions{Opt: typedLoweringOn, Debug: common.Debug{VerifyEach: true}}, nil) {
 		t.Error(m)
 	}
 	if codegentest.Long() {

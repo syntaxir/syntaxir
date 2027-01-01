@@ -510,6 +510,12 @@ claims to preserve: a pass that declares that it preserves every analysis must l
 unchanged, and the pipeline reports a pass that changed it, because the analyses it kept would then be stale. Tests and
 diagnosis ask for this; it costs compile time and changes no output.
 
+The verifier where a stage ends runs after the optional passes only: a required transform is trusted. One of them checks
+its own result in every build. `typed-rules` runs the whole verifier of its table: the typing rules of every operation,
+each call of a typed rule or action against the function that it runs, and the scratch stacks on every way through each
+function, because a mistake there would not stop the parser but give a list the elements of another. A result that fails
+the check stops the build with an internal error, which names the function and the condition.
+
 A run can also **dump** the module as text after a step or after a pass. The `-print-after` flag of the gen command
 takes the names of steps and passes, and `all` for every step and pass but `plan`, and prints to standard error. The
 required steps are `elaborate`, `plan`, `flowlower`, `flow-finish`, `execlower` and `trivia-skips`; each dump is named after the step that

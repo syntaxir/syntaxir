@@ -364,7 +364,7 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		x := c.Imm.(tval.Eval)
 		defer p.caps(x.Names, args[2:2+len(x.Names)])()
 		scratch := ""
-		if len(x.Parts) > 0 {
+		if len(x.Lists) > 0 {
 			scratch = args[len(args)-1]
 		}
 		stmts, res := g.typedActionStmts(x.Action.Action, args[1], scratch)

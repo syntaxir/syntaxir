@@ -14,7 +14,7 @@ import (
 // checkStacks checks the use of the scratch stacks in the function f of m, the function of a rule, on every way through it:
 //
 //   - no mark or range is read after a cut below it, or where some way did not assign it;
-//   - the parts of one list type that an action takes follow each other on the stack, with no other element between;
+//   - the parts of each list that an action makes follow each other on the stack, with no other element between;
 //   - f leaves each stack at the height that it had at the entry, where it fails and where it succeeds, except that a
 //     function that returns a range leaves the elements of the range above that height, and nothing else.
 //
@@ -66,7 +66,7 @@ func stacksOf(m *code.Module, f *code.Func) stacks {
 				use(string(imm))
 			}
 		case Eval:
-			for _, p := range imm.Parts {
+			for _, p := range slices.Concat(imm.Lists...) {
 				use(p.List)
 			}
 		case prim.RuleCall:
@@ -314,27 +314,27 @@ func (c *stackChecker) call(e *code.Call, args []held, s stacks) held {
 	return held{}
 }
 
-// eval checks the parts of the action e and returns the range of them all if the action gives it.
+// eval checks the parts of each list of the action e and returns the range of them all if the action gives it: that
+// of its one list.
 func (c *stackChecker) eval(e Eval, args []held) held {
 	var out held
-	last := map[string]held{}
-	for k, p := range e.Parts {
-		i := slices.Index(e.Names, p.Name)
-		if i < 0 || i+2 >= len(args) || args[i+2].list != p.List {
-			c.fail("the part $%s is not a range on the stack of %s that the check knows", p.Name, p.List)
-			return held{}
+	for _, parts := range e.Lists {
+		for k, p := range parts {
+			i := slices.Index(e.Names, p.Name)
+			if i < 0 || i+2 >= len(args) || args[i+2].list != p.List {
+				c.fail("the part $%s is not a range on the stack of %s that the check knows", p.Name, p.List)
+				return held{}
+			}
+			a := args[i+2]
+			if k == 0 {
+				out = a
+			} else if a.list != out.list || a.start != out.end {
+				c.fail("the elements of $%s do not follow those of the part before it on the stack of %s", p.Name, p.List)
+			}
+			out.end = a.end
 		}
-		a := args[i+2]
-		if before, ok := last[p.List]; ok && before.end != a.start {
-			c.fail("the elements of $%s do not follow those of the part before it on the stack of %s", p.Name, p.List)
-		}
-		last[p.List] = a
-		if k == 0 {
-			out = a
-		}
-		out.end = a.end
 	}
-	if c.lists[c.result] != e.Type {
+	if c.lists[c.result] != e.Type || len(e.Lists) != 1 {
 		return held{}
 	}
 	return out

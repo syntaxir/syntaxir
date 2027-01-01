@@ -444,10 +444,17 @@ func (w *gatherer) body() []code.Stmt {
 	return out
 }
 
+// cutStacks says whether the rules cut the scratch stacks where they leave. Only tests turn it off, to show that the
+// check of the lowered table stops the build then.
+var cutStacks = true
+
 // cuts returns the cuts of the stacks to their entry heights that a way which leaves the rule at the
 // statement i makes.
 func (w *gatherer) cuts(i int) []code.Stmt {
 	var out []code.Stmt
+	if !cutStacks {
+		return nil
+	}
 	for _, t := range w.types {
 		if e := w.entry[t]; e.at < i || e.inside && e.at == i {
 			out = append(out, w.cut(e.mark))
