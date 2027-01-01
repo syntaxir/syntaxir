@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"go/ast"
-	"go/build"
 	"go/parser"
 	"go/token"
 	"go/types"
@@ -127,6 +126,7 @@ func representation(t *testing.T, dir string) (int, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	ctx := typecheck.BuildContext(t)
 	var files []*ast.File
 	for _, e := range entries {
 		n := e.Name()
@@ -135,7 +135,7 @@ func representation(t *testing.T, dir string) (int, string) {
 		}
 		// The representation is that of the default build: a file of a reference build
 		// (sxir_reference_flat_document_runs) declares what another file declares in the default one.
-		if ok, err := build.Default.MatchFile(dir, n); err != nil {
+		if ok, err := ctx.MatchFile(dir, n); err != nil {
 			t.Fatal(err)
 		} else if !ok {
 			continue
