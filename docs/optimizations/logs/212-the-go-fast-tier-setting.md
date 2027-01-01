@@ -63,8 +63,9 @@ The tests of Parse compare the nodes with their ranges and captures, and the mem
 the grammar above, on grammars with captures in failed alternatives, nested captures, an action that
 fails, and walks of every length around the ones that make a site keep records, on a memoized rule that
 fails where a rule that is not memoized fails after advancing, and on JSON, CSV and XML. The inputs
-include every prefix of small inputs, and an invalid byte at every offset. Each grammar inside the subset
-is also checked in a parser without limit controls, which counts no units and takes no compute limit.
+include every prefix of small inputs, and an invalid byte at every offset. Each of
+these grammars is also checked in a parser without limit controls, which counts no units and takes no
+compute limit. The grammars of the predicates of Recognize are checked with limit controls only.
 They also run on actions whose parts are inside and outside the conditions of the direct forms, and a
 library test compares the list and the struct made directly with those of the general operations. Mutants
 leave out the lowerings of Parse in turn. For the direct forms they take every capture for a proven value,
@@ -72,8 +73,8 @@ leave out the units of a list, and open no context for an action that reads it.
 
 The parity tests of ParseValue make the same checks and compare the values with their ranges. They run
 on a typed form of the first grammar, on a grammar with actions that fail at run time, joins, lists,
-predicates over captures and line anchors, on JSON and CSV, and on the grammars of the static typed
-values, each with and without `typed-lowering`.
+predicates over captures and line anchors, on JSON, CSV and XML, and on the grammars of the static typed
+values, each with and without `typed-lowering`, and with and without limit controls.
 
 ## Axes Measured
 
@@ -89,7 +90,10 @@ values, each with and without `typed-lowering`.
 | Instructions of Parse, before and after the direct forms of actions | CSV 211 KB, JSON 256 KiB, XML 256 KiB, default limits, one P, the collector off; not timed | CSV 19.2 → 15.2 million an operation, JSON 53.5 → 40.7, XML 56.1 → 46.0. The exact tier with default settings: 51.9, 113.7, 119.2 |
 | Size of the generated code with Parse | CSV, JSON, XML, against the default settings; `rule-ends`, which the tier of Parse needs, is on | `parser.go` with its types 34.7 → 59.9 KB (CSV), 57.4 → 105.4 KB (JSON), 251.7 → 516.5 KB (XML) |
 | Values, errors, units, compute and depth limit decisions of ParseValue | The typed parity grammars, both position units | Compared by the tests above |
-| Time and instructions of ParseValue | None | Not measured |
+| Time of Parse, with the direct forms of actions | CSV 211 KB, JSON 256 KiB, XML 256 KiB, against a parser generated with the default settings and one with `rule-ends` alone, which the tier of Parse needs; an exclusive run, 20 rounds over 13 link layouts (the linker's order and 12 shuffled ones), GOMAXPROCS=14, GOGC=100, Apple M5 Max | Default → `rule-ends` → the tier: CSV 2.114 → 1.795 → 0.743 ms, JSON 4.332 → 3.576 → 1.551 ms, XML 4.676 → 3.775 → 1.711 ms. The tier against the default settings: 0.350×, 0.360×, 0.366×; against `rule-ends` alone: 0.413×, 0.434×, 0.453×. The same binary against itself: 0.999×, 1.001×, 1.000×, each interval holding 1 |
+| Time of Parse against the standard library | The same run: `csv.Reader`, `json.Unmarshal`, `xml.Decoder` | Default → `rule-ends` → the tier: CSV 3.657× → 3.094× → 1.282× (1.275 to 1.286), JSON 1.710× → 1.412× → 0.613× (0.611 to 0.616), XML 1.675× → 1.356× → 0.613× (0.611 to 0.616) |
+| Time of ParseValue | The same run, CSV and JSON, with the default settings, with `typed-lowering` alone and with the tier and `typed-lowering` | CSV 1.853 → 1.258 → 0.981 ms, JSON 2.892 → 1.976 → 1.383 ms. The tier against `typed-lowering` alone: CSV 0.781× (0.775 to 0.785), JSON 0.700× (0.697 to 0.702) |
+| Time of ParseValue against the standard library | The same run: `csv.Reader`, `json.Unmarshal` | CSV 3.198× → 2.175× → 1.696× (1.687 to 1.708), JSON 1.144× → 0.783× → 0.548× (0.545 to 0.550) |
 | Size of the generated code | JSON, CSV recognizers | `parser.go` 19.5 → 36.9 KB (JSON), 10.3 → 17.8 KB (CSV) |
 
 ## Code Layout
