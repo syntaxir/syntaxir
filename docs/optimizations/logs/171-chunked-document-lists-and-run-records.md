@@ -203,8 +203,17 @@ Insertions alone and deletions alone in JSON are the loss: the mean stays, and t
 percentile rises by 14% [+7, +17] and 29% [+21, +41]. Such an edit allocates 5.35 MB in
 93,455 objects in place of 3.82 MB in 46,880, since the action that writes the members
 out makes a shift object for every member and not only for those after the edit. The
-live heap is the same, about 720 MB, so the collector runs about 7.6 times in 1,024
-edits in place of 5.4.
+live heap is the same, about 720 MB, so the collector runs about 8 times in 1,024
+edits in place of 6.
+
+The slowest edits are those that a collection overlaps. In four further rounds of each
+kind, which recorded every edit beside the collections, 71 of the 80 slowest edits, ten a
+round, overlapped one, and 60 of 80 before. About 14 edits in 1,024 overlap a collection
+in place of 12, so in both builds the 99th percentile falls among them. With a collection
+target of 400% in place of 100%, two collections remain in 1,024 edits, and 20 of the 80
+slowest edits overlap one. The other edits have a part in the loss: before, only an edit
+near the start of the text moved almost every member, and now every edit allocates as
+much as that one did.
 
 ## Correctness and Tradeoffs
 
