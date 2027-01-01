@@ -1,6 +1,6 @@
 # Document Reparse Cost
 
-Arata Furukawa · Last revised 2027-01-01
+Arata Furukawa · Last revised 2027-01-02
 
 This proof composes two bounds into the cost of a parse of a [Document](../runtime/documents.md)
 after edits, in terms of the $K$ and the $L$ of the parse from scratch. The first is the [Corollary
@@ -14,20 +14,21 @@ and this proof does not show it.
 
 ## Setting
 
-$P$ is a parse of a [Document](../runtime/documents.md) of the engine as built for release, on any
-of its backends, that makes no [unfinished read](documents.md#unfinished-reads), after any sequence
-of edits. Work is meant in expectation over the secret of the hash,
-as in both proofs that this one composes, and $\Psi$ is the search factor of $P$ ([Searches by
-Hash](../runtime/parsing.md#searches-by-hash)). Its current text is $t$, of length $n$, and
-$\hat{n} = n + 1$. The Document has no missing-token insertion, and $P$ runs with no change
-notifications. The [Lemma 6 of Documents](documents.md#lemma-6-work-beyond-the-units) that the
-theorem uses is stated for parses without them, so both restrictions are part of the setting.
+$P$ is a parse of a [Document](../runtime/documents.md) of the engine, on any of its backends, or of
+a generated Go parser, each as built for release, after any sequence of edits. Work is meant in
+expectation over the secret of the hash, as in both proofs that this one composes, and $\Psi$ is the
+search factor of $P$ ([Searches by Hash](../runtime/parsing.md#searches-by-hash)). Its current text
+is $t$, of length $n$, and $\hat{n} = n + 1$. The Document has no missing-token insertion, and $P$
+runs with no change notifications. The [Lemma 6 of
+Documents](documents.md#lemma-6-work-beyond-the-units) that the theorem uses is stated for parses
+without them, so both restrictions are part of the setting.
 
 Write $U$ for the compute units of $P$, $W$ for its work, $R$ and $J$ for the quantities of the
 bound, and $D_P$ for the number of recovered errors that $P$ publishes. Write $U_0$ for the compute
 units of an ordinary parse of $t$ from scratch with the grammar, the start rule, the position unit,
 the expectation mode and the missing-token limit of the Document, with no limit, as the bound
-defines it.
+defines it. It is the same number on every backend, so the parse from scratch below is one of the
+engine, also where $P$ is a parse of a generated Go parser.
 
 Let $K_s$ be the $K$ of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost) for the parse
 from scratch: the greatest of the $K$ of [Classification](../runtime/parsing.md#classification), of
@@ -176,7 +177,7 @@ $P$ reuses $m - i$ iterations at each $i$ with $m - i \ge 16$, and $R = \sum_{k=
 $\square$
 
 So $R / U_0 \ge (m + 1)/(2c) - 120/(c\,m)$ grows without bound, and with it the bound of item 3, which
-holds $R$. It does not show that the work of $P$ grows in this way: the engine takes the iterations
+holds $R$. It does not show that the work of $P$ grows in this way: $P$ takes the iterations
 that one repetition reuses here as one span, in work that grows with the logarithm of their number
 (*Runs* in [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units)). The grammar is not in the
 Linear Cost class: its
@@ -241,11 +242,11 @@ counterexample shows that A4 does not hold without A2.
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting
   says.
-- **Other backends and unfinished reads.** The generated Go and TypeScript Documents, a
-  build of the engine that copies reused values, and the parses that make an [unfinished
-  read](documents.md#unfinished-reads) are outside Lemma 6, as
-  [Open Parts of Documents](documents.md#open-parts) says. The theorem is stated for the engine as
-  built for release.
+- **Generated TypeScript.** The Documents of a generated TypeScript parser, and a build of the
+  engine or of generated Go that copies reused values for comparison, are outside Lemma 6. [Open
+  Parts of Documents](documents.md#open-parts) says what a generated TypeScript parser does beyond
+  that bound: it copies every value that it reuses at another position, which grows with the size of
+  these values, and passes the recorded iterations one by one.
 - **The implementation.** The specification marks the items of the bound as not implemented.
   The [Corollary (Compute of a Document Parse)](linear-cost.md#corollary-compute-of-a-document-parse)
   measures the units of work of a Document parse, its pending edits included,

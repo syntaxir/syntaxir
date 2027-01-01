@@ -77,13 +77,13 @@ grammar. The proof gives the form of the bound; the constants themselves are che
 - *Streams*: a text costs its length there, so the total length of the texts is added to both bounds.
 - *Documents*: after any sequence of edits, the compute units of a parse have the same bound. A Document also does work
   that no unit counts, such as applying edits to stored results, searching the results that earlier parses left and
-  moving values. The proof bounds that work only in terms of what the Document retains, and only for the engine and for
-  grammars whose start rule reaches no threshold rule other than the scan-only rules. That a parse after edits costs at
-  most a constant factor more than a fresh parse is a
-  [target](../../spec/runtime/documents.md#bound-of-a-document-parse), not a result:
-  [Document Reparse Cost](../../spec/proofs/document-reparse.md) derives it, for the engine and for parses in which no
-  `map`, `filter`, fold or `concat` ends before it has counted its elements, from assumptions that are still open, and
-  shows by a counterexample that one of them fails where another does not hold.
+  moving values. The proof bounds that work only in terms of what the Document retains, and only for the engine and
+  generated Go parsers and for grammars whose start rule reaches no threshold rule other than the scan-only rules. A
+  generated TypeScript parser also copies every value that it reuses at another position. That a parse after edits costs
+  at most a constant factor more than a fresh parse is a
+  [target](../../spec/runtime/documents.md#bound-of-a-document-parse), not a result: [Document Reparse
+  Cost](../../spec/proofs/document-reparse.md) derives it, for the engine and generated Go parsers, from assumptions
+  that are still open, and shows by a counterexample that one of them fails where another does not hold.
 - *Missing-token insertion*: such a parse keeps fewer results and records, and is outside the promises.
 
 ## Units, Continuations and Scanning Sources

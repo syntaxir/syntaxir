@@ -743,7 +743,9 @@ items of the grammar for each item it merges. The operations take:
 - keeping the values of the iterations that it reuses: in the engine and a
   generated Go parser, the list of the run shares the values of each span, in
   work logarithmic in the length of the list; in a generated TypeScript parser
-  one step for each, and growing the stack of values as any parse does;
+  one step for each, and growing the stack of values as any parse does; when
+  the repetition builds a list, such a parser also copies every element, reused or
+  evaluated, to the array of the list at the end of the run;
 - recording the run when it ends: in the engine and a generated Go parser,
   work logarithmic in the number of iterations that the run evaluated and, for
   each span, in the length of the record, and, when the repetition builds a
@@ -844,15 +846,15 @@ Then, for a constant c:
    does not change the length of the text, the calls that no earlier parse
    made, and those whose entries lag.
 
-Item 3 bounds the work by U, R, D and J; a reparse after a local edit is
-fast only if these stay small, and the Reuse Model and the model of values
-decide that, not this section. Today they need not: a generated TypeScript parser
-takes each reused iteration of a resumed repetition and builds the list of its
-values again with every element (R); the dropped entries after an edit are evaluated again (U); and the long
-texts that a parse after an edit takes are copied, so that a parse after
-each edit that takes the text of the whole result copies the whole text (J).
-Beyond item 3, the backends that copy reused values do work that grows with the
-length of the reused value (see the lists below).
+Item 3 bounds the work by U, R, D and J; a reparse after a local edit is fast
+only if these stay small, and the Reuse Model and the model of values decide
+that, not this section. Today they need not: a generated TypeScript parser takes
+each reused iteration of a resumed repetition and builds the list of its values
+again with every element (R); the dropped entries after an edit are evaluated
+again (U); and the long texts that a parse after an edit takes are copied, so
+that a parse after each edit that takes the text of the whole result copies the
+whole text (J). Beyond item 3, the backends that copy reused values do work that
+grows with the size of the reused value (see the lists below).
 
 The constant c depends only on the grammar and the backend. It does not depend
 on n, on the edits since the previous parse or on the length of the edit log,

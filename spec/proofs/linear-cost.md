@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2027-01-01
+Arata Furukawa · Last revised 2027-01-02
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -74,8 +74,8 @@ proved from the others, so the promise of the class Linear rests on the premises
 of the theorem alone. Lemma 19 bounds the
 [compute units](../runtime/parsing.md#compute-units) of a parse, a parse of a
 Document after edits included, in the form of the theorem. Lemma 12
-and its corollary add what a [Document](../runtime/documents.md) parse charges
-beyond the cost: they are proved given the same counts and the bounds of
+and its corollary add what a [Document](../runtime/documents.md) parse of the
+engine or of a generated Go parser charges beyond the cost: they are proved given the same counts and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
 expectation, with the [search factor](#setting) of the parse, and in terms of
 what the Document retains; over a sequence of
@@ -22580,17 +22580,17 @@ the text after Lemma 12 says.
 
 ## Lemma 12 (Document Units)
 
-Let a [Document](../runtime/documents.md) parse of the engine as built for release, on any of its
-backends, satisfy the setting. Its **Document units** are the units of the work that [Work of a
-Document Parse](../runtime/documents.md#work-of-a-document-parse) bounds and that $C$ does not
-count, apart from the decoding of characters and the placing of the elements that an action reads
-from a list or a node at a distance, which the corollary counts with $C$. No compute unit
-counts them. They are the edits that lookups apply; the steps along a chain beyond the entries that
-the lookup of $C$ compares, the removal of entries that lag or are out of reach, and the hashing and
-probing of the indexes of chains; the shifts of reused values; the operations of the runs; and the
-work on the slots of the memo. The lemma counts each step of the walks along chains, of the
-removals, of the hashing and probing, of the operations of the runs and of the work on the slots as
-one Document unit too, so its bound covers the time of all of that work.
+Let a [Document](../runtime/documents.md) parse of the engine, on any of its backends, or of a
+generated Go parser, each as built for release, satisfy the setting. Its **Document units** are the
+units of the work that [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)
+bounds and that $C$ does not count, apart from the decoding of characters and the placing of the
+elements that an action reads from a list or a node at a distance, which the corollary counts with
+$C$. No compute unit counts them. They are the edits that lookups apply; the steps along a chain
+beyond the entries that the lookup of $C$ compares, the removal of entries that lag or are out of
+reach, and the hashing and probing of the indexes of chains; the shifts of reused values; the
+operations of the runs; and the work on the slots of the memo. The lemma counts each step of the
+walks along chains, of the removals, of the hashing and probing, of the operations of the runs and
+of the work on the slots as one Document unit too, so its bound covers the time of all of that work.
 
 At the start of the parse, let the **retained size** $W$ be the sum of one plus the size of the key
 of each memo entry and the number of iterations of the run records. Let $Q$ be the greatest length
@@ -22651,8 +22651,8 @@ times $A$. An action reads a member of a shifted node at one shift, a constant
 for its evaluation. The elements that it reads are placed one by one, which the
 corollary counts.
 
-*Runs.* The engine keeps the iterations of a record and the values of its list in
-trees. A leaf holds 16 to 32 of them and an inner node has 16 to 32 children,
+*Runs.* The engine and a generated Go parser keep the iterations of a record and the values of its
+list in trees. A leaf holds 16 to 32 of them and an inner node has 16 to 32 children,
 except at the root, so a tree of $m$ has at most $1 + \log_{16} m$ levels. Each
 child has a summary: the farthest failure of the iterations below it with its
 expected items, and the range that they examined. A summary lists each expected
@@ -22671,7 +22671,7 @@ ends with $m$.
   from the level below, so closing the tree takes at most a constant for each
   level, which is at most a constant times $v + 1$. Copying the $v$ values into the list takes
   at most a constant for each. So all of this is at most a constant times $v + 1$, and
-  no parse finds work on new iterations that an earlier one left, but for a record of at most 32:
+  no parse finds work on new iterations that an earlier one left, but for a record of at most 32 iterations:
   it stays an array until a run takes it over, which then makes its one leaf.
 - *Spans.* The evaluation takes at most two spans of the record: the iterations
   before the edit, and the rest once the run is in step with the record again, or
@@ -22868,7 +22868,7 @@ parses is not in the sum. On the slots it is that of *One edit* in
 ### Slots of a Document's Memo
 
 The memo has a **slot** for a position that has entries, the head of their chain. The
-engine keeps the slots of a Document in **chunks** ([Reuse](../runtime/documents.md#reuse)),
+engine and generated Go keep the slots of a Document in **chunks** ([Reuse](../runtime/documents.md#reuse)),
 each for the positions of an interval. The chunks lie side by side and **cover** the positions
 from $0$ up to the last one that a store reached or a little further, never past the end of the text,
 so they cover at most $\hat{n}$ positions. A chunk has one of three forms.
@@ -22951,7 +22951,7 @@ not for a slot. An edit that keeps the length of the text has no such term. Over
 sequence of edits, a position that an edit replaces was one of the first text or was inserted by an earlier edit, apart
 from the one behind it, so the sum of the $r$ is at most $\hat{n}$ of the first text plus the sum of the $q + 1$.
 
-*Generated parsers.* Lemma 12 is about the engine. For the slots alone the following holds of the generated parsers, with $A$
+*Generated parsers.* The following holds of the slots of the generated parsers, with $A$
 the calls and the steps of growths of their own parse.
 
 - The memo of a Document in generated Go, which `Parse` and `ParseValue` share, has the chunks, the sizes and the
@@ -22965,9 +22965,8 @@ the calls and the steps of growths of their own parse.
 
 ## Corollary (Compute of a Document Parse)
 
-Under the premises of the theorem, a parse of a
-Document on a backend of the engine as built for release, outside the missing-token mode, counts at
-most
+Under the premises of the theorem, a parse of a Document on a backend of the engine or by a
+generated Go parser, each as built for release, outside the missing-token mode, counts at most
 
 $$c \cdot K (L + 1) \hat{n}$$
 
@@ -23014,22 +23013,18 @@ at most $3C$. Lemma 12 bounds the fourth. The part of the lookups is the theorem
 calls, plus the edits and the walks of Lemma 12.
 
 *Placing elements.* The list of a run that reused iterations is a tree, and a reused value can stand
-at a distance. An action that takes an element of such a list, or of a node at a distance,
-places it: it finds the element in the tree and puts it under one shift. An index places the element
-that it takes and no other, by a descent of at most a constant number of levels, since the iterations
-of a repetition are at most one more than the units of the text, fewer than $2^{32}$ ([Default
+at a distance. An action that takes an element of such a list, or of a node at a distance, places
+it: it finds the element in the tree and puts it under one shift. An index places the element that
+it takes and no other, by a descent of at most a constant number of levels, since the iterations of
+a repetition are at most one more than the units of the text, fewer than $2^{32}$ ([Default
 Limits](../runtime/parsing.md#default-limits)). A cast places the elements that it examines, in
 order, at a constant each and one descent, and none for a list whose elements every value fits, as
 `[]_`. `map`, `filter`, the folds and `concat` place the elements of the lists that they read, at a
-constant each. Each of these operations is a copying operation of these lists or an operation on a list
-that is bounded by a constant, and the proof of Lemma 6 bounds it by the sizes of the lists, not by
-the number of elements that it comes to visit. So the bound also holds of an operation that places or
-copies more elements than it visits, because the action fails or the parse is interrupted before its
-end. It carries over from the view to the grammar as written: no predicate or binding reads a value that a
-rewrite reshapes (1 of Lemma 18), so its evaluations read the same lists in both; of the other
-actions at most the last one of a parse fails; and 5 of Lemma 18 bounds the sizes of the reshaped values that
-they read. Together these steps come to at most a constant times $K (L + 1) \hat{n}$, by Lemmas 1, 6
-and 7. $\square$
+constant each. By *Elements that actions read* in [Lemma 6 of
+Documents](documents.md#lemma-6-work-beyond-the-units), which uses no condition on the grammar, the
+elements placed and copied are at most a constant times the compute units of the parse, also where
+an action fails or the parse is interrupted before an operation has come to the end of its lists. So
+these steps come to at most a constant times $K (L + 1) \hat{n}$, by the first bound. $\square$
 
 Listing the errors of the outcome charges no Compute. By Lemma 14 it visits at
 most twice as many lists as the outcome has errors, counted as often as they
@@ -23038,7 +23033,7 @@ the parse matched, which a Document parse need not examine. In the
 missing-token mode, the parse records the errors of every reused result one by
 one, and no lemma bounds those units.
 
-That these four are all the work of a parse is a reading of the engine, not a
+That these four are all the work of a parse is a reading of the engine and of generated Go, not a
 derivation: no lemma relates a step of an implementation to $C$ in general. The first
 bound does not rest on it, since it counts the events that the specification defines.
 A store of a key that a chain holds walks the chain to relink it. Here $Q$ counts
@@ -23047,11 +23042,11 @@ Entries](../runtime/parsing.md#replaced-entries)), and it has not been
 measured. It matters only where $K$ grows with the input, since otherwise a chain
 has a constant number of keys.
 
-The corollary does not cover the work that follows the outcome in the same
-Control: the capture and sharing of `SnapshotWith`, the comparison of change
-notifications, and the publication of diagnostics. Nor does it cover the
-generated Document runtimes, of which the TypeScript one copies reused values, nor a build of
-the engine that copies reused values for comparison.
+The corollary does not cover the work that follows the outcome in the same Control: the capture and
+sharing of `SnapshotWith`, the comparison of change notifications, and the publication of
+diagnostics. Its bound of the work does not cover a generated TypeScript parser, which copies the
+values that it reuses at another position and passes recorded iterations one by one ([Open Parts of
+Documents](documents.md#open-parts)), nor a build that copies reused values for comparison.
 
 ## Lemma 14 (Shared Recovered Errors)
 
@@ -23525,8 +23520,8 @@ records of the scan-only rules, (R4), and of the covered rules, and that keep
 the threshold entries. These are premises of the
 theorem and no hypotheses of its proof; the [Setting](#setting) says of
 which implementations they are shown. Step 6 states no hypothesis of the
-theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
-quantities that depend on the history of the Document, and no bound of this work
+theorem: Lemma 12 bounds what a Document parse of the engine or of a generated Go
+parser charges beyond the cost in quantities that depend on the history of the Document, and no bound of this work
 by the input is claimed; the compute units have the bound of Lemma 19.
 Steps 3, 5, 7 and 9 are proved. The steps
 also record a second route to the count of Lemma 4, through the links
