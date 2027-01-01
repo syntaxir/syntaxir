@@ -1,6 +1,6 @@
 # Documents
 
-Arata Furukawa · Last revised 2027-01-01
+Arata Furukawa · Last revised 2027-01-02
 
 This proof shows that a parse of a [Document](../runtime/documents.md) after
 any sequence of edits returns what a parse of the current text from scratch
@@ -708,7 +708,8 @@ recovered errors defined there. That section marks all three as not
 implemented and lists the work by which the implementation exceeds items 2 and
 3. Item 1 is false for some grammars
 ([Example](#example-a-lookahead-before-a-call)). The lemmas below prove what the
-specification and the implementation of the engine support today:
+specification and the implementations in the engine and in generated Go support
+today:
 
 - which calls $P$ evaluates again, in terms of the edits and the examined
   ranges of the entries that earlier parses left (Lemma 5);
@@ -728,20 +729,24 @@ and the terms of Lemma 6 that grow with what the Document retains or that the un
 
 ## Setting of the Cost
 
-$P$ is a parse of a Document of the engine as built for release, on any of
-its three backends, that makes no [unfinished read](#unfinished-reads), of
-its current text $t$ of length $n$, with $\hat{n} = n + 1$. Its **events** and
-**units** are those of [Compute Units](../runtime/parsing.md#compute-units); $U$
-is its total, the units that it counts from the start of `Parse` to its outcome
-or interruption, and $U_0$ is the total of an ordinary parse of $t$ from
-scratch, neither a Document nor a stream parse, as in
-[Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse).
-A **unit of work** is a step of
-[Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse) or a
-step that the parse makes for an event. The **work** of $P$ is its units
-together with the units of work of that section that it does, as
-[Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
-defines it. A **constant** depends only on the grammar and the backend.
+$P$ is a parse of a Document of the engine, on any of its three backends, or of
+a generated Go parser, each as built for release. Generated Go has the memo, the
+recorded runs and the trees of values of the engine, and its `ParseValue` adds
+the view of the result of `Parse`, a constant. A generated TypeScript parser
+works in another way, and [Open Parts](#open-parts) says what it does beyond the
+bounds below. $P$ parses the current text $t$ of length $n$, with
+$\hat{n} = n + 1$. Its **events** and **units** are those of [Compute
+Units](../runtime/parsing.md#compute-units); $U$ is its total, the units that it
+counts from the start of `Parse` to its outcome or interruption, and $U_0$ is
+the total of an ordinary parse of $t$ from scratch, neither a Document nor a
+stream parse, as in [Bound of a Document
+Parse](../runtime/documents.md#bound-of-a-document-parse). A **unit of work** is
+a step of [Work of a Document
+Parse](../runtime/documents.md#work-of-a-document-parse) or a step that the
+parse makes for an event. The **work** of $P$ is its units together with the
+units of work of that section that it does, as [Bound of a Document
+Parse](../runtime/documents.md#bound-of-a-document-parse) defines it. A
+**constant** depends only on the grammar and the backend.
 
 The proofs rest on these assumptions, each a rule of the specification that the
 lemmas take as given for the backend:
@@ -770,41 +775,15 @@ interrupts it, $U$, $R$, $D$, $J$ and the terms of Lemma 6 are those of the same
 parse without that stop, whose work is at least that of $P$ ([What is outside
 the claim](keyed-hash.md#setting)). No statement on the units, on the calls that
 $P$ evaluates or on the errors that it publishes depends on the secret. For the
-rest, (W1) and (W2) are the specification's; that the engine meets them is its
-conformance: it applies the pending edits of an entry and refuses an entry that
+rest, (W1) and (W2) are the specification's; that the engine and generated Go
+meet them is their conformance: each applies the pending edits of an entry and
+refuses an entry that
 lags, walks, indexes and probes the chains of the memo, shifts reused values and
 resumes recorded runs, keeps the edit log, drops it at 65,536 edits and clears
 the reuse state of a parse that does not complete. The proofs below cite the
-rules, not the code.
-
-### Unfinished Reads
-
-An evaluation of `map`, `filter`, `foldl` or `foldr` over a list that the engine
-holds as a tree, as it holds the list of a run that reused iterations, or over a
-list or a node at a distance, places every element before it visits
-the first. An evaluation of `concat` copies the elements of its arguments, one
-argument after the other, before it counts those of its result; it does this with every
-list, in a parse from scratch too. Where such an
-evaluation does not reach its end, for any reason, no unit counts the elements that it has
-placed or copied beyond those that it has counted. This is an **unfinished
-read**. Its reason can be that the lambda fails or that the one of a `filter` gives a value
-that is no Boolean, that a later argument of `concat` is no list or fails after an earlier one was
-copied, or that the parse is interrupted.
-
-An interruption, and a failure outside a predicate and a binding, ends the parse, so a parse makes
-at most one unfinished read in this way, for the lists of one call and of those around it. A failure in a
-predicate or a binding only fails the match ([Types and Errors](../language/actions.md#types-and-errors)), so
-it can happen again at each position: a predicate that is evaluated at each of
-$n$ positions, and whose `map` fails at the first element of a list of $n$ iterations that a
-resumed run built, does work in proportion to $n^2$ and counts a constant times $n$ units.
-Lemma 6 is false of such a parse, so the setting excludes every parse that makes an unfinished read.
-These statements leave it out: Lemma 6, the sum of the work after Lemma 8, the
-[Corollary](#corollary-work-of-a-document-parse) and the
-[theorem](document-reparse.md#theorem-document-reparse-cost) of Document Reparse Cost.
-Lemmas 5, 7 and 8 use no bound on these reads. The
-[Corollary of Linear Cost](linear-cost.md#corollary-compute-of-a-document-parse)
-holds with them: under its conditions on the grammar the sizes of the lists that the actions read are bounded,
-however many elements an evaluation comes to visit.
+rules, not the code, but for one step: *Elements that actions read* in Lemma 6
+goes by the order in which the engine and generated Go count, place and copy
+elements, which is one order, since one lowering makes the actions of both.
 
 ## Lemma 5 (Calls Evaluated Again)
 
@@ -935,8 +914,8 @@ either would have answered.
 
 ## Lemma 6 (Work Beyond the Units)
 
-Let $P$ be a parse of a Document of the engine as built for release that makes
-no [unfinished read](#unfinished-reads), in either position unit, with
+Let $P$ be a parse of a Document as in the [setting](#setting-of-the-cost), in
+either position unit, with
 or without the recording of expectations and with or without missing-token
 insertion, made by `Parse` without change notifications, that completes, ends
 in a syntax error or a run-time error of an action, or is interrupted, its work
@@ -957,7 +936,7 @@ $$c \cdot \Psi \cdot (U + R + D + J) + X_{\text{chain}} + X_{\text{search}} + X_
 for a constant $c$. The first two terms are work that the list after "Until the
 bounds are implemented" in
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
-names for the engine; each is zero where its work does not arise. Lemma 8 bounds the second. The third
+names for the engine and generated Go; each is zero where its work does not arise. Lemma 8 bounds the second. The third
 is bounded in [Slots of a Document's Memo](linear-cost.md#slots-of-a-documents-memo).
 
 *Proof.* Let $A$ be the number of calls of $P$ and of the steps of its growths,
@@ -1007,8 +986,8 @@ $c \cdot \Psi \cdot (U + R)$.
 the entry of the key of its call, and a store only to the entry that it finds
 under its key; the entries that a lookup passes in a chain are compared, and
 tested for lag, which is a constant each, but not brought up to date
-([Reuse](../runtime/documents.md#reuse); in the engine `AdvanceEntry` has no
-other caller in a parse). An entry found to be dropped stays in its slot, and
+([Reuse](../runtime/documents.md#reuse); in the engine and in generated Go no
+other step of a parse applies edits to an entry). An entry found to be dropped stays in its slot, and
 each later lookup that finds it applies its edits again until a store replaces
 it, but each application ends at 128 edits by the rule on lag, one unit each by
 (W2). There is at most one lookup and one store for each call and step, so these
@@ -1029,17 +1008,47 @@ iterations that it reuses after the edit under one shift, at one unit, so at mos
 $R$ in all. A shift visits no node of the value and replays no edit for one.
 So the shifts come to at most $U + R$.
 
-*Elements that actions read.* An action reads a member of a shifted
-node at one shift, a constant, which is work of (W1). An index places the one
-element that it takes, in a list held as a tree by a descent of at most a constant number of levels,
-since the iterations of a repetition are at most one more than the units of the
-text, fewer than $2^{32}$ ([Default
-Limits](../runtime/parsing.md#default-limits)). A cast places one element for each element
-that it examines, which its unit pays, with one descent, and none for a list whose elements
-every value fits, as `[]_`. `map`, `filter`, the folds and `concat` place one element
-for each element of their lists. Since $P$ makes no unfinished read, they visit
-or copy each of them, and its unit pays. So all of this is at most
-$c \cdot (U + R)$.
+*Elements that actions read.* An action reads a member of a shifted node at one
+shift, a constant, which is work of (W1). To **place** an element of a shifted
+list, or a child of a shifted node, is to find it and to put it under one shift.
+In the list of a run that reused iterations, which is held as a tree, finding an
+element takes a descent of at most a constant number of levels, since the
+iterations of a repetition are at most one more than the units of the text,
+fewer than $2^{32}$ ([Default Limits](../runtime/parsing.md#default-limits)).
+Opening a list or a node to read its elements, and taking its length, place
+none. An evaluation of an operation that reads elements does a constant amount
+of work apart from its visits and copies, which is work of (W1). Its visits and
+copies are paid as follows, whether it reaches its end or not.
+
+- *An index* places the one element that it takes.
+- *A visit.* `map`, `filter`, `foldl`, `foldr` and a cast go through the
+  elements one by one, from either end. They find the first one by a descent and
+  each other one from the one before, in all by at most a constant number of
+  steps for each element. At each element they first count the unit of the visit
+  and then place the element. A cast to a type whose elements every value fits,
+  as `[]_`, visits none, and one to a tuple type of another length none either.
+  So an evaluation places at most as many elements as it has counted units of
+  visits. Where the function fails at an element, a `filter` gets a value that
+  is no Boolean, a cast meets an element that does not conform, or a limit or a
+  cancellation ends the parse, no element after that one has been placed. A
+  `map` that only takes a field of each element counts two units for each of
+  them and then copies the fields.
+- *A copy.* `concat` evaluates all its arguments and checks that each is a list
+  before it copies the first element. It counts a unit for each element of its
+  result as soon as it has copied the last. Between the first copy and that
+  count it evaluates nothing, makes no check that can fail and observes neither
+  a limit nor the context, so no evaluation ends there. A count is part of $U$
+  also when it is the one that passes the limit, since the units are added
+  before the limit is compared. So every copied element is paid by a unit.
+- *A copy in parts.* Where each argument of a `concat` is a `list`, a `map` or
+  such a `concat` again, the parser can write their elements to the result as it
+  evaluates them, one argument after the other, and a later argument can then
+  fail. But each element written is paid by then: a `map` counts before it
+  writes, as above, and a `list` writes at most a constant number for each
+  evaluation, by the text of the grammar.
+
+So the elements that $P$ places and copies come to at most a constant times $U$,
+and a constant for each evaluation of an operation, which is work of (W1).
 
 *Runs.* By *Runs* in the proof of
 [Lemma 12 of Linear Cost](linear-cost.md#lemma-12-document-units), which uses no condition
@@ -1065,7 +1074,7 @@ the copies come to at most $c \cdot D$. Making texts constant takes $J$ by (W3).
 
 *Slots.* The work on the slots is $X_{\text{slots}}$.
 
-*End of the parse.* At its end the engine clears the slots of the stack of
+*End of the parse.* At its end the parser clears the slots of the stack of
 repetition values that still hold values, so that the Document keeps no node of
 the parse. Every truncation of that stack clears the slots that it drops, so
 these are the slots that the parse pushed and did not take off, at most one for
@@ -1073,7 +1082,7 @@ each push, which is work of (W1) and the runs above; the capacity that earlier
 parses left is not touched
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 A parse that does not complete drops its memo entries and runs
-([Interruption](../runtime/documents.md#interruption)); the engine replaces the
+([Interruption](../runtime/documents.md#interruption)); the parser replaces the
 table and the records of the Document by empty ones, a constant.
 
 Summing the terms gives the bound. $\square$
@@ -1090,10 +1099,10 @@ expected items are at most the distinct expected items of the grammar, so
 $D \le c$. A parse that ends in a run-time error, an exhausted limit
 included, returns that error and no recovered errors
 ([Results](../runtime/parsing.md#results)), so $D = 0$. A cancelled parse is
-not named by that table; the engine returns only the error of the
-interruption, as it does for an exhausted limit, so $D = 0$ there too,
+not named by that table; the engine and generated Go return only the error of the
+interruption, as they do for an exhausted limit, so $D = 0$ there too,
 which the lemma takes as
-a property of the engine. These cases hold with or without insertion.
+a property of them. These cases hold with or without insertion.
 
 A parse that succeeds completes. By the theorem above, $P$ returns the recovered
 errors of a parse of $t$ from scratch, the ordinary parse of $U_0$ among them,
@@ -1260,7 +1269,7 @@ that needs it.
   it is at most $c \cdot (U + \hat{n} / 512 + 1)$, since the calls and the steps of growths
   number at most $U$. The part in $\hat{n}$ is the chunks of slots that the parse adds
   where its stores pass those of earlier parses. No constant times $U + R + D + J$ bounds it, so
-  item 3 fails for the engine by that part, which the corollary carries as a term of its own. An example is
+  item 3 fails for the engine and generated Go by that part, which the corollary carries as a term of its own. An example is
 
   ```text
   @start
@@ -1274,12 +1283,32 @@ that needs it.
   the `b`. The parse then stores the result of `s` at $N + 2$, for which it adds the chunks of about $N$
   positions, one for each 2,048. Its units are a constant, and it reuses no iteration, publishes no
   error and copies no text. The parse from scratch counts a unit for each `a`, so this is no example against item 2.
-- **Other backends.** The generated Go and TypeScript Documents are outside
-  Lemma 6, which is about the engine. Generated Go places a reused value under a
-  shift as the engine does, and its `ParseValue` adds the view of the result, a
-  constant; the TypeScript runtime copies a reused value at each reuse.
-- **Unfinished reads.** Lemma 6 excludes them, and is false of a parse that makes them
-  at many positions ([Unfinished Reads](#unfinished-reads)).
+- **Generated TypeScript.** Its Documents are outside Lemma 6, and so are builds
+  of the engine and of generated Go that copy reused values for comparison. A
+  generated TypeScript parser holds lists and recorded runs as arrays and cannot
+  put a value under a shift. By [Work of a Document
+  Parse](../runtime/documents.md#work-of-a-document-parse) a parse therefore
+  does this work that no unit counts, whatever number of edits it follows:
+
+  - *Moved values.* It copies each value that it reuses at another position, of
+    a memo entry or of a recorded iteration. It does so once for each, since the
+    entry then keeps the copy and a record is resumed across an edit once. Let
+    $V$ be the sum, over these values, of the nodes that the value reaches with
+    their children and fields, a node that two of the values reach counted for
+    each. The copies take at most a constant times $V$.
+  - *Lists and records.* A resumed run that matched makes the array of its whole
+    list and that of its whole record, in a constant number of steps for each
+    iteration, reused or evaluated. With the $I$ of Lemma 6 this is at most a
+    constant times $R + I$, so at most a constant times $U + R$, which item 3
+    allows.
+  - *Searches.* It looks for the iteration at which a run resumes after the edit
+    by passing the iterations of the record, each at most twice. These come to
+    at most a constant times $G$, the number of the recorded iterations of the
+    records that the parse resumes across an edit.
+
+  No constant times $U + R + D + J$ bounds $V$: one value reused after an edit
+  can hold the tree of almost the whole text. Neither does one bound $G$, since
+  the run need not reuse the iterations that it passes.
 
 ### Example (a Lookahead Before a Call)
 
