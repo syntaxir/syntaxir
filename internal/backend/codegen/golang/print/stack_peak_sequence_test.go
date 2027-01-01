@@ -98,8 +98,8 @@ var sequenceStacks = []string{"trail", "saved", "created", "recovered", "exp", "
 var (
 	sequenceNodeNote = [2]string{"func (p *Parser) release() {\n", "func (p *Parser) release() {\n\tk := p.peaks\n" +
 		"\tprintln(\"peaks\", k.trail, k.saved, k.created, k.recovered, k.exp, k.gamma, k.frames, k.deps, k.looks, k.obsGuard, k.ctxs, k.path, 0)\n"}
-	sequenceTypedNote = [2]string{"\tdefer func() {\n\t\tif !scratchPools {\n", "\tdefer func() {\n\t\tk, t := p.peaks, p.tpeaks\n" +
-		"\t\tprintln(\"peaks\", t.trail, t.saved, t.created, k.recovered, k.exp, k.gamma, k.frames, k.deps, k.looks, k.obsGuard, k.ctxs, k.path, p.cframes.bytes())\n\t\tif !scratchPools {\n"}
+	sequenceTypedNote = [2]string{"func (p *TParser) giveBack() {\n", "func (p *TParser) giveBack() {\n\tk, t := p.peaks, p.tpeaks\n" +
+		"\tprintln(\"peaks\", t.trail, t.saved, t.created, k.recovered, k.exp, k.gamma, k.frames, k.deps, k.looks, k.obsGuard, k.ctxs, k.path, p.cframes.bytes())\n"}
 )
 
 // The negative controls: a library that cuts its stacks without a record, and one whose typed parser does
