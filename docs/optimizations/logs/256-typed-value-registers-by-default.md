@@ -118,8 +118,9 @@ retained at most 0.4% more in the timed runs.
 Values, ranges, errors, compute units and the least compute limit of a parse do not change. The long tier compares them
 with the engine and with the parser without the setting, on the corpus, on sampled inputs, on reader input and in every
 form of the storage. [Typed Direct Route](../../../spec/proofs/typed-direct.md) proves that values held in these forms
-are the values of the specification. That the two steps of the setting give functions which hold them so, and which keep
-every event, is not proved ([Typed Lowering](../../../spec/proofs/lowering.md#typed-lowering)).
+are the values of the specification. [Typed Lowering](../../../spec/proofs/lowering.md#typed-lowering) proves that the two
+steps hold them so and keep every event, given the contracts of their operations. Every build checks the calls and the
+scratch stacks of the lowered table, and the proof shows that the check suffices.
 
 ## Decision and Limits
 

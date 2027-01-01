@@ -1,6 +1,6 @@
 # Typed Direct Route
 
-Arata Furukawa · Last revised 2026-12-18
+Arata Furukawa · Last revised 2027-01-01
 
 A generated Go parser may build its typed values while it parses, without the
 tree that `Parse` returns
@@ -657,8 +657,10 @@ Lemma 4 of that proof says.
 ## What the Proof Does Not Show
 
 - **The generator as implemented.** The proof shows that a parser with the
-  properties (D1) to (D9) returns the conversion. That the generated code and
-  its library have them is checked by the
+  properties (D1) to (D9) returns the conversion. [Typed
+  Lowering](lowering.md#typed-lowering) proves that the forms of
+  `typed-lowering` keep them, given the contracts of their operations. That the
+  generated code and its library have them is checked by the
   [conformance tests](../runtime/generated-parsers.md#conformance), which
   compare the direct route with the conversion of the tree and with the values
   of the engine, and require that mutants of the route fail.

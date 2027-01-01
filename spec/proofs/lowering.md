@@ -1,6 +1,6 @@
 # Lowering
 
-Arata Furukawa · Last revised 2026-12-31
+Arata Furukawa · Last revised 2027-01-01
 
 The other proofs of this directory are about the evaluation that the
 [Parser and Runtime Specification](../runtime/README.md) defines. A parser
@@ -89,7 +89,7 @@ backend.
 | `vmlower` | Flow stage to bytecode | Required (bytecode machines); reads `fused-fields` | Contract |
 | `closure-core` | Core IR and Action module to closures | Required (closure backend); reads `class-forms`, `fused-fields` | Contract |
 
-Three facts of this list shape the proof.
+Four facts of this list shape the proof.
 
 - **The backends leave the pipeline at three places.** The closure backend
   builds its parser from Core IR and the Action module. The bytecode machines
@@ -98,6 +98,12 @@ Three facts of this list shape the proof.
   go on to the Exec stage. So Theorem 1 serves every backend, Lemmas 6 to 14
   the bytecode machines and the generated parsers, and Lemmas 15 to 17 the
   generated parsers.
+- **A required step is trusted, and one checks itself.** The verifier of a
+  stage runs after each lowering to the stage, and at the end of a stage after an
+  optional pass. A build that runs no optional pass after a required step does
+  not verify what the step made. `typed-rules` therefore verifies its own result
+  in every build, and a table that fails the check stops the build ([The Check
+  of the Lowered Table](#the-check-of-the-lowered-table)).
 - **No step inlines a rule.** A `Nest` node is made only for the
   [cost view](../core-ir/cost-view.md), which no parser runs; the
   [Cost View](cost-view.md) proof covers it. Which results a parse stores is
@@ -241,6 +247,13 @@ Three facts of this list shape the proof.
   - *Examined range.* It examines what the functions that it runs examine and,
     where it passes over a line by the character at the position, the one unit
     there, which the evaluation of the line would examine.
+  - *Operands.* It reads nothing of an operand but where its range starts, and
+    passes each to one application or to the result as it is. So it may hold
+    them in another form, given the operations of that form: a line returns the
+    value and its start, and an application takes the operands that it has, the
+    start of the left one and the match of the operator, and returns the same.
+    Each level of each call holds its own operands. A carry and a returned
+    outcome hold the match of an operator and no operand.
 
   What the loop must compute is defined by those pages; that a loop computes
   it is not proved here.
@@ -1485,12 +1498,13 @@ function does.*
 *Proof.* `canonicalize` at the Exec stage is Lemma 14 with all five
 patterns.
 
-- **`typed-rules`.** With `typed-lowering` off, and in every table that it
-  does not lower (any table but the typed table of Go, and that table in a
-  parser generated with Documents, in the insertion program or for a
-  suspended stream), the step returns the table unchanged. With it on it
-  changes the functions of the typed table; that case is
-  [Typed Lowering](#typed-lowering).
+- **`typed-rules`.** With `typed-lowering` off, and in every table that it does
+  not lower, the step returns the table unchanged. It lowers only the typed
+  table of a Go parser and its copy for observed parses. It does not lower the
+  typed table of the insertion program, nor a table that keeps the values of its
+  calls for a later parse or that can suspend; no typed table of a Go parser
+  does either. With it on it changes the functions of the typed
+  table; that case is [Typed Lowering](#typed-lowering).
 
 - **`ts-merged-records`** makes the end of an expectation record and the
   merge of its expectations one operation of the TypeScript target, whose
@@ -1599,51 +1613,555 @@ patterns.
 
 ## Typed Lowering
 
-*Open.* With `typed-lowering` on, as every profile has it by default,
-`typed-actions` gives an action of the typed table a second function that
-returns the value in a register of its static Go type, and `typed-rules` makes
-the rules of that table return their values in such registers, gather the
-elements of lists on scratch stacks of their element type, pass a list between
-rules as a range of such a stack, and box or unbox a value where it meets the
-runtime. This proof does not show that the functions then give the outcome and
-the units of the program.
+With `typed-lowering` on, as every profile has it by default, two steps give the
+typed table of a Go parser another form. They change neither the insertion
+program nor any other table, and where a rule or an action does not meet their
+conditions they keep it as it is.
 
-The claim needs two parts, neither of which is shown here:
+*Let the typed table of a Go parser be built with `typed-lowering` on, and let
+the build complete. Under the contracts of the operations, those of this section
+included, and of the loop (L), every function of the table gives the outcome and
+the units of the function that the table has with the setting off, with the same
+events in the same order. The value it gives is the value of that function, in
+the form that the table names for it.*
 
-- *Events.* The terminals, the calls, the memo, the expectations, the
-  recovered errors and the checks are made by operations that the two steps
-  must leave unchanged, and the typed function of an action must count each
-  sized event of the function it stands beside, with its own check, at the
-  same point.
-- *Values.* A register of a static type must hold the publication of the
-  working value that [Typed Direct Route](typed-direct.md) names, a range of a
-  scratch stack must hold the elements of its list until the last read of the
-  range, and every constructor, field read and write must keep the properties
-  of that proof. Typed Direct Route takes values in these forms and proves
-  what follows from its properties; that the functions of the two steps have
-  the properties is what is missing.
+An **event** is here a call of an operation that the outcome, the units, the
+examined input or the report of an observed parse depends on: a match, a call of
+a rule, a lookup or a store of the memo, a record of an expectation or of an
+error, a sized event with its check, a commit point, and the failure of an
+action. Two things are not in the outcome and may differ: the memory count,
+which the specification defines per artifact ([Stated Gaps](#stated-gaps)), and
+with it the point at which a memory limit ends a parse; and where, between two
+events, a parse observes that its context was cancelled.
 
-Without these parts, the typed table of a Go parser with the default settings
-is outside [Theorem 2](#theorem-2-code-ir). The Node table, the table of a
-recognizer and the tables of the other backends are not changed by the two
-steps and stay within it. The evidence for the typed table is the tests of
-[Evidence](#evidence) that compare the typed values, errors and units of the
-parsers with the setting on against the engine and against the parsers with it
-off, and the verifier of the typed table, which checks every typed call
-against the function it calls and every way through a function that uses the
-scratch stacks.
+The proof compares the **dynamic** table, built with the setting off, with the
+**lowered** one. It defines how a place of one represents a place of the other,
+then treats the calls and the stacks, which the build checks, and then each form
+that the steps use.
+
+### What the Steps Make
+
+- **`typed-actions`** adds functions to the Action module and changes none. Let
+  an action be a struct that its last statement makes, or a capture of a rule,
+  with the static type $S$. Its *typed function* is a copy of the function in
+  place in which the last constructor is `tval.new`, which gives the struct in a
+  register of $S$ with its range, and in which a capture that is read only as
+  fields of one static type is read from a register of that type. Its *gathering
+  function* is a further copy that takes lists from scratch stacks. It takes
+  each field whose type is a list type with a static type of its own, except a
+  field that the literal leaves out, whose list is `nil`, and a field after the
+  first 64 of the struct; these two and every other field it leaves as they are.
+  It exists only if each field that it takes is made by `concat` of captures and
+  of `list` of one capture, by a `map` whose results are the elements of a
+  captured repetition, or of a captured list as it is; if no action of the
+  grammar reads a field of that name; and if the function then only reads
+  captures and constants, counts units and makes the struct. The condition on
+  the names is on the whole grammar since a list that is made of elements has no
+  range of its own, where the list of a captured value keeps the one it had:
+  only a read of the field, in this action or in another that gets the struct,
+  could show the difference. An action whose value is such a list has a
+  gathering function that gives a range in place of a struct.
+- **`typed-rules`** rewrites functions of the table. A *typed rule* returns its
+  value in a register of its static type; its body ends with an action that has
+  a typed function, or passes on a register of a type that its own includes. A
+  rule with a frame of its own, a left-recursion leader, a rule without a value
+  and a rule whose failure some caller does not test at once are not typed. A
+  *list rule* returns a range of a scratch stack. An ordinary parse does not
+  memoize it, it is no start rule, and each of its calls gives a list to a rule
+  that gathers.
+
+### Representation
+
+A place of the lowered table holds the value $w$ of the same place of the
+dynamic table in one of these forms:
+
+- a place of a value of any kind holds $w$;
+- a register of a struct type or of a join holds the publication of $w$ ([Typed
+  Direct Route](typed-direct.md#the-direct-route), (D2), (D3)), which for a
+  struct is the struct that $w$ is;
+- a register of offsets holds two positions of the input, or the match cell that
+  a memo entry or the match on reader input made, such that the cell of the text
+  between the positions, or the match cell, is $w$; a register of a held join
+  holds such offsets or the publication of a struct;
+- a range holds two heights of the scratch stack of a list type, between which
+  the stack has, in order and one for each element of the list $w$, the
+  publication of the element by the element type, or for a string node its
+  offsets or its cell. Where $w$ is `nil` the range is empty.
+
+Two states **correspond** when the position, the captures that are not lowered,
+the environment, the expectations, the recovered errors, the memo and the
+records, the counter of units and the kid stack below the elements that the
+lowered function leaves out are the same, each place that is read later holds
+the value of the same place in one of these forms, and every entry of the memo
+and every record holds the same value. What a place holds that nothing reads
+later is no part of this.
+
+The operations that take and give these forms are those of the dialect `tval`
+([Actions in place](../exec-ir/lowering.md)). Their contracts, which this proof
+is given, are these. None counts a unit but `tval.made`, and none matches input,
+records an expectation or reads the memo.
+
+| Operation | Contract |
+|:--|:--|
+| `tval.new` | The struct of the constructor it stands for, with its fields converted as that one converts them, and with the range that that one gives it: from the entry of the rule to the current position, or for an operator of an Operators Rule from the start of its left operand, or of a prefix operator, to the current position, or to the end of a postfix operator |
+| `tval.up`, `tval.hold`, `tval.str` | The same value as a value of a join that includes its type, in the form that may hold offsets, and published |
+| `tval.box`, `tval.unbox` | The value of any kind that a register stands for, and the reverse; the second stops the program on a value of another type or `nil` |
+| `tval.offsets` | The string node that the match between two positions makes, held as offsets, or as its match cell where the input keeps no text |
+| `tval.eval` | The value, the units with their checks and the failure of the typed or gathering function of an action |
+| `tval.mark`, `tval.push`, `tval.range`, `tval.end`, `tval.cut` | The height of a stack; one more element at its top; the range from a height to the top; the end of a range; the stack without the elements above a height |
+| `tval.part`, `tval.len`, `tval.join`, `tval.take` | A range that the caller passes; its length; the range of ranges that follow each other; a new list of their elements, published in order, which is not `nil` when it is empty |
+| `tval.made` | One sized event of the given number of units, with its check |
+
+### The Check of the Lowered Table
+
+The pipeline verifies a table after an optional pass, and trusts a required
+step. For this step that would leave open what a mistake cannot show by itself:
+a range read after its elements were dropped gives elements of another list. So
+`typed-rules` ends with a check of the table it made, in every build, and a
+table that fails it stops the build. The check is the verifier of the Exec
+stage, with the typing rules of every operation, and the comparison of each call
+with the function that it runs. Of the steps that run after `typed-rules`, only
+`canonicalize` changes the functions of a Go table, and it keeps their calls of
+operations with the arguments and the order (Lemmas 14 and 17). So the proof may
+use, of every table of a completed build, what the check establishes.
+
+*In a table that passes the check,*
+
+1. *every operation takes its operands from registers of the types and the
+   forms that it requires and gives its result to one of the type and the form
+   that it gives; each call of a typed or gathering function names an action that
+   has one, and gives its captures and takes its value in the types of that
+   function, its ranges list by list in the order in which the function takes
+   them; each call of a rule takes its value in the type and the form, a
+   published value, offsets or a range, in which the called rule returns it;*
+2. *in every run of a function, a range or a height that the function reads is
+   on its stack with the elements it had when it was made; the ranges that a
+   gathering function takes for one list follow each other; and when the
+   function ends, each scratch stack has the elements it had at the entry, and
+   above them nothing but the elements of the range that the function returns,
+   if it returns one.*
+
+*Proof.* Part 1 is what the check compares, in two halves that meet at what a
+call names. A call names the types of its captures, the lists of its ranges and
+the type of its value. The typing rules compare these names with the types of
+the registers that the call reads and writes, and a type of a register says its
+form. The comparison of the calls takes the names to the function: the types in
+which a typed or gathering function reads its captures, its lists and the type
+of its value, and for a rule the type of the register in which the called
+function returns its value, form included. For an Operators Rule, which has no
+function of its own, the check compares with the first operand line; that every
+other line returns the same form is a condition under which the step types the
+rule.
+
+The check does not follow the statements of the typed and gathering functions
+themselves. That they read a capture in the type that they name follows from the
+operation that reads it, which names the type; that they make the value of the
+action is the next subsection.
+
+Part 2 is by induction on the evaluation, so it holds of the calls that the
+function makes. The check follows the statements of the function with an *order*
+for each stack that the function uses: a numbering of the height at the entry,
+the height of the top, and the start and the end of each mark and range that a
+local holds. The claim is that at every point of every run:
+
+- (a) a smaller number is a height at most as high, and equal numbers are equal
+  heights; the entry has the lowest and the top the highest;
+- (b) since a height of the order was taken, the stack was never cut below it,
+  so the elements below the end of a range of the order are those it had when
+  the range was made;
+- (c) the elements below the entry are those of the entry.
+
+At the entry both heights are equal and no local is in the order. Each statement
+keeps the claim:
+
+- *A mark* gets the number of the top, and a range the number of its start and
+  that of the top, which are their heights. A local that is assigned anything
+  else leaves the order.
+- *A push* raises the top alone. The check gives it a number above every other,
+  which (a) allows.
+- *A cut* to a height $n$ of the order takes every height numbered above $n$ out
+  and gives the top the number of $n$. A height that stays is at most $n$, so
+  the stack was not cut below it, and since $n$ is not below the entry, (c)
+  holds.
+- *A call of a rule* leaves, by the induction, each stack as it was, and above
+  it the elements of the range that it returns where it succeeds. The check adds
+  the range between the old top and the new one on the branch of success. On
+  the branch of failure it only takes the local of the range out of the order.
+  It rejects a call of a list rule in
+  any other form than one that branches on the failure at once. A call whose
+  value is not a range changes no stack, whatever the called function does
+  inside.
+- *Two ways that meet* keep a height only if both have it, two numbers in the
+  order that both give, and two equal only if both have them equal. So (a) to
+  (c) hold whichever way the run took. The state at the head of a loop is the
+  meeting of its entry and of every way around it: the check repeats until
+  nothing changes, which ends because each round takes out a height or an
+  equality, and it takes the errors of the last round, whose state every round
+  of a run satisfies.
+
+A read of a mark or a range that is not in the order is an error of the check,
+so by (b) each that the function reads has its elements. For the parts of one list the
+check requires the end of each to have the number of the start of the next. Two
+lists of one type may lie on the stack in any order, with other elements between
+them, since each is made of its own range. At every end of the function, where it succeeds and where it fails, it
+requires the top to have the number of the entry or, for a range that is
+returned, its start that of the entry and its end that of the top. With (c) this
+is the last claim.
+
+Only the operations of the table above write a scratch stack. The functions that
+the check does not follow use none themselves: those that mention no mark,
+range, push or list rule, and the loop of an Operators Rule, which calls
+functions of the table and moves their values. A function with a protected body
+or a `Return` that uses a stack is rejected. An operation that ends the parse,
+such as the failure of an action or a limit, leaves the stacks as they are;
+nothing reads them afterwards, and the storage is emptied before another parse
+takes it. $\square$
+
+Heights are numbers and not addresses, so a stack that moves as it grows changes
+no range.
+
+### Typed Actions
+
+*The typed function of an action gives the value, the failure and the units of
+the function in place. So does its gathering function, over ranges that
+represent the captures they stand for; the sized events are the same, in the
+same order, each with its check at the same place.*
+
+*Proof.* The typed function has the statements of the function in place. Its
+last constructor makes the same struct, and sets its range. In a rule this is
+the range of the rule's body, which the end of the rule gives a struct that the
+action makes and returns directly (S2 of [Typed Direct
+Route](typed-direct.md#definitions-from-the-specification)); in an Operators
+Rule it is the range of the application, which the loop passes to the
+constructor as it passes it to the action in place. A capture read from
+a register gives the field what the conversion of the capture's value gives it,
+since a register holds the publication by its type.
+
+The gathering function leaves out statements of three kinds, and changes one.
+
+- *The storage of a list*: taking a mark of the kid stack, gathering the
+  elements above it, and the list value of them. These count nothing, and only
+  the field or the result reads the list, which takes the elements from the
+  ranges in the same order.
+- *The reads of a captured list*: each operand of `concat` and the argument of
+  `map` are read by operations that push or return their elements, and
+  `$x.Value` by the read of a member. Each can fail, and the branch that raises
+  the failure goes with it. None of them fails here. `typed-rules` calls the
+  gathering function only where each captured list is the list of a repetition
+  or the value of a list rule, or `nil` where no such value was assigned ([Lists
+  on Scratch Stacks](#lists-on-scratch-stacks)). By the theorem of [Type
+  Soundness](type-soundness.md#theorem-type-soundness) the value of a list rule
+  is of its type, a list or a node of one. The operations of `concat` and `map`
+  take `nil`, the elements of a list and of a node of one, and fail only for
+  another kind of value. The push of a single element takes every value, and
+  fails only for a function, which is not a value (T7 of that proof). The read
+  of `.Value` takes a node; its receiver is never `nil` (T7), and where a field
+  or `.Value` takes the captured list as it is, a capture that may be `nil`
+  keeps the rule from gathering. This agrees with the table of [Run-Time
+  Errors](type-soundness.md#run-time-errors), in which these operations fail
+  only for an operand of type `unknown`.
+
+  The range and the operand also have the same elements. `nil` has none, and its
+  range is empty. An error value has none either as an operand of `concat` or
+  `map` (M7), but the case does not arise: a capture that a recovery may assign
+  is given by something other than a repetition or a list rule, which keeps the
+  rule from gathering. An element that may be `nil` or an error value is pushed
+  by the conversion by which the list converts its elements, so it has the same
+  form in both.
+- *The sized events* stay, each in its place. The event of a list that is not
+  built counts a fixed number for each element of an operand, and takes the
+  length of the range in place of that of the operand. The event of the elements
+  that were gathered counts as many as the kid stack held above the mark, and
+  takes the sum of the lengths of the parts, where a single element is one. The
+  event of a list that `map` makes counts twice its length, in one event, and so
+  does the one that replaces it. By the representation the lengths are equal, so
+  the sizes are.
+
+*The order of the events.* Equal totals would not be enough: a parse stops at
+the first check that finds the count above the limit, and the outcome names what
+happened before it. In both forms a sized event adds its whole size at once and
+then checks once. Neither form splits the event of a list into chunks with
+checks between them: the conversion and the copy of the elements, which an
+implementation may do in chunks, come after the event and count nothing. The
+steps keep the events in their statements and the statements in their order, so
+the sequence of sizes is the same; the event that a function with a range as its
+value makes for its list is its last statement, where the function in place
+makes it. So each check compares the same sum, and the first that exceeds a
+limit is the same event in both. An action calls no rule and matches nothing, so
+there is no other event between.
+
+The evaluation *without a context* is left out of the rule when the typed
+function reads none: opening the context, naming the position for errors,
+finishing the value and dropping the structs made. Such a function reads
+captures and constants, makes one struct and counts units, so it raises no
+failure that would name a position; the struct has its range from its
+constructor, and the finish of a value that an action passes on does nothing to
+a struct; and the constructor does not record the struct among those to drop.
+$\square$
+
+### Typed Registers
+
+*The rewriting of the locals, calls and ends of the functions keeps the
+correspondence and the events.*
+
+*Proof.* A local becomes a register of a static type $S$ only if every
+assignment to it is the value of a typed rule, the match of a terminal, of a
+class or of an `#atomic` expression, which is of the plain string node type, a
+copy of such a register, or `nil`; if the types of all of them are $S$ or, in a
+rule whose type includes them, the type of the rule; and if every read of it
+lies, on every way from the entry, after an assignment of a value. The value of
+a call that fails counts as no assignment, and an assignment of `nil` takes the
+one before it away. Two more conditions are on the forms that hold offsets. A
+local becomes a register of offsets, or of a held join, only if its one read
+stores the value, the values of the parser have ranges, and the function can
+reach no commit point ([String Nodes as
+Offsets](#string-nodes-as-offsets)). And a local of the plain string node type
+that a place of a value of any kind copies becomes none: a match makes a cell
+that is not yet marked as held, where the box of a register gives one that is.
+So:
+
+- *Each assignment stores the representation.* By the induction the called rule
+  returns the representation of its value, by part 1 of the check in the form
+  that the call takes. The match of a terminal, a class or an `#atomic`
+  expression becomes `tval.offsets` of the same two positions, which is the
+  representation by String Nodes as Offsets. A move between two forms is one of
+  the operations above, which keep the value. By the theorem of [Type
+  Soundness](type-soundness.md#theorem-type-soundness) the value has the type of
+  the rule, which as a struct type, a string node type or a join of them admits
+  neither `nil` nor an error value. A table that inserts tokens, whose values
+  may be a `missing` value, is not lowered.
+- *No read sees what is left out.* An assignment of `nil` to a register is
+  removed. No read follows it without an assignment between. A body also saves a
+  capture before an alternative and restores it where the alternative fails.
+  Where no statement before the save has assigned the capture, and no loop holds
+  the save, the save reads `nil`, and the step writes it as `nil`. Any other
+  save is an ordinary copy.
+- *A call that fails.* Where a call fails, the dynamic function assigns `nil` to
+  the place of its value. A register is not read there, as above: the failed
+  call counts as no assignment. A place of a value of any kind takes the value
+  of a typed rule through a register of that rule's type, which is boxed after
+  the call matched, so a failed call would leave in the place what it held
+  before. The step therefore follows every way from the failure of such a call,
+  and where one reaches a read of the place before an assignment of it, the step
+  assigns `nil` to the place on the failing way. Where none does, the place is
+  not read and the two states correspond. A place of a range that a failed call
+  was to assign is not read either: the call takes it out of the order of the
+  check, in which such a read is an error.
+- *Each read gives the value.* A read by an operation that takes a value of any
+  kind becomes `tval.box`, which gives the value of the dynamic place; a read by
+  a typed function or a move takes the register. The cell that a box makes of
+  offsets is one that no other place holds and that is marked as held, so no
+  rule writes a name to it (D7 of Typed Direct Route), as it writes none to the
+  cell of a rule's value in the dynamic table.
+- *A box back.* `tval.unbox` is written in the three places that [Typed Direct
+  Route](typed-direct.md#lemma-4-evaluation-preserves-the-representation) lists
+  under *Back into a static register*: the answer of a memo entry, a capture of
+  any kind that a typed function reads, and the value of an operand line that
+  passes it on. That it succeeds is shown there.
+
+The rewriting inserts only operations of `tval`, which are no events, and
+removes assignments of `nil`. The calls and every other statement stay in their
+order. The steps type each rule by itself: a rule that stays dynamic returns a
+value of any kind, and its callers take it so. Nothing above uses which rules
+are typed, so the claim holds for every choice of them, as when single rules are
+left out for a diagnosis. $\square$
+
+### Lists on Scratch Stacks
+
+*A rule that gathers passes its action ranges that represent the captured lists,
+and leaves the events of its body as they were.*
+
+*Proof.* By part 2 of the check a range that is read holds the elements that it
+had when it was made, so it is enough that it is made of the right ones. The
+step makes a part of a list in three ways.
+
+- *A single element.* The capture has one assignment, at the top level of the
+  body. The element is pushed there, or after the body, just before the action,
+  where no repetition or captured list of its own list follows it. The range is
+  taken around this one push. The capture is read only by the action, so pushing
+  its value later pushes the same value.
+- *A repetition.* The dynamic function takes the height of the kid stack, pushes
+  each element after the iteration that matched it, drops the elements where the
+  repetition fails, and makes the list of those above the height. The lowered
+  function takes a mark at the first place, pushes the same value at each push,
+  cuts to the mark at each drop, and takes the range at the last. The step
+  requires that no other statement between these reads or changes the kid stack,
+  leaves out a skipped text or adds an error value, and that the statements of
+  two parts of one list type that go on the stack in the body do not overlap. So
+  the pushes between the mark and the range are those of this repetition, and
+  the calls between them leave the stack as it was (part 2 of the check). The
+  elements and their order are those of the dynamic list.
+- *The value of a list rule.* The capture, and each local it is copied from,
+  takes only values of calls of list rules of its type, copies of each other and
+  `nil`. Each such local becomes a range: a call gives the range of the list
+  that the rule would return, by the induction; a copy keeps it; and `nil`, or a
+  local that nothing assigned, is the empty range at a mark taken before the
+  first call. Where an alternative failed after its call, the restored local
+  gets its range from before, and the stack is cut to the end of that range.
+
+Every way that leaves the rule after its first push cuts each stack to the
+height before it, and the end of a rule that returns no range does the same
+after the action. That these cuts are there, and that the ranges that an action
+takes for one list follow each other, is part 2 of the check. So is that a
+failure inside an alternative, a lookahead, a recovery or a step of a growth
+leaves nothing: each is a call, or a way, of a function that the check followed.
+A range enters no memo entry, no record and no result of a growth, since the
+parses that run the typed table do not memoize a list rule, and it is not a
+leader.
+
+An assignment is left out with the list only if nothing reads its place and its
+value only takes storage: a list or a stack height, never a match, a call of a
+rule or a sized event. So the events of the body stay. $\square$
+
+### String Nodes as Offsets
+
+*A register of offsets gives, where a node or a cell is made of it, the node or
+the cell of the match.*
+
+*Proof.* The offsets are the two positions of which the dynamic function makes
+the cell, taken at the same place: the one at which the body or the terminal was
+entered and the one where its match ended. The cell of the dynamic table has the
+text between them, the range of them and the name of the node type. The text of
+a position pair of the input does not change, and the range is the same function
+of the two positions wherever it is computed. So it is enough that the input
+still has the text when it is read:
+
+- a string input is there for the whole parse;
+- on reader input, where the window may move on, the register holds the match
+  cell with its copy of the text from the match on;
+- in a parse that commits input, a function that may reach a commit point, by a
+  commit of its own or in a rule that it calls, holds no offsets in its locals.
+  Its values stay cells. For an Operators Rule this is required of each of its
+  lines and its skip. The step has no such condition on the elements of a
+  scratch stack, and needs none: no table of a generated Go parser is lowered
+  with commit points. A table that had them would need the condition there too.
+
+A captured literal is held so only if it matches the input unit by unit, so its
+text is the text between the offsets. A literal with U+FFFD, which also matches
+an invalid byte sequence, keeps the cell of the dynamic table.
+
+A place holds offsets only if its one read makes one value each time it runs,
+and no loop has the read without the assignments. So a node is made at most once
+for a match, and a hit of a memo entry hands out one cell, as in the dynamic
+table. Which parts of a result are one pointer is not specified, and this is not
+needed for the claim. $\square$
+
+### Operators Rules in Registers
+
+*An Operators Rule whose loop holds its operands in registers of the static type
+of the rule gives the outcome, the units and the value of the rule.*
+
+*Proof.* The step types an Operators Rule only if each operand line is a
+function that returns its value in the type of the rule, and each operator line
+has an action with a typed function that reads the operands and the operator and
+nothing else, neither a capture of the line nor the context. So an application
+cannot fail, and its units are those of the function (Typed Actions).
+
+By the property *Operands* of (L) the loop uses an operand only by moving it to
+one application or to the result, and reads of it only where its range starts.
+So the loop over registers makes the selections, the admissions, the calls of
+lines and the applications of the loop over values of any kind, in the same
+order, and each register holds the representation of the same operand. The loop
+of the [compositions](../exec-ir/compositions.md#operators-rules) has the
+property in each of its ways:
+
+- *Operand.* The value and the start that the line returns become the left
+  operand of the level and its start.
+- *Prefix.* The level below returns the operand, which goes to the application
+  at once, with the position of the operator as the start.
+- *Infix and postfix.* The left operand and its start stay in the locals of the
+  level while the operator and the right operand are parsed. The application
+  takes them and its result and start replace them. A postfix application and a
+  prefix one pass an empty register for the operand that they lack, which their
+  actions have no name for.
+- *A right operand that fails* leaves the left operand, which then is the value
+  of the level.
+- *Carried operators.* A carry, and an outcome that a level returns, has the
+  match of an operator with its range and its frame, and never an operand. A
+  level that takes one applies the operator to the operand in its own register.
+- *Re-entry.* A nested level, and a call of the same rule inside a line, run the
+  loop with locals of their own, and the call clears or sets aside the carry of
+  the caller and restores it. So the registers of the caller are untouched.
+
+The start that the loop carries is the start of the range of the left operand by
+*Operators Rules* in Lemma 4 of Typed Direct Route, so the structs have the
+ranges of the dynamic table. The rule's calls that are not from a binding level
+go through the memo as below, and the step does not type a memoized rule that is
+called from one. A parser with `spanless-values` or with observability keeps the
+form of the library. $\square$
+
+### The Boundary
+
+*Where the lowered functions meet the memo, the other functions and the entry
+point, they give and take the values of the dynamic table.*
+
+*Proof.* A memoized typed rule looks its entry up before its body runs and
+stores after it, with the key, the position, the end, the expectations and the
+errors of the dynamic table, by the same two operations. It stores the boxed
+value; for offsets, this is the match cell. A lookup answers only with an entry
+of the same rule, level, variables and position: whatever the form of the memo,
+the order in which it searches or the hash that it uses, it compares the whole
+key before it answers. So the entry was stored by an evaluation of this rule,
+and its value is a boxed value of the type of the rule, which the caller takes
+back (*A box back*). An implementation that stores an entry without an
+intermediate record, or declines to and stores it in the general way, stores the
+same fields and so is covered. A failed entry has no value, and none is taken.
+
+A function that is not lowered, and an entry point, call a typed rule through a
+function that boxes the value of a match and reports a failure as one. $\square$
+
+### Observed Parses and Documents
+
+The table of an observed parse, which traces and profiles, is lowered by the
+same step from its own functions, which have the operations that report. These
+report the rule, the position, the outcome, the examined input and the reuse of
+a call, and no value. The events are the same in the same order, so the trace,
+the profile counts and the examined input are. The statement on [examined
+ranges](#the-examined-range) holds of this table as of the dynamic one, since
+each read of the input is kept. This compares the two tables; what the reports
+must be is not treated in this proof. An Operators Rule of such a parser is not
+typed, as above.
+
+A Document parses with the Node table, and returns views of its nodes. So the
+steps change nothing in what a Document does. A parser that is generated with
+Documents still has a typed table for the parses that are no Document's, and it
+is lowered like any other: it keeps no runs and no values for a later parse.
+Streams deliver from the Node table as well.
+
+### Proof of the Claim
+
+By induction on the evaluation of the dynamic table. Start the two functions of
+a rule or a line in states that correspond. Each statement of the dynamic
+function is kept, replaced by one that gives the same value in another form, or
+left out without an event, by the subsections above; the evaluation of a called
+rule is shorter and gives the same outcome by the induction. So the lowered
+function matches or fails as the dynamic one, with the same events in the same
+order, and the states correspond at its end. $\square$
+
+### The Properties of Typed Direct Route
+
+Let the parser with the setting off have the properties (D1) to (D9) of [Typed
+Direct Route](typed-direct.md#the-direct-route). Then the parser with the
+setting on has them too. (D1) is the claim above. (D2) is the representation,
+with Typed Registers for what a register receives and when it is read. (D3) to
+(D6) are kept, since the constructors, the reads and the entry point give the
+same values. For (D7), a register and a range are never written through: a
+struct gets its range when it is made, and a cell that is made of offsets is
+held by nothing else. (D8) is part 2 of the check. (D9) is unchanged. So the
+theorem of that proof holds of it.
+
+What remains given is in [What the Proof Does Not
+Show](#what-the-proof-does-not-show).
 
 ## Theorem 2 (Code IR)
 
-*Let a grammar pass the checker, and let a table be built with any
-combination of the settings of the steps above in which `typed-lowering` is
-off. Let the build complete. Then the functions of the
-table at the Flow stage, and at the Exec stage for a generated parser, run
-under the contracts of their operations and of the loop of an Operators Rule
-(L) and given the hypothesis of Lemma 1 (item 4), give for every
-start rule and input the outcome that the specification defines; and a table
-that counts units counts the total of [Compute
-Units](../runtime/parsing.md#compute-units).*
+*Let a grammar pass the checker, and let a table be built with any combination
+of the settings of the steps above. Let the build complete. Then the functions
+of the table at the Flow stage, and at the Exec stage for a generated parser,
+run under the contracts of their operations and of the loop of an Operators Rule
+(L) and given the hypothesis of Lemma 1 (item 4), give for every start rule and
+input the outcome that the specification defines; and a table that counts units
+counts the total of [Compute Units](../runtime/parsing.md#compute-units).*
 
 The implementation does not meet the hypothesis today: a Document does not
 resume a value-free repetition of one character outside a stream, against
@@ -1664,10 +2182,11 @@ operations and its way of ending (Lemmas 13 to 17), though not the calls of
 operations themselves, which a form or a rewrite may replace by others of the
 same effect; the outcome and the units of a function are determined by these,
 given the contracts of the operations. Each setting turns one step, or one
-part of a step, on or off, and each lemma holds at both values, but for
-`typed-lowering`, whose steps are the identity when it is off ([Typed
-Lowering](#typed-lowering)); the steps are composed in a fixed order, so the
-theorem holds for every such combination.
+part of a step, on or off, and each lemma holds at both values.
+`typed-lowering` acts in two steps at once: off, both are the identity, and on,
+[Typed Lowering](#typed-lowering) compares the table that both make with the one
+that is built without them, value by value in the form of the place. The steps
+are composed in a fixed order, so the theorem holds for every combination.
 
 The total of each backend is the total of the specification: Theorem 2 gives
 it for the bytecode machines and the generated parsers with limit controls,
@@ -1793,9 +2312,15 @@ generated parsers with the engine. They are evidence, not proof.
   a parser needs is not proved complete. A feature that it misses would be left
   out of the copies that `specialize` makes, so the claim of Lemma 17 for such
   a parser is not shown.
-- **Typed lowering.** With `typed-lowering` on, which is the default, the
-  steps `typed-actions` and `typed-rules` are not proved
-  ([Typed Lowering](#typed-lowering)).
+- **Typed lowering.** [Typed Lowering](#typed-lowering) is given the contracts
+  of the operations on static registers, offsets and scratch stacks, and the
+  property *Operands* of the loop (L). What the code of the two steps does is not
+  proved, as for the other steps, with one exception: that the operations of a
+  lowered table take registers of the types and the forms that they require, that
+  its calls fit the functions they run, and that its scratch stacks are used as
+  the proof needs, is checked in every build, and the proof shows that the check
+  suffices. It does not show that a build passes the check, that is, that no
+  grammar makes the generator stop, nor that the memory count stays the same.
 - **The fast tier of a Go parser.** With the experiment `go-fast-tier` on, that
   the second printing meets its contract in (P4) is not proved. The tests
   compare its outcomes, units and limit decisions with those of the first
@@ -1841,6 +2366,7 @@ generated parsers with the engine. They are evidence, not proof.
 | In a Document parse the functions examine the slots of the evaluation | Lemma 12, The Examined Range | Proved given the contracts of the operations and (L) |
 | The passes of the Flow and Exec stages keep what a function does | Lemmas 13 to 17 | Proved given the contracts of the operations; not proved: the constants and the judgements of `go-operators` and the completeness of `used-features` |
 | `returned-operators` and `operator-line-state` keep the outcome and the units of an Operators Rule | Lemma 17, Lemma 7 of Operator Carries | Proved given (L) of the form with a carry, for the rules and lines that meet the conditions |
-| `typed-actions` and `typed-rules` with `typed-lowering` on keep the outcome and the units | Typed Lowering | Open, with evidence |
-| The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts of the operations and of the loop (L), and the hypothesis of Lemma 1, item 4, with `typed-lowering` off |
+| `typed-actions` and `typed-rules` with `typed-lowering` on keep the outcome, the units and the order of the events | Typed Lowering | Proved given the contracts of the operations and (L), for every table that completes the build |
+| A lowered table that passes its check has calls that fit their functions, reads each range with its elements and leaves each scratch stack as it was | The Check of the Lowered Table | Proved |
+| The functions of a table give the outcome and the total of the specification | Theorem 2 | Proved given the contracts of the operations and of the loop (L), and the hypothesis of Lemma 1, item 4 |
 | The printed parser does what its functions do | The Printing Contract | Stated, with evidence and gaps |
