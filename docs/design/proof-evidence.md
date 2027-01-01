@@ -97,6 +97,7 @@ from scratch.
 | A parse with insertion that ends with the limit of missing tokens | `TestDocumentInsertionLimitKeepsSnapshot` |
 | The join rule of (E), *Joined entries* in Lemma 2 and *One entry of each key* in Lemma 5: a deletion that joins two positions leaves one entry of each key, by the rule, in the engine and in the Go and TypeScript libraries | `runtime/state.TestSpliceKeepsOneEntryOfEachKey`, `runtime/state.TestDeletionsKeepOneHashedEntryOfEachKey`; `runtime/libgo.TestSpliceKeepsOneEntryOfEachKey`, `runtime/libgo.TestDeletionsKeepOneHashedEntryOfEachKey`; `TestDocumentMemoJoins`; `TestDocumentEditKeepsMemo` |
 | Lemma 5: every backend evaluates and reuses the same calls after such deletions | `TestDocumentSessionsAcrossTargets` |
+| *Runs* in [Lemma 12 of Linear Cost](../../spec/proofs/linear-cost.md#lemma-12-document-units), in part: what each cut of the new iterations of a run copies, and the levels of the tree of a run of 70,000; a short record takes the form that a run searches once; an attempt to reuse the rest of a record takes at most two searches | `TestPartsBuilderStepsAreBounded`; `runtime/state.TestRunRecordTakenOverOnce`; `TestRunResyncTakesAtMostTwoSteps` |
 
 ## Memo Store Policy
 

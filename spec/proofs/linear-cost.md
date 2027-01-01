@@ -1,6 +1,6 @@
 # Linear Cost
 
-Arata Furukawa · Last revised 2026-12-31
+Arata Furukawa · Last revised 2027-01-01
 
 This proof shows that the [Conditions for Linear Cost](../runtime/parsing.md#conditions-for-linear-cost)
 bound the [cost](../runtime/parsing.md#cost) of every parse whose records
@@ -78,8 +78,7 @@ and its corollary add what a [Document](../runtime/documents.md) parse charges
 beyond the cost: they are proved given the same counts and the bounds of
 [Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse), in
 expectation, with the [search factor](#setting) of the parse, and in terms of
-what the Document retains, for a parse whose actions read neither the elements
-of a shifted list nor the children of a shifted node; over a sequence of
+what the Document retains; over a sequence of
 parses, the total that it retains drops out, and the lengths of its chains
 and the sizes of their keys remain, which step 6 of [Open Steps](#open-steps) leaves unbounded. The units
 which a Compute limit counts for a Document parse can exceed those of a
@@ -311,9 +310,9 @@ and the lookup of its key, which counts the size of the key. The call pays for i
 lookup compares, and walking, comparing, hashing and storing in the memo charge no further
 unit ([Cost](../runtime/parsing.md#cost)). In every parse $C$ counts these and nothing else of
 a lookup. What a [Document](../runtime/documents.md) parse does beyond them, at a lookup or
-elsewhere, is no part of $C$: Lemma 12 counts it as **Document units**, apart from the reads of the
-elements of a shifted list and of the children of a shifted node, which it leaves out, and the extra
-units of decoding the characters of its text, which the corollary of Lemma 12 counts with $C$.
+elsewhere, is no part of $C$: Lemma 12 counts it as **Document units**, apart from the placing of the
+elements that actions read and the extra units of decoding the characters of its text, which the
+corollary of Lemma 12 counts with $C$.
 
 **Search factor.** The [searches by hash](../runtime/parsing.md#searches-by-hash) of a parse pass
 entries and records of other keys. Their number depends on the secret of the hash, so the work of a
@@ -22582,16 +22581,16 @@ the text after Lemma 12 says.
 ## Lemma 12 (Document Units)
 
 Let a [Document](../runtime/documents.md) parse of the engine as built for release, on any of its
-backends, satisfy the setting, and let its actions read neither the elements of a shifted list nor
-the children of a shifted node. Its **Document units** are the units of the work that [Work of a
+backends, satisfy the setting. Its **Document units** are the units of the work that [Work of a
 Document Parse](../runtime/documents.md#work-of-a-document-parse) bounds and that $C$ does not
-count, apart from the decoding of characters, which the corollary counts with $C$. No compute unit
+count, apart from the decoding of characters and the placing of the elements that an action reads
+from a list or a node at a distance, which the corollary counts with $C$. No compute unit
 counts them. They are the edits that lookups apply; the steps along a chain beyond the entries that
 the lookup of $C$ compares, the removal of entries that lag or are out of reach, and the hashing and
 probing of the indexes of chains; the shifts of reused values; the operations of the runs; and the
 work on the slots of the memo. The lemma counts each step of the walks along chains, of the
-removals, of the hashing and probing and of the work on the slots as one Document unit too, so its
-bound covers the time of all of that work.
+removals, of the hashing and probing, of the operations of the runs and of the work on the slots as
+one Document unit too, so its bound covers the time of all of that work.
 
 At the start of the parse, let the **retained size** $W$ be the sum of one plus the size of the key
 of each memo entry and the number of iterations of the run records. Let $Q$ be the greatest length
@@ -22642,48 +22641,63 @@ $\Psi$ places each, in the sum over them, so at most a constant times $\Psi (W +
 
 *Shifts.* A lookup that finds an entry whose value an edit shifted places the
 value under one shift, at one unit, after which the entry accounts for every
-edit, and a run places the value of each recorded iteration that it reuses after
+edit, and a run places the values of a whole span of recorded iterations after
 the edit under one shift, at one unit. A shift visits no node of the value and
 replays no edit for one
 ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
-There is at most one lookup for each call, and each reused iteration is an
-activation, so the shifts come to at most $2A$. An action reads a member of a
-shifted node at one shift, a constant for its evaluation; the reads that place
-every element of a list or every child of a node are excluded by the hypothesis.
+There is at most one lookup for each call, and an evaluation of a repetition
+takes at most one span after the edit, so the shifts come to at most a constant
+times $A$. An action reads a member of a shifted node at one shift, a constant
+for its evaluation. The elements that it reads are placed one by one, which the
+corollary counts.
 
-*Runs.* Each evaluation of a repetition makes a constant number of operations
-beyond those for its iterations, and each iteration reused or evaluated is an
-activation or one of a constant number of iterations of a bounded repetition, so
-at most a constant times $A$ operations are made in all. An attempt to reuse an
-iteration, the end of an evaluated iteration and the start of a run or of an
-iteration charge at most a constant, the shifts of the values that the iterations
-reuse, and, for their expected items, a set of the items of the grammar, at
-most two units for each item that an iteration records and the merge of each
-item, which charges at most one plus the number of the items of the grammar.
-These are constants of the grammar. The growth of the list of the new
-iterations of a run charges the number that it held before where their number
-reaches a power of two; the list starts empty in each run, so the charges add
-up to less than twice its length. Recording a run charges one unit for each of its
-iterations, and each is such an iteration of this evaluation. A record of this
-parse is resumed whole and needs no search, since no edit separates it from the
-parse. For a record of the previous parse, a search for a recorded iteration
-after the edit charges at most $1 + \log_2 (W + 2)$ units for each iteration
-evaluated, and then scans recorded iterations. A scan that passes every
-iteration makes the run reuse them, so it happens once for a record, and each
-such record is resumed once, at most $W$ iterations in all. A scan that stops
-does so at an iteration that examined input before the end $b$ of the edit. The
-scan starts at an iteration that starts at or after $b$, the starts of the
-iterations increase, apart from an empty last iteration, and an iteration
-examines no slot more than one before its start
-([Reuse Model](../runtime/documents.md#reuse-model)), so it stops within two
-iterations. Making room for the values of a record charges the values on the
-stack only when the stack with the room asked for passes the room that the parse
-has paid for, which then at least doubles and covers what was asked. So the
-charges add up to at most twice the last room paid for, which is at most twice
-the greatest length that the stack with the room asked for reaches. The stack
-holds a value for each iteration of the repetitions in progress, and the room
-asked for is the iterations of one record, so that length is at most a constant
-times $W + A$, and so are the charges.
+*Runs.* The engine keeps the iterations of a record and the values of its list in
+trees. A leaf holds 16 to 32 of them and an inner node has 16 to 32 children,
+except at the root, so a tree of $m$ has at most $1 + \log_{16} m$ levels. Each
+child has a summary: the farthest failure of the iterations below it with its
+expected items, and the range that they examined. A summary lists each expected
+item of the grammar at most once, so making a node with its summary takes at most
+a constant, which depends on the number of these items. Take an evaluation of a
+repetition that evaluates $v$ iterations, takes over a record of $M$, or none, and
+ends with $m$.
+
+- *New iterations.* The run holds its last evaluated iterations in an array of at
+  most 64. When one more comes, the first 32 become a leaf, and the same happens
+  to the nodes of each level. So a level is cut at most once for $32^{h+1}$ new
+  iterations, with $h$ the levels below it, and all the cuts together move less than
+  $64 v (1/32 + 1/32^2 + \dots) < 3 v$ entries and make less than $v / 31$ nodes. Up
+  to 64 the array grows by doubling, which moves less than twice what it holds, and the next
+  run clears it, at most 64. At the end each level holds at most 64 entries and gets at most three
+  from the level below, so closing the tree takes at most a constant for each
+  level, which is at most a constant times $v + 1$. Copying the $v$ values into the list takes
+  at most a constant for each. So all of this is at most a constant times $v + 1$, and
+  no parse finds work on new iterations that an earlier one left, but for a record of at most 32:
+  it stays an array until a run takes it over, which then makes its one leaf.
+- *Spans.* The evaluation takes at most two spans of the record: the iterations
+  before the edit, and the rest once the run is in step with the record again, or
+  the record whole when no edit separates them. Finding the end of a span, and its summary, reads
+  at most two paths of the tree, and its expected items are merged once.
+- *Searches.* An attempt that takes no span is followed by an evaluated iteration
+  or ends the repetition, so there are at most $v + 3$ attempts. One that looks for the
+  rest of the record searches it at most twice: for the iteration that starts where the
+  next one would, and for one from there on that examined input before the end of
+  the edit. The summaries tell which child to enter, so a search reads at most
+  two paths. Nothing scans the record.
+- *The new record.* It is made from the spans and the new iterations by at most
+  three cuts and three joins of trees, and so is the list. A cut takes at most a
+  constant for each level, and a join at most a constant for each level of the
+  higher tree.
+
+So the evaluation does at most a constant times $(v + 1)(1 + \log_2 (M + 2)) + \log_2 (m + 2)$.
+The evaluations of repetitions are at most a constant times $A$, and so are the
+evaluated iterations, each an activation or one of a constant number of iterations of a bounded
+repetition. The term in $m$ is at most a constant times $m + 1$, and the $m$ iterations, reused or
+evaluated, are such iterations of this parse. A record that the Document held at the start of the
+parse has $M \le W$, and a record of this parse has $M \le m$, since no edit separates it from the
+parse and the evaluation takes all of it. So the runs come to at most
+a constant times $A (1 + \log_2 (W + 2))$. The stack of repetition
+values holds only the evaluated iterations, each of which the parse pushes, so a
+resumed run asks for no room for the values of its record.
 
 *Slots.* By [Slots of a Document's Memo](#slots-of-a-documents-memo) below, the
 work on the slots, which charges no unit, comes to at most a constant times
@@ -22700,10 +22714,10 @@ its creation, and so are their charges
 
 *The units that a limit counts.* No Compute limit, the default or an explicit one, counts
 the Document units of Lemma 12 that the parse reserves in regions
-of Document work: the edits that a lookup applies, the shifts of reused values, the operations of recorded runs, the extra units that decoding a piece of the
-text costs, the copy of the diagnostics that the parse publishes, and the capture below. The other Document units of
-Lemma 12, the walks, removals, hashing and probing of chains and the work on the slots, charge
-no unit in any parse. Every other unit is counted: the unit that opens a call, the key of each
+of Document work: the edits that a lookup applies, the shifts of reused values, the extra units that decoding
+a piece of the text costs, the copy of the diagnostics that the parse publishes, and the capture below. The other Document units of
+Lemma 12, the operations of the runs, the walks, removals, hashing and probing of chains and the
+work on the slots, charge no unit in any parse. Every other unit is counted: the unit that opens a call, the key of each
 call of a rule that a parse from scratch memoizes, the evaluation of the body of a rule, the
 examination of the input, the values that the parse builds, and the operations on the recovered
 errors of an entry, which Lemma 14 bounds by a constant times $C$. A call of a transient rule,
@@ -22787,29 +22801,30 @@ the parse does not count.
 the last drop of the memo entries and the run records of a Document, or its creation, that satisfy
 the hypotheses of Lemma 12 and that complete, so that none of them drops the memo ([Reuse
 Model](../runtime/documents.md#reuse-model)). For $P_j$, let $\hat{n}_j$, $K_j$, $L_j$ and $Q_j$ be
-the terms of Lemma 12, and $A_j$ its $A$, with $A_0 = 0$. Let $\Lambda_j$ be one plus the greatest
-size of a key that $P_j$ hashes to build an index, or $1$ if it builds none. Then the Document units
+the terms of Lemma 12, $A_j$ its $A$, and $B_j$ the greatest of $A_1, \dots, A_{j-1}$, or $0$ for $j = 1$.
+Let $\Lambda_j$ be one plus the greatest size of a key that $P_j$ hashes to build an index, or $1$ if it builds none. Then the Document units
 of $P_1, \dots, P_m$ add up in expectation to at most, with $\Psi_j$ the search factor of $P_j$,
 
-$$c \sum_{j=1}^{m} \Psi_j \Big( \big( (L_j + 1)(Q_j + 1) + \Lambda_j Q_j + T + \log_2 (A_{j-1} + 2) + 1 \big) A_j + A_{j-1} + \hat{n}_j \Big)$$
+$$c \sum_{j=1}^{m} \Psi_j \Big( \big( (L_j + 1)(Q_j + 1) + \Lambda_j Q_j + T + \log_2 (B_j + 2) + 1 \big) A_j + \hat{n}_j \Big)$$
 
 for a constant $c$, where $A_j$ is at most a constant times $K_j \hat{n}_j$, as in
 Lemma 12. A Document parse that does not complete drops the memo and ends the
 sequence; its own Document units are those of Lemma 12, with its $W$, and the
 next parse starts a new sequence. No term counts what the Document retains as a whole: each memo entry
-counts where a parse stores it and where a walk removes it, the records count in
-the parse that made them and the next one, and a shift counts in the parse that
-makes it.
+counts where a parse stores it, which pays for its removal too, a record counts in the parse that
+makes it and, by the logarithm of its length, in those that take it over, and a shift counts in
+the parse that makes it.
 
-*Proof.* The proof of Lemma 12 bounds each charge of $P_j$; its terms in $W$
-come from three kinds of work, and the others, the shifts among them, are
+*Proof.* The proof of Lemma 12 bounds the work of each kind in $P_j$; $W$ occurs in
+it for three kinds, and the others, the shifts among them, are
 already in the form above.
 
 - *Removed entries.* Every memo entry was stored by a parse, and no entry is
   stored twice: a store links a new entry. Since the memo was last dropped, every
   store was made by one of $P_1, \dots, P_m$, and a removed entry leaves its chain
   for good, so the entries removed in all of the parses number at most the
-  stores of $P_1, \dots, P_{m-1}$, at most $A_1 + \dots + A_{m-1}$.
+  stores of $P_1, \dots, P_{m-1}$, at most a constant times $A_1 + \dots + A_{m-1}$, which the terms
+  in $A_j$ of these parses hold.
 - *Indexes.* A parse builds an index in a lookup or a store, at most one for each, so at most $A_j$
   times, and each build passes the at most $Q_j$ entries of its chain and hashes at most their keys,
   each at most $\Lambda_j$ units, in place of the $W$ of Lemma 12. So the parse places at most
@@ -22818,24 +22833,22 @@ already in the form above.
   keeps its hash, so the parses hash the values of a key at most once in all for each entry, and
   any other key at a constant for each time that its entry is passed. The sum above does not use that: each
   build still passes every entry of the chain.
-- *Records.* A record that a parse searches or scans is a record of the previous
-  parse, resumed across one edit; a record resumed whole needs no search, and
-  each iteration that it reuses is an activation. The records of $P_{j-1}$ hold
-  at most the iterations that $P_{j-1}$ recorded, each charged one unit when it
-  recorded the run, so at most $A_{j-1}$ in all. So a search charges at most
-  $1 + \log_2 (A_{j-1} + 2)$ units, the scans that pass every iteration of a
-  record charge at most $A_{j-1}$ in all, and the room asked for is at most the
-  iterations of one such record or those of a record resumed whole, which are
-  activations, so the length of the stack and the charges for the room are at
-  most a constant times $A_{j-1} + A_j$.
+- *Records.* A record that an evaluation of $P_j$ takes over was made by $P_j$, and then its
+  iterations are activations of the evaluation (*Runs* in Lemma 12), or by an earlier parse of the
+  sequence, of the same text or with one edit since. That parse evaluated or reused
+  each iteration of the record, so the record holds at most a constant times $B_j$ of them. So
+  $\log_2 (B_j + 2)$ takes the place of $\log_2 (W + 2)$, and the runs of $P_j$ do at most a
+  constant times $A_j (1 + \log_2 (B_j + 2))$. They pass no record in full, so no term counts the
+  iterations of earlier parses.
 
 The work on the slots is at most a constant times $A_j + \hat{n}_j$ in $P_j$, as in Lemma 12, and the
 other charges are those of Lemma 12, bounded by the terms in $A_j$. Summing over
 the parses gives the bound. $\square$
 
-So over the sequence the walks, the indexes, the records and the shifts cost a
-constant times the work of the parses, for given chain lengths and key sizes,
-and the total size that the Document retains enters no term. The work of the edits between the
+So over the sequence the walks, the indexes and the shifts cost a
+constant times the work of the parses, for given chain lengths and key sizes, the records
+that times the logarithm of the iterations of one earlier parse, and the total size that the
+Document retains enters no term. The work of the edits between the
 parses is not in the sum. On the slots it is that of *One edit* in
 [Slots of a Document's Memo](#slots-of-a-documents-memo).
 
@@ -22950,9 +22963,7 @@ compute units and does in expectation at most
 $$c \cdot \Psi \cdot \big( K \big( (L + 1)(Q + 1) + T + \log_2 (W + 2) \big) \hat{n} + W \big)$$
 
 units of work, the compute units included, for a constant $c$, whether or not it recovers errors.
-$\Psi$ is the [search factor](#setting) of the parse. The second bound is for a parse whose actions
-read neither the elements of a shifted list nor the children of a shifted node, as in Lemma 12; the
-first holds with such reads too, since placing an element counts no unit. Here a parse is the run of
+$\Psi$ is the [search factor](#setting) of the parse. Here a parse is the run of
 the grammar over the text, up to its outcome. The first bound has no term for the edits or for what
 the Document retains. Of the work, the calls and their lookups, with the edits that the lookups
 apply, take in expectation at most $c \cdot \Psi K (L + T + 1) \hat{n}$ when no chain exceeds 32
@@ -22965,9 +22976,9 @@ $A\,T$ units, where $A$ counts the calls, the body evaluations and the activatio
 parse, and $A \le c\,K \hat{n}$ by the theorem. So they are a constant times the work of the parse, and the
 constant does not depend on the number of pending edits $E$, up to the 65,536 of the log. This is the
 whole of the constant factor that the proof gives. The other Document units are not a constant factor of
-$K \hat{n}$: the removals of entries that lag or are out of reach, the builds of the
-indexes and the scans of the records
-cost up to the size $W$ that the Document retains, and the walks depend on what earlier texts left
+$K \hat{n}$: the removals of entries that lag or are out of reach and the builds of the
+indexes cost up to the size $W$ that the Document retains, the searches in the records grow with its
+logarithm, and the walks depend on what earlier texts left
 in the memo (step 6 of [Open Steps](#open-steps)). The total of a Document parse is therefore bounded by
 the second displayed form, and the claim that it is within a constant factor of a parse from scratch holds for
 the part of the lookups and their edits only. The tests of the repository measure the
@@ -22980,13 +22991,32 @@ without the limit.
 what the searches by hash of these steps pass, in expectation at most a constant times $\Psi C$ in
 sum, that of the recovered errors, which $C$ does not count, the extra work of decoding the
 characters of the text, and the Document units. The theorem bounds the first by a constant times
-$\Psi K (L + 1) \hat{n}$. The work of the iterations that runs reuse, whole reuses included, is in
+$\Psi K (L + 1) \hat{n}$, the placing of the elements that actions read included, as the next
+paragraph shows. The work of the iterations that runs reuse, whole reuses included, is in
 the fourth (*Runs* in Lemma 12). Lemma 14 bounds the second by a constant times $C$, and so by the
 same bound: it is the entries that the takes read, and no list moves in a Document. Decoding a
 character takes at most three units of work beyond the examination of the input that $C$ counts for
 it ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)), so the third is
 at most $3C$. Lemma 12 bounds the fourth. The part of the lookups is the theorem's bound of the
-calls, plus the edits and the walks of Lemma 12. $\square$
+calls, plus the edits and the walks of Lemma 12.
+
+*Placing elements.* The list of a run that reused iterations is a tree, and a reused value can stand
+at a distance. An action that takes an element of such a list, or of a node at a distance,
+places it: it finds the element in the tree and puts it under one shift. An index places the element
+that it takes and no other, by a descent of at most a constant number of levels, since the iterations
+of a repetition are at most one more than the units of the text, fewer than $2^{32}$ ([Default
+Limits](../runtime/parsing.md#default-limits)). A cast places the elements that it examines, in
+order, at a constant each and one descent, and none for a list whose elements every value fits, as
+`[]_`. `map`, `filter`, the folds and `concat` place the elements of the lists that they read, at a
+constant each. Each of these operations is a copying operation of these lists or an operation on a list
+that is bounded by a constant, and the proof of Lemma 6 bounds it by the sizes of the lists, not by
+the number of elements that it comes to visit. So the bound also holds of an operation that places or
+copies more elements than it visits, because the action fails or the parse is interrupted before its
+end. It carries over from the view to the grammar as written: no predicate or binding reads a value that a
+rewrite reshapes (1 of Lemma 18), so its evaluations read the same lists in both; of the other
+actions at most the last one of a parse fails; and 5 of Lemma 18 bounds the sizes of the reshaped values that
+they read. Together these steps come to at most a constant times $K (L + 1) \hat{n}$, by Lemmas 1, 6
+and 7. $\square$
 
 Listing the errors of the outcome charges no Compute. By Lemma 14 it visits at
 most twice as many lists as the outcome has errors, counted as often as they
@@ -23008,12 +23038,7 @@ The corollary does not cover the work that follows the outcome in the same
 Control: the capture and sharing of `SnapshotWith`, the comparison of change
 notifications, and the publication of diagnostics. Nor does it cover the
 generated Document runtimes, of which the TypeScript one copies reused values, nor a build of
-the engine that copies reused values for comparison. Nor does it cover the
-reads of the elements of a shifted list or of the children of a shifted node by
-an action, of which those by `map`, `filter`, the folds and `concat` build every
-element at its distance, whether they visit it or not: work that grows with the
-length of the value and not with the units
-([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
+the engine that copies reused values for comparison.
 
 ## Lemma 14 (Shared Recovered Errors)
 
@@ -23488,10 +23513,8 @@ the threshold entries. These are premises of the
 theorem and no hypotheses of its proof; the [Setting](#setting) says of
 which implementations they are shown. Step 6 states no hypothesis of the
 theorem: Lemma 12 bounds what a Document parse charges beyond the cost in
-quantities that depend on the history of the Document, apart from the reads of
-the elements of a shifted list and of the children of a shifted node, which it
-leaves out, and no bound of any of this work by the input is claimed; the
-compute units have the bound of Lemma 19.
+quantities that depend on the history of the Document, and no bound of this work
+by the input is claimed; the compute units have the bound of Lemma 19.
 Steps 3, 5, 7 and 9 are proved. The steps
 also record a second route to the count of Lemma 4, through the links
 between the activations and the heads of the classes: the first three
@@ -24338,18 +24361,14 @@ records of scan sites is outside the theorem, which asks (R4) of the
    covers them all.
 6. **What a Document parse retains in Lemma 12.** The units of a Document parse are
    not open: Lemma 19 bounds them by a constant times $K (L + 1) \hat{n}$, with no term
-   for the edits. Open is the work. Lemma 12 leaves out the reads of the elements of a
-   shifted list and of the children of a shifted node by an action: `map`, `filter`, the folds
-   and `concat` place every element at its distance, whether they visit it or not, so their work
-   is bounded neither by the units nor by what the Document retains, until they place only what
-   they visit, as an index and a cast do. For the other work, the bound of
+   for the edits. Open is the work. The bound of
    Lemma 12 is in terms of $W$ and $Q$, which depend on the history of the Document.
    *Over a sequence of parses* removes the total retained size $W$: over the
    parses since the memo was last dropped, a removed entry counts where a parse
-   stored it, an index and a record count in the parses that use them, and a
-   shift of a reused value counts one unit where a lookup or a reused iteration
+   stored it, an index counts in the parses that use it, and a record by the logarithm of
+   its length, and a shift of a reused value counts one unit where a lookup or a reused span
    makes it, so what remains is $Q_j$ and the key sizes $\Lambda_j$ of
-   each parse. $Q$ and the keys that $\Lambda_j$ measures count what earlier texts left in the memo,
+   each parse, and that logarithm. $Q$ and the keys that $\Lambda_j$ measures count what earlier texts left in the memo,
    which it keeps until a store, an edit, the walk of a chain or the drop of the
    table removes it. An entry that no parse has stored or found to answer a
    lookup in the last 128 edits lags: a lookup treats it as a miss, and a walk
@@ -24367,9 +24386,8 @@ records of scan sites is outside the theorem, which asks (R4) of the
    recorded iterations it reuses, the errors it publishes and the text it
    joins. Reaching it leaves these obligations: bound $Q_j$ and
    $\Lambda_j$ by constants of the grammar, or remove the work that they count;
-   make `map`, `filter`, the folds and `concat` build only the elements that they visit
-   of a shifted list or of the children of a shifted node, where today they build every
-   element at its distance; change what a Document stores and counts so that the counted units of a Document
+   meet what [Open Parts of Documents](documents.md#open-parts) lists for the finer bound; change what a
+   Document stores and counts so that the counted units of a Document
    parse are at most those of a parse from scratch, which is false for some grammars today, as the
    passage after Lemma 12 says, and prove it, which Lemma 19 does not do, since
    it bounds each of the two and does not compare them: the memo entries that a parse stores, the
