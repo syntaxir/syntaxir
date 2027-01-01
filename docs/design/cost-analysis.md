@@ -81,7 +81,8 @@ grammar. The proof gives the form of the bound; the constants themselves are che
   grammars whose start rule reaches no threshold rule other than the scan-only rules. That a parse after edits costs at
   most a constant factor more than a fresh parse is a
   [target](../../spec/runtime/documents.md#bound-of-a-document-parse), not a result:
-  [Document Reparse Cost](../../spec/proofs/document-reparse.md) derives it from assumptions that are still open, and
+  [Document Reparse Cost](../../spec/proofs/document-reparse.md) derives it, for the engine and for parses in which no
+  `map`, `filter`, fold or `concat` ends before it has counted its elements, from assumptions that are still open, and
   shows by a counterexample that one of them fails where another does not hold.
 - *Missing-token insertion*: such a parse keeps fewer results and records, and is outside the promises.
 
