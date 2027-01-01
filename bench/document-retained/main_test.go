@@ -7,7 +7,8 @@ import "testing"
 // what is reached: about 3.41 times at 20,000 lines. Most positions of its text have entries, so
 // nearly every chunk of slots holds a slot of 8 bytes for each position, and three in four entries belong to calls
 // without a value. It comes below 3 only when the Document keeps fewer of them. The ratio also rises when the tree
-// gets smaller and the Document keeps the same beyond it: 592,000 bytes less in both took it from 3.26 to 3.41.
+// gets smaller and the Document keeps the same beyond it: 592,000 bytes less in both took it from 3.26 to 3.40. The
+// lists of blocks of the memo table, 8 bytes for each block, took it to 3.41.
 var maxPerTree = map[string]float64{"settings": 3, "csv": 3, "minilang": 3.45}
 
 // Every subject parses its text, and a Document with its tree keeps more than the tree alone, and at most
