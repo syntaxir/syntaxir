@@ -190,9 +190,9 @@ pooled parser per parse is a cost that the exact tier already pays. The fast tie
      is known when the parser is generated. So a rule with an index calls `FastFirst(pos, index)`, and another rule,
      such as a leader, has no such event.
    - A deferred call evaluates its body and stores nothing. Only a call that is not deferred stores its position into
-     `p.Pos` and calls `FastLookup`, and `FastStore` after its body. Both are printed by the library's printer from the
-     operations of the Exec IR function `call` that prints `Call`, for no Document, observation, missing tokens, values,
-     expectations, recovered errors or left-recursion context.
+     `p.Pos` and calls `FastLookup`, and `FastStore` after its body, for a match with its end in `p.Pos`. Both are
+     printed by the library's printer from the operations of the Exec IR function `call` that prints `Call`, for no
+     Document, observation, missing tokens, values, expectations, recovered errors or left-recursion context.
 
    `FastFirst` serves both forms of the first-call record. In the dense form it tests and sets one bit of the bit set.
    In the sparse form, which a parse with more than 64 deferred rules on a long input selects, it compares the page
@@ -464,8 +464,10 @@ They are tested together as one tier against the exact tier.
   in itself: a cycle of calls in which each call is the only one of its rule is not reached from the start rule. Every
   other rule is one function, with no wrapper and body pair.
   Each exit of its body ends the call there: it leaves the nesting count that the call entered, stores the result if the
-  call stores one, and returns the end of the match, or the position of the call for a failure. Only a left-recursion
-  leader has a function for its body too, since its growth evaluates the body repeatedly.
+  call stores one, and returns the position and the outcome. After a match the position is its end. After a failure it
+  is unspecified, where `flow.callRule` leaves it unchanged, and nothing reads it: the construct that absorbs the
+  failure restores its own position, a rule without one fails too, and the memo entry of a failure has no end. Only a
+  left-recursion leader has a function for its body too, since its growth evaluates the body repeatedly.
   Position restore happens at the backtrack point that needs it, and not at all where failure bails out.
 - **Positions.** The fast tier works on the bytes of the input string. It builds no position index and validates
   nothing in advance.

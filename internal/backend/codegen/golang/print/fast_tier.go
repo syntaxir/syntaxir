@@ -23,7 +23,8 @@ import (
 // The fast tier's functions are printed from the same lowered recognizer table as the exact tier's
 // (fastTier), with another Target (fastPrinter.target). A function of the fast tier keeps the
 // position in the local pos, which it takes and returns: fastK(p, pos) calls rule K and returns the
-// end of its match and true, or its start and false. p is the host, the exact tier's parser that
+// end of its match and true, or false with a position that nothing reads: each construct that goes on
+// after a failure takes the position from its own mark (flowlower). p is the host, the exact tier's parser that
 // StartFast started, which holds the counter, the nesting count, the lookahead depth (Silent), the
 // memo and the records of sites. The functions count units into p.Units as the exact tier's do, at
 // the same events, so the count is exact at every check and at every host call; the memo doors
@@ -60,7 +61,6 @@ import (
 //   - skipPoll off does not check the counter at a skipped call of a rule on a cycle of calls.
 //   - doorIndex off records the first calls of every memoized rule as those of one rule.
 //   - doorSync off looks up the memo without storing the position in p.Pos first.
-//   - failBegin off returns the position where a call failed instead of the position of the call.
 //   - failDepth off does not leave the nesting count at the end of a call that fails.
 //   - emptyUnit off counts no unit at a call of a scan rule that its first byte answers.
 //   - emptyPoll off does not check the counter at such a call.
@@ -120,7 +120,7 @@ import (
 var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
 	"doorPoll": true, "doorIndex": true, "doorSync": true, "skipPoll": true, "skipFirst": true, "skipMemo": true,
-	"failBegin": true, "failDepth": true, "emptyUnit": true, "emptyPoll": true, "emptyWide": true,
+	"failDepth": true, "emptyUnit": true, "emptyPoll": true, "emptyWide": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
 	"dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
@@ -691,27 +691,26 @@ type fastExits struct {
 }
 
 // exit returns the statements that end the call with the outcome ok: they leave the nesting count that
-// the call entered, store the result with the position where the body ended, as the exact tier's call
-// stores it (the end of a match, and for a failure the position that the body left, which its own
-// restores set as the exact tier's do), and return the end of a match or the position of the call.
+// the call entered, store the result, a match with the position as its end, and return the position and
+// ok. After a failure the position is where the body left it, and nothing reads it: the memo keeps no end
+// of a failure, and the caller takes the position from its mark or fails too.
 func (x *fastExits) exit(ok bool) string {
 	if x.body {
 		return fmt.Sprintf("return pos, %t\n", ok)
 	}
-	s, pos := "", "pos"
+	s := ""
 	if fastLowerings["nesting"] && (ok || fastLowerings["failDepth"]) {
 		s = leaveRec(x.r)
 	}
 	if x.store != "" {
-		end := "pos"
-		if !fastLowerings["storeEnd"] {
-			end = x.begin
+		end := ""
+		switch {
+		case ok && fastLowerings["storeEnd"]:
+			end = "p.Pos = pos\n"
+		case ok:
+			end = "p.Pos = " + x.begin + "\n"
 		}
-		s += fmt.Sprintf("if %s {\np.Pos = %s\np.FastStore(%s, %s, %t)\n}\n", x.store, end, x.row, x.begin, ok)
-		x.begins = true
-	}
-	if !ok && fastLowerings["failBegin"] {
-		pos = x.begin
+		s += fmt.Sprintf("if %s {\n%sp.FastStore(%s, %s, %t)\n}\n", x.store, end, x.row, x.begin, ok)
 		x.begins = true
 	}
 	switch {
@@ -719,9 +718,9 @@ func (x *fastExits) exit(ok bool) string {
 		x.jumps++
 		return s + "goto " + x.done + "\n"
 	case x.inline:
-		return s + fmt.Sprintf("pos = %s\n", pos)
+		return s
 	}
-	return s + fmt.Sprintf("return %s, %t\n", pos, ok)
+	return s + fmt.Sprintf("return pos, %t\n", ok)
 }
 
 // inlineReturns is returns for a body that is printed in its caller.
@@ -893,7 +892,7 @@ func (g *Generator) fastUnit(r *common.Rule, units, poll string) string {
 // step counts one unit, checked, and evaluates the body with the end of the current result, entered
 // against the nesting limit as the exact tier's evaluation of the body is. The growth stops at the first
 // step that fails or does not end past the current result, which is then the result of the call and
-// is stored, a failure with the start as its end, as the exact tier's growth ends and stores it.
+// is stored, as the exact tier's growth ends and stores it.
 func (g *Generator) fastGrowth(r *common.Rule, row string) {
 	m := &g.Methods
 	fmt.Fprintf(m, "// %s, a left-recursion leader, called in the fast tier: its growth (design record 098).\nfunc %s(p *Parser, pos int) (int, bool) {\n", r.Name, fastRuleFunc(r.ID))
@@ -922,14 +921,17 @@ func (g *Generator) fastGrowth(r *common.Rule, row string) {
 		last = fmt.Sprintf("\t\t\tif ok {\n\t\t\t\t%s = end\n\t\t\t}\n", fastGrown)
 	}
 	fmt.Fprintf(m, "\t\tif !ok || end <= %[1]s {\n%[2]s\t\t\tbreak\n\t\t}\n\t\t%[1]s = end\n\t}\n", fastGrown, last)
-	result := func(end, ok string) string {
+	result := func(end string, ok bool) string {
 		s := ""
 		if door && fastLowerings["growStore"] {
-			s = fmt.Sprintf("\t\tp.Pos = %s\n\t\tp.FastStore(%s, pos, %s)\n", end, row, ok)
+			if ok {
+				s = fmt.Sprintf("\t\tp.Pos = %s\n", end)
+			}
+			s += fmt.Sprintf("\t\tp.FastStore(%s, pos, %t)\n", row, ok)
 		}
-		return s + fmt.Sprintf("\t\treturn %s, %s\n", end, ok)
+		return s + fmt.Sprintf("\t\treturn %s, %t\n", end, ok)
 	}
-	fmt.Fprintf(m, "\tif %s < 0 {\n%s\t}\n%s}\n\n", fastGrown, result("pos", "false"), result(fastGrown, "true"))
+	fmt.Fprintf(m, "\tif %s < 0 {\n%s\t}\n%s}\n\n", fastGrown, result("pos", false), result(fastGrown, true))
 }
 
 // fastFirstCall declares the calls of a leader's body without the lowering growBase of fastLowerings: a

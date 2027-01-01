@@ -629,7 +629,8 @@ Stage F2 implements the growth loop in the Go printer, with these choices of for
 - **Nesting.** Each step enters the leader's body, and each call of a step rule enters its body, against the nesting
   limit as in the exact tier. The left call enters nothing. The limit is therefore reached at the same point, and no
   static peak is needed at this stage.
-- **Store.** The last result is stored after the loop with its end, and a failed growth with its start.
+- **Store.** The last result is stored after the loop, with its end if it is a match. The entry of a failed growth has
+  no end.
 - **Parses that enter at a step rule.** The grammar's entry at a step rule is a start rule, so its leader is not
   eligible, and both entry points keep the exact tier only.
 

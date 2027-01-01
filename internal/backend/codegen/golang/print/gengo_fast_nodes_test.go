@@ -130,8 +130,8 @@ rule word = [a-zé日]+
 }
 
 // fastNodesFailed returns the case name of a grammar whose memoized rule m fails where the rule p, which is not memoized,
-// fails after it advanced. The memo keeps the end of m, which is the position before p, and the last alternative
-// accepts the input, so the memo of the fast tier is the one that is compared.
+// fails after it advanced, so that the position after a failed call is past its start. The last alternatives begin
+// where m began and accept the input, so the fast tier completes the parse and its memo is the one that is compared.
 func fastNodesFailed(name string) fastTierCase {
 	return fastTierCase{name: name, fast: true, src: `@start
 rule main = (m "1" / m "2" / m "3" / n / p "c")* $$
@@ -176,12 +176,6 @@ func TestFastNodesMutants(t *testing.T) {
 		runs, actions := fastNodesRuns(name), fastNodesActions(name)
 		sites.mutant, captures.mutant, runs.mutant, actions.mutant = name, name, name, name
 		cases = append(cases, sites, captures, runs, actions)
-		if name == "failPos" {
-			// Only the memo shows it: a caller restores the position itself.
-			failed := fastNodesFailed(name)
-			failed.mutant = name
-			cases = append(cases, failed)
-		}
 	}
 	failed := runFastNodes(t, cases)
 	for _, name := range print.FastNodeLowerings() {

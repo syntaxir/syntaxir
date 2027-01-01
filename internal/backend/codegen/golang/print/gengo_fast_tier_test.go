@@ -503,7 +503,6 @@ var fastTierMutantCases = map[string]string{
 	"growBase":             "left recursion",
 	"growEnd":              "growth: inline",
 	"growStore":            "growth: the leader at a later position",
-	"failBegin":            "failed calls",
 	"failDepth":            "failed calls",
 	"emptyUnit":            "empty scans",
 	"emptyPoll":            "empty scans",

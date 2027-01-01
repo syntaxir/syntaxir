@@ -69,11 +69,10 @@ const (
 //     exactly 16 characters that turn a site hot for the longer walks after them;
 //   - captures whose value building runs an action, at depth or inline, which the fast tier cannot
 //     hold as offsets, and an action outside every capture that a predicate reads, which it skips;
-//   - memoized rules that fail after a scan, whose memo entries hold the position where the
-//     failure ended, past the scan, as the exact tier's do;
-//   - calls that fail after they consumed input, as the last of a memoized rule's body, whose entry then
-//     holds the position of the failed call, and in rules on a cycle of calls, which leave the nesting
-//     count that they entered;
+//   - memoized rules that fail after a scan, past which the next alternative must not begin;
+//   - calls that fail after they consumed input, as the last of a memoized rule's body, after which the
+//     next alternative begins at its own position, and in rules on a cycle of calls, which leave the
+//     nesting count that they entered;
 //   - calls of rules that only scan a class, before a character that is no member, in ASCII and past
 //     it, before a member, in walks around the hot span and at the end of the input;
 //   - scan loops that take runs of ASCII characters at once, of classes with many and with few of them, with

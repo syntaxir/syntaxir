@@ -504,8 +504,8 @@ restores the state from before the call, as callMemo does after it runs the body
 	// expectations, the records of recovered errors and the expectations of entries of call are empty in
 	// it, and its entries answer only its own calls: a bail-out drops its parser. The generated code
 	// grows a left-recursion leader itself, between the two (design record 098): the left calls, which
-	// are the only calls that would read the growth, do not come here, and the end of a failed growth is
-	// its start.
+	// are the only calls that would read the growth, do not come here. The position that fastStore
+	// passes for a failure is not kept, since the entry of a failure has no end (memo.end).
 	lookup := func(name string, results []Type, leave func(b *Builder, v Expr, outcome int64)) *Func {
 		return m.AddFunc(name, []Param{P("r", rule)}, results, []string{exec.Units}, func(b *Builder) {
 			b.Let("start", R(exec.Pos))
@@ -534,8 +534,8 @@ FastMatched or FastFailed if the memo answers the call, with the position at the
 FastStore if the call evaluates the body and stores the result with fastStore.`
 	fastStore := store("fastStore", []Param{P("r", rule), P("start", TInt), P("ok", TBool)}, Null(value))
 	fastStore.Doc = `fastStore stores the outcome ok of the evaluation of the body of rule r from start, which
-fastLookup returned FastStore for, with the position as its end (the end of a match, and for a
-failure the position before the restore), as call stores it.`
+fastLookup returned FastStore for, as call stores it. The position is the end of a match. For a failure it
+may be any position from start on: the entry of a failure has no end.`
 	fastLookupValue := lookup("fastLookupValue", []Type{value, TInt}, func(b *Builder, v Expr, outcome int64) { b.Return(v, Int(outcome)) })
 	fastLookupValue.Doc = `fastLookupValue is fastLookup for a table that builds values: with FastMatched it also returns
 the value that the memo holds for the call.`

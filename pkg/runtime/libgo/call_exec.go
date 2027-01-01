@@ -780,8 +780,8 @@ func (p *Parser) FastLookup(r *Rule) int {
 }
 
 // FastStore stores the outcome ok of the evaluation of the body of rule r from start, which
-// fastLookup returned FastStore for, with the position as its end (the end of a match, and for a
-// failure the position before the restore), as call stores it.
+// fastLookup returned FastStore for, as call stores it. The position is the end of a match. For a failure it
+// may be any position from start on: the entry of a failure has no end.
 //
 // Printed from Exec IR function fastStore of internal/ir/code/exec/compose, specialized for units.
 func (p *Parser) FastStore(r *Rule, start int, ok bool) {
