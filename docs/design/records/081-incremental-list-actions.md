@@ -724,8 +724,8 @@ The main branch never states a normative behavior that no backend implements, an
 runs. The units of a parse must be the same on every backend, so the text that changes what a parse counts becomes
 true only once every backend counts it. The stages therefore land in two ways:
 
-- **Separate landings.** A stage that changes no observable units, values, statistics, memory counts or outputs lands
-  on its own, with evidence that they did not change.
+- **Separate landings.** A stage that changes no observable units, values, statistics or outputs lands on its own,
+  with evidence that they did not change. Of these stages only stage 3 changes a memory count, as it says below.
 - **The units train.** Everything that changes what a parse counts lands in one train, which ends with the stage that
   makes the last backend count it. The specification commit comes first within the train.
 
@@ -742,8 +742,10 @@ train lands.
    rules on the grammars of the repository. No lowering reads the marks yet, so nothing that a parse observes changes.
 3. **Records as trees of parts, in the Go runtime** that the engine and generated Go share (separate landing). The
    resumed run takes its spans whole, and the reference control keeps the flat form. The steps per reused iteration
-   go, but the units do not change, and the memory count does not either: it counts a record as the flat record
-   would hold it, which is what the count is today.
+   go, but units, results and statistics do not change. The memory count of a reparse may: a span that the run takes
+   whole builds nothing for its elements, so the count is often lower, and it is up to about 12% higher where an action
+   reads a moved list as a slice, since writing the list out makes an object for each element under a distance. Stage 4
+   defines the logical count.
 4. **The units train.** In this order:
    - **Specification.** This covers:
      - element-wise occurrences, parts and spans in Compute Units and Cost;
