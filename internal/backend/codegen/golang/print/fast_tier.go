@@ -400,8 +400,9 @@ func (g *Generator) fastTier(e *fastEntry, flats map[*common.Rule]*flatRule) {
 }
 
 // eachFastRule calls fn once for the rule start and for each rule whose ID fn returns, which are those that the
-// function of its rule calls, until fn returns a reason why its rule is outside the fast tier's subset, which
-// eachFastRule returns with the name of the rule.
+// function of its rule calls, until fn returns a reason why its rule is outside the fast tier's subset. It returns
+// that reason with the name of the rule, or the #recover of a rule that start reaches, if the table has one
+// (recovery), and "" if fn returned none.
 func (g *Generator) eachFastRule(start int, fn func(r *common.Rule) ([]int, string)) string {
 	work := []int{start}
 	seen := map[int]bool{start: true}
@@ -410,6 +411,9 @@ func (g *Generator) eachFastRule(start int, fn func(r *common.Rule) ([]int, stri
 		work = work[1:]
 		calls, why := fn(r)
 		if why != "" {
+			if by := g.recovery(start); by != nil {
+				return fmt.Sprintf("#recover in rule %s", by.Name)
+			}
 			return fmt.Sprintf("rule %s: %s", r.Name, why)
 		}
 		for _, k := range calls {
@@ -420,6 +424,49 @@ func (g *Generator) eachFastRule(start int, fn func(r *common.Rule) ([]int, stri
 		}
 	}
 	return ""
+}
+
+// recovery returns the first rule that the rule start reaches in the table being printed, itself included, with a
+// function that recovers from a syntax error, or nil if there is none. No fast tier recovers, so a #recover that the
+// lowering keeps is outside every subset, and it is the construct to name for an entry point without a fast tier: what
+// it lowers to differs between the tables, and the rules that do not hold it are lowered differently for it too. The
+// lowering drops the recovery of an expression that cannot fail, which is outside no subset.
+func (g *Generator) recovery(start int) *common.Rule {
+	funcs := map[int][]*code.Func{}
+	for _, s := range g.plan.Funcs {
+		if l, ok := execdata.Func(g.table, s.Key); ok {
+			funcs[s.Key.Rule] = append(funcs[s.Key.Rule], l.Func)
+		}
+	}
+	work := []int{start}
+	seen := map[int]bool{start: true}
+	for len(work) > 0 {
+		id := work[0]
+		work = work[1:]
+		for _, f := range funcs[id] {
+			if callsOp(f, prim.OpMakeError) {
+				return g.RuleOf(id)
+			}
+			for _, k := range g.callsOf(f) {
+				if !seen[k] {
+					seen[k] = true
+					work = append(work, k)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// callsOp reports whether the lowered function f calls the operation op.
+func callsOp(f *code.Func, op string) bool {
+	found := false
+	code.Walk(f.Body, nil, func(e code.Expr) {
+		if c, ok := e.(*code.Call); ok && c.Callee == op {
+			found = true
+		}
+	})
+	return found
 }
 
 // callsOf returns the IDs of the rules that the lowered function f calls, in the order of its calls.

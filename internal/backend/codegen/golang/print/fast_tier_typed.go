@@ -7,6 +7,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code"
 	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 	"syntaxir.dev/sxir/internal/ir/code/tval"
+	"syntaxir.dev/sxir/internal/ir/core"
 	"syntaxir.dev/sxir/internal/middleend/flowlower/lowerdata"
 	"syntaxir.dev/sxir/internal/middleend/flowplan/plandata"
 	"syntaxir.dev/sxir/pkg/grammar/ast"
@@ -101,7 +102,13 @@ func (g *Generator) fastTypedFunc(r *common.Rule, d *flatRule) (*fastFn, string)
 	}
 	spec, ok := g.plan.Func(plandata.Key{Use: plandata.RuleBody, Rule: r.ID})
 	if !ok || spec.Form != lowerdata.Flat || d == nil {
-		return nil, "a body with a frame"
+		why := "a body with a frame"
+		core.Walk(g.Core().Rules[r.ID].Body, func(n core.Node) {
+			if _, ok := n.(*core.Recover); ok { // also one that the lowering drops, as it holds the frame
+				why = "a body with the frame of #recover"
+			}
+		})
+		return nil, why
 	}
 	l := g.planned(spec.Key).Clone()
 	if prim.AttrsOf(l.Func).Binds {

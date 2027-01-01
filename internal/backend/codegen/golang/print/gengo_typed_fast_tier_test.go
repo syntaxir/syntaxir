@@ -271,25 +271,34 @@ func TestFastTierReasons(t *testing.T) {
 			nodes = c.grammar
 		}
 	}
-	for _, c := range []struct{ name, src, recognize, parse, value string }{
+	for _, c := range []struct {
+		name, src, recognize, parse, value string
+		convert                            bool // typed-direct-rules is off
+	}{
 		{"recovery", typed + "rule main Out = a:word more \";\" $$ => Out{A: $a}\nrule more = (\",\" word) #recover(skip=[^;]*)" + word,
-			"#recover in rule more is", "#recover in rule more is", "#recover in rule more is"},
+			"#recover in rule more is", "#recover in rule more is", "#recover in rule more is", false},
+		{"recovery of an expression that cannot fail", typed + "rule main Out = a:word more \";\" $$ => Out{A: $a}\nrule more = (\",\" word)* #recover(skip=[^;]*)" + word,
+			"", "", "rule more: a body with the frame of #recover is", false},
+		{"recovery that cannot fail beside a cut", typed + "rule main Out = a:word #cut more \";\" $$ => Out{A: $a}\nrule more = (\",\" word)* #recover(skip=[^;]*)" + word,
+			"#cut in rule main", "rule main: a cut is", "#cut in rule main", false},
 		{"recovery that only another start rule reaches", strings.Replace(typed, "@start", "@start(default)", 1) + "rule main Out = a:word (\",\" word)? $$ => Out{A: $a}\n@start\nrule other = (\",\" word) #recover(skip=[^;]*) $$" + word,
-			"rule main: the mark of the errors of #recover in another rule is", "", "rule main: the mark of the errors of #recover in another rule is"},
+			"rule main: the mark of the errors of #recover in another rule is", "", "rule main: the mark of the errors of #recover in another rule is", false},
 		{"a missing token", typed + "rule main Out = a:word semi $$ => Out{A: $a}\nrule semi = \";\" #missing" + word,
-			"#missing in rule semi", "", "#missing in rule semi"},
-		{"a cut", typed + "rule main Out = a:word #cut \";\" $$ => Out{A: $a}" + word, "#cut in rule main", "rule main: a cut is", "#cut in rule main"},
-		{"a stream", "@start\nrule main = word* #stream $$\nrule word = [a-z]+ \";\"", "", "", ""},
-		{"a line anchor", typed + "rule main Out = (^ \"#\" \"\\n\")* a:word $$ => Out{A: $a}" + word, "rule main: a line anchor is", "rule main: a line anchor is", ""},
-		{"a variable", "var n int\n" + typed + "rule main Out = {n := 1} a:word {n == 1} $$ => Out{A: $a}" + word, "variable in rule main", "rule main: a binding is", "variable in rule main"},
-		{"values that need the nodes", nodes, "", "", "it converts the nodes of the exact tier"},
+			"#missing in rule semi", "", "#missing in rule semi", false},
+		{"a cut", typed + "rule main Out = a:word #cut \";\" $$ => Out{A: $a}" + word, "#cut in rule main", "rule main: a cut is", "#cut in rule main", false},
+		{"a stream", "@start\nrule main = word* #stream $$\nrule word = [a-z]+ \";\"", "", "", "", false},
+		{"a line anchor", typed + "rule main Out = (^ \"#\" \"\\n\")* a:word $$ => Out{A: $a}" + word, "rule main: a line anchor is", "rule main: a line anchor is", "", false},
+		{"a variable", "var n int\n" + typed + "rule main Out = {n := 1} a:word {n == 1} $$ => Out{A: $a}" + word, "variable in rule main", "rule main: a binding is", "variable in rule main", false},
+		{"values that need the nodes", nodes, "", "", "it converts the nodes of the exact tier, as the typed parser cannot build every value of the grammar.", false},
+		{"values that need the nodes, without typed-direct-rules", nodes, "", "", "it converts the nodes of the exact tier, as the typed parser cannot build every value of the grammar.", true},
+		{"typed-direct-rules off", typed + "rule main Out = a:word $$ => Out{A: $a}" + word, "", "", "it converts the nodes of the exact tier, as the setting typed-direct-rules is off for its rule.", true},
 	} {
 		g, err := parseTest(c.src)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		files, err := codegentest.GenerateRaw(t, g, common.GenOptions{Package: "p", Module: "example.com/generated", Lib: common.LibImport, Types: true,
-			Recognize: true, Stream: strings.Contains(c.src, "#stream"), KeepComments: true, Opt: map[string]int{print.FastTier: 1, "rule-ends": 1}})
+			Recognize: true, Stream: strings.Contains(c.src, "#stream"), KeepComments: true, NoOpt: codegentest.ConvertIf(c.convert), Opt: map[string]int{print.FastTier: 1, "rule-ends": 1}})
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
