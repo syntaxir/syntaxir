@@ -40,32 +40,39 @@ rule leaf Leaf = d:[0-9]+ => Leaf{N: len($d)}
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := codegentest.Generate(t, g, common.GenOptions{Package: "p", Start: "main", Lib: common.LibImport, Types: true, Module: "example.com/p", NoLimitControls: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(files[0].Content)
-	fn := ""
-	for i, line := range strings.Split(src, "\n") {
-		switch {
-		case strings.HasPrefix(line, "func ") && strings.HasSuffix(line, "{"):
-			fn = line
-		case strings.HasPrefix(line, "}"):
-			fn = ""
-		case fn != "" && line == "" && !strings.HasPrefix(fn, "func init"):
-			t.Errorf("line %d: blank line inside %s", i+1, fn)
+	// The forms of a typed parser: with the values in registers of their Go types, and with the dynamic values.
+	straight := func(opt map[string]int) string {
+		t.Helper()
+		files, err := codegentest.Generate(t, g, common.GenOptions{Package: "p", Start: "main", Lib: common.LibImport, Types: true, Module: "example.com/p", NoLimitControls: true, Opt: opt})
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	for _, bad := range []string{"{ ;", ".Spend()", ".SpendRead(", "p.Units", "func() any { return "} {
-		if strings.Contains(src, bad) {
-			t.Errorf("generated source contains %q", bad)
+		src := string(files[0].Content)
+		fn := ""
+		for i, line := range strings.Split(src, "\n") {
+			switch {
+			case strings.HasPrefix(line, "func ") && strings.HasSuffix(line, "{"):
+				fn = line
+			case strings.HasPrefix(line, "}"):
+				fn = ""
+			case fn != "" && line == "" && !strings.HasPrefix(fn, "func init"):
+				t.Errorf("line %d: blank line inside %s", i+1, fn)
+			}
 		}
+		for _, bad := range []string{"{ ;", ".Spend()", ".SpendRead(", "p.Units", "func() any { return "} {
+			if strings.Contains(src, bad) {
+				t.Errorf("generated source contains %q", bad)
+			}
+		}
+		if strings.Contains(src, "func() any") {
+			t.Errorf("generated source contains a function literal around an action expression:\n%s", src)
+		}
+		return src
 	}
+	straight(typedLoweringOn)
+	src := straight(typedLoweringOff)
 	// Written in declaration order the fields are the arguments; out of order the temporaries, assigned
 	// before the call, keep the order written, without a function literal.
-	if strings.Contains(src, "func() any") {
-		t.Errorf("generated source contains a function literal around an action expression:\n%s", src)
-	}
 	// The action expression is printed from Exec IR: a field in declaration order is the result of its composition.
 	if m := regexp.MustCompile(`tmk_Leaf\(c, true, (tv\d+)\)`).FindStringSubmatch(src); m == nil || !regexp.MustCompile(m[1]+`, tf\d+ := c\.P\.ActionLength\(`).MatchString(src) {
 		t.Errorf("fields in declaration order are not the arguments:\n%s", src)
@@ -75,7 +82,7 @@ rule leaf Leaf = d:[0-9]+ => Leaf{N: len($d)}
 		t.Errorf("fields out of order do not keep the order written:\n%s", src)
 	}
 	// Negative control: with limit controls the parser counts compute units.
-	files, err = codegentest.Generate(t, g, common.GenOptions{Package: "p", Start: "main", Lib: common.LibImport, Types: true, Module: "example.com/p"})
+	files, err := codegentest.Generate(t, g, common.GenOptions{Package: "p", Start: "main", Lib: common.LibImport, Types: true, Module: "example.com/p"})
 	if err != nil {
 		t.Fatal(err)
 	}

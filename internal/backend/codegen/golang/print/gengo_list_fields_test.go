@@ -17,6 +17,13 @@ import (
 // listFieldsOff turns go-list-fields off.
 var listFieldsOff = []string{gopass.PassListFields}
 
+// dynamicLists returns opts with typed-lowering off. It gathers a list of a struct on a typed stack before
+// go-list-fields can give its elements to the constructor, so the code of go-list-fields is that of a parser without it.
+func dynamicLists(opts common.GenOptions) common.GenOptions {
+	opts.Opt = typedLoweringOff
+	return opts
+}
+
 // listFieldsCharge matches the charge that go-list-fields leaves for the elements of a list it gives to a
 // constructor, before they are taken, and the call of that constructor.
 var listFieldsCharge = regexp.MustCompile(`c\.P\.UnitsSized\(len\(c\.P\.KidStack\) - (tm\d+)\)\n(\s*tk\d+ := c\.P\.Kids\((tm\d+)\)\n\s*tv\d+ := tmk_e[0-9a-f]+_\w+\()`)
@@ -29,15 +36,15 @@ var (
 )
 
 // TestTypedListFields compares the typed Go parsers of codegentest.ListFieldsCases with the engine, values and
-// compute units, with go-list-fields on and off. In the long tier, a parser that drops the charge the pass
-// leaves for the elements must be caught.
+// compute units, with go-list-fields on and off, each with typed-lowering on and off. In the long tier, a parser
+// that drops the charge the pass leaves for the elements must be caught.
 func TestTypedListFields(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
 	goBin := "go"
-	for _, opts := range []common.GenOptions{{}, {NoOpt: listFieldsOff}} {
+	for _, opts := range []common.GenOptions{{}, {NoOpt: listFieldsOff}, dynamicLists(common.GenOptions{}), dynamicLists(common.GenOptions{NoOpt: listFieldsOff})} {
 		for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, codegentest.ListFieldsCases, opts, nil) {
-			t.Errorf("go-list-fields off %v: %s", len(opts.NoOpt) > 0, m)
+			t.Errorf("go-list-fields off %v, typed-lowering off %v: %s", len(opts.NoOpt) > 0, opts.Opt != nil, m)
 		}
 	}
 	if !codegentest.Long() {
@@ -51,7 +58,7 @@ func TestTypedListFields(t *testing.T) {
 		}
 		return []byte(out)
 	}
-	if len(codegentest.GeneratedParsersUnitsMismatches(t, goBin, codegentest.ListFieldsCases, common.GenOptions{}, mutate)) == 0 || dropped == 0 {
+	if len(codegentest.GeneratedParsersUnitsMismatches(t, goBin, codegentest.ListFieldsCases, dynamicLists(common.GenOptions{}), mutate)) == 0 || dropped == 0 {
 		t.Errorf("a parser without the charge of the elements (%d parsers changed) agrees with the engine", dropped)
 	}
 }
@@ -82,6 +89,7 @@ func testTypedListFieldsShape(t *testing.T, logical bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		opts = dynamicLists(opts)
 		opts.Package, opts.Start, opts.Types = "lists", "main", true
 		code, err := codegentest.GenerateCode(t, g, opts)
 		if err != nil {
@@ -234,7 +242,7 @@ func TestTypedListFieldsLimitBoundary(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated typed consumers")
 	}
-	limitBoundary(t, "go-list-fields", codegentest.ListFieldsCases, common.GenOptions{}, common.GenOptions{NoOpt: listFieldsOff})
+	limitBoundary(t, "go-list-fields", codegentest.ListFieldsCases, dynamicLists(common.GenOptions{}), dynamicLists(common.GenOptions{NoOpt: listFieldsOff}))
 }
 
 // limitBoundary checks with listFieldsLimitConsumer that the typed parsers of the cases generated with the options

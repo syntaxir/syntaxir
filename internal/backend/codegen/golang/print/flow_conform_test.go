@@ -53,6 +53,22 @@ func runValueGrammar(name string) string {
 
 // flowOtherTargets are not printed for Go, which the test checks instead.
 
+// typedOperatorsSrc is an Operators Rule of a join of a string node type and a struct type.
+const typedOperatorsSrc = `type Number = node[string]
+type Binary = { Left Expr; Op node[string]; Right Expr }
+type Expr ~ Number | Binary
+@start
+rule main Expr = e:expr ws $$ => $e
+rule expr Expr = #operators {
+    skip ws
+    operand number
+    operand "(" e:expr ws ")" => $e
+    level { infix left "+" => Binary{Left: $lhs, Op: $op, Right: $rhs} }
+}
+rule number Number = [0-9]+ #atomic
+rule ws = [ ]*
+`
+
 // flowConformCase is a grammar, the options it is generated with and the inputs its parser runs on,
 // through each of its entries: Go statements that parse in with the options opts and set err, by
 // default flowConformParse.
@@ -246,20 +262,10 @@ rule expr = #operators {
     }
 }
 `, inputs: []string{"1+2+-3", "1+", "-"}},
-	{name: "typedops", src: `type Number = node[string]
-type Binary = { Left Expr; Op node[string]; Right Expr }
-type Expr ~ Number | Binary
-@start
-rule main Expr = e:expr ws $$ => $e
-rule expr Expr = #operators {
-    skip ws
-    operand number
-    operand "(" e:expr ws ")" => $e
-    level { infix left "+" => Binary{Left: $lhs, Op: $op, Right: $rhs} }
-}
-rule number Number = [0-9]+ #atomic
-rule ws = [ ]*
-`, opts: common.GenOptions{Types: true}, inputs: []string{"1+(2+3)", "(1", "1+", "((4))"},
+	{name: "typedops", src: typedOperatorsSrc, opts: common.GenOptions{Types: true}, inputs: []string{"1+(2+3)", "(1", "1+", "((4))"},
+		entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)"}},
+	// The dynamic form of the values, whose operand lines pass the values of their captures to an action.
+	{name: "typedopsdyn", src: typedOperatorsSrc, opts: common.GenOptions{Types: true, Opt: typedLoweringOff}, inputs: []string{"1+(2+3)", "(1", "1+", "((4))"},
 		entries: []string{flowConformParse, "_, err = ParseValue(in, opts...)"}},
 	{name: "leftrec", src: `@start
 rule main = sum $$

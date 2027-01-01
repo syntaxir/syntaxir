@@ -29,24 +29,28 @@ func testGeneratedTypedFrameLayouts(t *testing.T) {
 		}
 	}
 	for _, c := range cases {
-		g, err := parseTest(c.Src)
-		if err != nil {
-			t.Fatalf("%s: %v", c.Name, err)
+		if !strings.Contains(c.Name, "/LR_") {
+			operatorLineBodies(t, c, true)
+			continue
 		}
-		opts := common.GenOptions{Package: "layouts", Start: "main", Types: true, Recognize: true}
-		candidate, err := codegentest.GenerateCode(t, g, opts)
-		if err != nil {
-			t.Fatalf("%s: %v", c.Name, err)
-		}
-		marker := "(typed OperatorsRule body inlined)"
-		if strings.Contains(c.Name, "/LR_") {
-			marker = "(typed LR body inlined)"
-		}
-		if !strings.Contains(string(candidate), marker) {
-			t.Fatalf("%s: candidate route not exercised", c.Name)
+		// The body of a left-recursive rule is framed in both forms.
+		for _, opt := range []map[string]int{typedLoweringOn, typedLoweringOff} {
+			g, err := parseTest(c.Src)
+			if err != nil {
+				t.Fatalf("%s: %v", c.Name, err)
+			}
+			opts := common.GenOptions{Package: "layouts", Start: "main", Types: true, Recognize: true, Opt: opt}
+			code, err := codegentest.GenerateCode(t, g, opts)
+			if err != nil {
+				t.Fatalf("%s: %v", c.Name, err)
+			}
+			if !strings.Contains(string(code), "TParse(trules") || !strings.Contains(string(code), "(typed LR body inlined)") {
+				t.Fatalf("%s: candidate route not exercised (options %v)", c.Name, opt)
+			}
 		}
 	}
 	goBin := "go"
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, common.GenOptions{})
 	codegentest.GeneratedTypesCorpus(t, goBin, cases, codegentest.ConvertRoute())
+	codegentest.GeneratedTypesCorpusTyped(t, goBin, cases, common.GenOptions{Opt: typedLoweringOff}, codegentest.ConvertRoute())
 }
