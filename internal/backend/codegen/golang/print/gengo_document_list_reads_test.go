@@ -17,7 +17,8 @@ import (
 
 // TestDocumentListReads checks the work of a read of a list in a parse of the Document of a generated parser
 // (package listreads): Parse, and ParseValue of a parser with typed results. It runs with the library as it is, and
-// with one that builds every long list as chunks, the form in which a Document can keep the list of a repetition.
+// with one that builds every long list as chunks, the form in which a Document can keep the list of a repetition. In
+// that form a cast that examines every element also has to read them all from one descent into the list.
 func TestDocumentListReads(t *testing.T) {
 	goBin := skipRunsGoBin(t)
 	codegentest.OneMode(t, func(t *testing.T) {
@@ -32,7 +33,7 @@ func TestDocumentListReads(t *testing.T) {
 }
 
 // listReadProbes make the library count the elements that it places, those that a copy of a list writes, and the
-// lists built as chunks that it opens to read an element.
+// descents that it makes from the root of a list built as chunks to read an element.
 var listReadProbes = map[string][][2]string{
 	"lib.go": {{"	return valueimpl.Shift(x, d, p.blankNode)\n", "	ListReadPlaced++\n	return valueimpl.Shift(x, d, p.blankNode)\n"}},
 	"action_value.go": {
@@ -77,12 +78,23 @@ func generatedListReads(t *testing.T, goBin string, chunked bool, mutate func(na
 	}
 	write("go.mod", codegentest.GoModAt("listreads", lib))
 	var imports, entries strings.Builder
+	type problemsOf func(string, func(listreads.Edit, int, int) [2]listreads.Row) (problems, report []string)
 	type entry struct {
 		name  string
 		typed bool
+		check problemsOf
 	}
 	var names []entry
-	for i, c := range listreads.Reads() {
+	reads := listreads.Reads()
+	single := len(reads)
+	if chunked {
+		reads = append(reads, listreads.WholeCasts()...)
+	}
+	for i, c := range reads {
+		check := problemsOf(listreads.Problems)
+		if i >= single {
+			check = listreads.DescentProblems
+		}
 		for _, typed := range []bool{false, true} {
 			g, err := parseTest(c.Src)
 			if err != nil {
@@ -102,7 +114,7 @@ func generatedListReads(t *testing.T, goBin string, chunked bool, mutate func(na
 		return func(s, e int, x string) error { return d.Edit(s, e, x) }, func() (any, error) { return d.%[2]s() }, func(s string) (any, error) { return %[1]s.%[2]s(s) }
 	},
 `, pkg, parse)
-			names = append(names, entry{c.Name + ", " + form, typed})
+			names = append(names, entry{c.Name + ", " + form, typed, check})
 		}
 	}
 	type job struct {
@@ -114,7 +126,7 @@ func generatedListReads(t *testing.T, goBin string, chunked bool, mutate func(na
 	}
 	var jobs []job
 	for i, x := range names {
-		listreads.Problems(x.name, func(e listreads.Edit, n, reads int) (rows [2]listreads.Row) {
+		x.check(x.name, func(e listreads.Edit, n, reads int) (rows [2]listreads.Row) {
 			start, end := e.Span(0, n)
 			jobs = append(jobs, job{Entry: i, Text: listreads.Text(n, reads), Edit: [2]int{start, end}, With: e.Text, Typed: x.typed})
 			return rows
@@ -214,16 +226,17 @@ func check(err error) {
 	next := 0
 	for _, x := range names {
 		chunks := 0
-		p, r := listreads.Problems(x.name, func(listreads.Edit, int, int) [2]listreads.Row {
+		p, r := x.check(x.name, func(listreads.Edit, int, int) [2]listreads.Row {
 			next++
 			for _, row := range rows[next-1] {
 				chunks += row.Chunked
 			}
 			return rows[next-1]
 		})
-		// A cast to []_ opens no list.
-		if want := chunked && !strings.HasPrefix(x.name, "cast to []_/"); (chunks != 0) != want {
-			p = append(p, fmt.Sprintf("%s: %d reads of a list built as chunks", x.name, chunks))
+		// A cast to []_ reads no element. The other reads have to meet chunks where the library builds them; the library
+		// as it is may keep the list of a repetition in either form.
+		if opens := !strings.HasPrefix(x.name, "cast to []_/"); !opens && chunks != 0 || opens && chunked && chunks == 0 {
+			p = append(p, fmt.Sprintf("%s: %d descents into a list built as chunks", x.name, chunks))
 		}
 		problems, report = append(problems, p...), append(report, r...)
 	}

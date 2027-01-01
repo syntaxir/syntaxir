@@ -46,6 +46,23 @@ rule high High = t:[n-z] => High{Text: text($t)}`})
 	return reads
 }
 
+// WholeCasts returns the casts that examine every element of xs, so that each takes a time in proportion to its
+// length, but goes to the elements from the root of the list only once.
+func WholeCasts() []Read {
+	var reads []Read
+	for _, list := range []struct{ name, expr string }{{"own list", "x*"}, {"list of a rule", "items"}} {
+		reads = append(reads, Read{"cast of every element/" + list.name, `type Low = { Text string }
+@start
+rule main = "-"* xs:` + list.expr + ` ";" ys:y* $$ => filter($ys, (y) => len($xs.(node[[]Low])) > 0)
+rule items = x*
+rule x = low / high
+rule low Low = t:[a-m] => Low{Text: text($t)}
+rule high = [n-z]
+rule y = [a-z]`})
+	}
+	return reads
+}
+
 // The lengths of the two lists. A copy of the shortest list is some times the bound of the bytes of a read.
 var (
 	lengths = []int{1000, 4000}
@@ -78,7 +95,7 @@ func (e Edit) Span(before, n int) (int, int) {
 // Row is the work of a parse after an edit.
 type Row struct {
 	Placed, Bytes int // elements placed, bytes allocated
-	Chunked       int // reads of a list built as chunks
+	Chunked       int // descents from the root of a list built as chunks
 	Result        string
 }
 
@@ -93,7 +110,7 @@ func Problems(name string, run func(e Edit, n, reads int) [2]Row) (problems, rep
 				what := fmt.Sprintf("%s, %s, %d elements, parse %d", name, e.Name, n, k+2)
 				reads := counts[1] - counts[0]
 				placed, size := many[k].Placed-few[k].Placed, (many[k].Bytes-few[k].Bytes)/reads
-				report = append(report, fmt.Sprintf("%s: %d elements placed by %d reads, %d bytes a read, %d reads of chunks", what, placed, reads, size, many[k].Chunked))
+				report = append(report, fmt.Sprintf("%s: %d elements placed by %d reads, %d bytes a read, %d descents into chunks", what, placed, reads, size, many[k].Chunked))
 				if i == 0 {
 					first[k] = placed
 				}
@@ -102,6 +119,26 @@ func Problems(name string, run func(e Edit, n, reads int) [2]Row) (problems, rep
 				}
 				if size > maxBytesPerRead {
 					problems = append(problems, fmt.Sprintf("%s: a read allocates %d bytes", what, size))
+				}
+			}
+		}
+	}
+	return problems, report
+}
+
+// DescentProblems returns what is wrong with the descents from the root of a list built as chunks (Row.Chunked)
+// that a cast of every element makes, and a report of them: one, whatever the length of the list. run is that of
+// Problems.
+func DescentProblems(name string, run func(e Edit, n, reads int) [2]Row) (problems, report []string) {
+	for _, e := range Edits {
+		for _, n := range lengths {
+			few, many := run(e, n, counts[0]), run(e, n, counts[1])
+			for k := range few {
+				casts, descents := counts[1]-counts[0], many[k].Chunked-few[k].Chunked
+				what := fmt.Sprintf("%s, %s, %d elements, parse %d: %d casts descend %d times from the root of the list", name, e.Name, n, k+2, casts, descents)
+				report = append(report, what)
+				if descents != casts {
+					problems = append(problems, what)
 				}
 			}
 		}
