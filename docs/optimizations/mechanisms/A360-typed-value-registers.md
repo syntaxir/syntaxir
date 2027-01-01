@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `typed-lowering` | setting (backend) | off | speed off, memory off, size off | experiment | typed Go | [227](../logs/227-typed-value-registers.md) |
+| `typed-lowering` | setting (backend) | on | speed on, memory on, size on | adopted (speed, memory, size) | typed Go | [256](../logs/256-typed-value-registers-by-default.md) |
 <!-- /generated:facts -->
 
 A rule of a typed Go parser returns its value as `any`, and the value stays an `any` in the locals of its callers until

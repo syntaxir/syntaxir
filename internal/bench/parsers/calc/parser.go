@@ -127,6 +127,152 @@ func tmk_Unary(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	return c.MadeOf(v, f0, f1)
 }
 
+func tnew_s3_Unary(p *rt.TParser, start int32, f0 *types.TNode[string], f1 types.Expr, end int32) *types.Unary {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tUnary)
+	v.Op = f0
+	v.X = f1
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+func tnew_s7_Binary(p *rt.TParser, start int32, f0 types.Expr, f1 *types.TNode[string], f2 types.Expr, end int32) *types.Binary {
+	a := p.Ext.(*tslabs)
+	v := rt.Alloc(&a.tBinary)
+	v.Left = f0
+	v.Op = f1
+	v.Right = f2
+	v.Span = sxirinput.Span{Start: start, End: end}
+	return v
+}
+
+type tstr struct {
+	start, end int
+	c          *rt.TMatch
+}
+
+func tstr_Number(p *rt.TParser, o tstr) *types.Number {
+	if o.c != nil {
+		return rt.TMatchAs[types.Number](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.Number](v)
+}
+
+func tbox_Number(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	m.Nt = types.SXIRNodeTypes[1]
+	return m
+}
+
+func toff_Number(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread_Number(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread_Number(start, end int, p *rt.TParser) tstr {
+	return tcell_Number(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell_Number(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	m.Nt = types.SXIRNodeTypes[1]
+	return tstr{c: m}
+}
+
+func tstr0(p *rt.TParser, o tstr) *types.TNode[string] {
+	if o.c != nil {
+		return rt.TMatchAs[types.TNode[string]](p.Ext, o.c)
+	}
+	v := p.Ext.(*tslabs).TAllocMatch()
+	v.Value = p.Text(o.start, o.end)
+	v.Span = sxirinput.Span{Start: p.At(o.start), End: p.At(o.end)}
+	return rt.TNodeAs[types.TNode[string]](v)
+}
+
+func tbox0(p *rt.TParser, o tstr) any {
+	if o.c != nil {
+		return o.c
+	}
+	m := p.NewMatchOrdinary(o.start, o.end, p.Text(o.start, o.end), false)
+	return m
+}
+
+func toff0(p *rt.TParser, start, end int) tstr {
+	if p.Stream != nil {
+		return tread0(start, end, p)
+	}
+	return tstr{start: start, end: end}
+}
+
+func tread0(start, end int, p *rt.TParser) tstr {
+	return tcell0(start, end, p, p.Text(start, end))
+}
+
+//go:noinline
+func tcell0(start, end int, p *rt.TParser, text string) tstr {
+	m := p.NewMatchOrdinary(start, end, text, false)
+	return tstr{c: m}
+}
+
+type tjoin_Expr struct {
+	start, end int32
+	c          *rt.TMatch
+	v          types.Expr
+}
+
+func tjoinNode_Expr(p *rt.TParser, x tjoin_Expr) types.Expr {
+	switch v := x.v.(type) {
+	case *types.Number:
+		if v == nil {
+			return tstr_Number(p, tstr{int(x.start), int(x.end), x.c})
+		}
+	}
+	return x.v
+}
+
+func tjoinBox_Expr(p *rt.TParser, x tjoin_Expr) any {
+	switch v := x.v.(type) {
+	case *types.Number:
+		if v == nil {
+			return tbox_Number(p, tstr{int(x.start), int(x.end), x.c})
+		}
+	}
+	return x.v
+}
+
+func tjoinHit_Expr(v any) tjoin_Expr {
+	if c, ok := v.(*rt.TMatch); ok {
+		switch c.Nt {
+		case types.SXIRNodeTypes[1]:
+			return tjoin_Expr{c: c, v: (*types.Number)(nil)}
+		}
+	}
+	return tjoin_Expr{v: v.(types.Expr)}
+}
+
+func tjoinMemo_Expr(p *rt.TParser, x *tjoin_Expr) any {
+	switch v := x.v.(type) {
+	case *types.Number:
+		if v == nil {
+			if x.c == nil {
+				x.c = p.NewMatchOrdinary(int(x.start), int(x.end), p.Text(int(x.start), int(x.end)), false)
+				x.c.Nt = types.SXIRNodeTypes[1]
+			}
+			return x.c
+		}
+	}
+	return x.v
+}
+
 func conv0(a *tslabs, v any) types.Expr {
 	switch x := v.(type) {
 	case *types.Binary:
@@ -422,14 +568,12 @@ func init() {
 	sxirRecGrammar.Share(sxirGrammar)
 	trules = rt.NewTRules(rules)
 	defer tinit()
-	trules[0].Entry = u0
+	trules[0].Entry = u0Boxed
 	trules[1].OperatorsRule = &rt.TOperatorsRule{
 		Skip: e31,
 		Operands: []*rt.TOperatorsRuleLine{
-			&rt.TOperatorsRuleLine{Scope: []string{}, M: e32, Action: nil, Value: sh4},
-			&rt.TOperatorsRuleLine{Scope: []string{"e"}, M: e33, Action: func(c *rt.TActCtx) (any, any) {
-				return c.Cap(0), nil
-			}, Value: sh11},
+			&rt.TOperatorsRuleLine{Value: sh4},
+			&rt.TOperatorsRuleLine{Value: sh11},
 		},
 		Prefix: []*rt.TOperatorsRuleOp{{Id: 2, Kind: "prefix", Assoc: "", Level: 3, Line: &rt.TOperatorsRuleLine{Scope: []string{}, Span: true, M: e36, Action: func(c *rt.TActCtx) (any, any) {
 			tv1 := tmk_Unary(c, true, (c.Op), (c.Rhs))
@@ -450,7 +594,13 @@ func init() {
 		PrefixTable: rt.NewOperatorsRuleTable(&[...]uint64{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0, 0x1, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x1, 0x0}),
 		LedTable:    rt.NewOperatorsRuleTable(&[...]uint64{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x2, 0x0, 0x0, 0x0, 0x0, 0x2, 0x1, 0x0, 0x1, 0x0, 0x2, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x4, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x7, 0x0}),
 	}
-	trules[1].Body = func(p *rt.TParser, min int) (any, bool) { return operatorsParseTypedOfTyped1(p, trules[1], min) }
+	trules[1].Body = func(p *rt.TParser, min int) (any, bool) {
+		v, ok := operatorsParseTypedOfTyped1(p, trules[1], min)
+		if !ok {
+			return nil, false
+		}
+		return tjoinBox_Expr(p, v), true
+	}
 }
 
 func e1(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -1575,8 +1725,16 @@ func q3(p *rt.Parser) (*rt.StoredNode, bool) {
 
 var trules []*rt.TRule
 
+func u0Boxed(p *rt.TParser) (any, bool) {
+	v, ok := u0(p)
+	if !ok {
+		return nil, false
+	}
+	return tjoinBox_Expr(p, v), true
+}
+
 // rule main
-func u0(p *rt.TParser) (any, bool) {
+func u0(p *rt.TParser) (tjoin_Expr, bool) {
 	p.Units++
 	start := p.Pos
 	v, ok := i0(p)
@@ -1586,13 +1744,11 @@ func u0(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i0(p *rt.TParser) (any, bool) {
-	var start int
-	var v, k1, v3 any
-	var c *rt.TActCtx
+func i0(p *rt.TParser) (tjoin_Expr, bool) {
+	var v, k1, v3 tjoin_Expr
 	var ok bool
-	start = p.Pos
-	if v3, ok = p.Call(trules[1], 0); !ok {
+	var t1 types.Expr
+	if v3, ok = u1(p, 0); !ok {
 		goto fail
 	}
 	k1 = v3
@@ -1603,19 +1759,17 @@ func i0(p *rt.TParser) (any, bool) {
 		p.Expect(p.Pos, rt.IdEndInput)
 		goto fail
 	}
-	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
-	p.Where = "main"
+	t1 = tjoinNode_Expr(p, k1)
 	{
-		var tr11 any
+		var tr11 types.Expr
 		{
-			tr11 = k1
+			tr11 = t1
 		}
-		v = tr11
+		v = tjoin_Expr{v: tr11}
 	}
-	v = c.Finish(v)
 	return v, true
 fail:
-	return nil, false
+	return tjoin_Expr{}, false
 }
 
 func e31(p *rt.TParser) (any, bool) {
@@ -1628,20 +1782,23 @@ fail:
 	return nil, false
 }
 
-func e32(p *rt.TParser) (any, bool) {
+func e32(p *rt.TParser) (tjoin_Expr, bool) {
+	var v tjoin_Expr
 	var ok bool
-	var v1 any
+	var v1 tstr
 	if v1, ok = s2(p); !ok {
 		goto fail
 	}
-	return v1, true
+	v = tjoin_Expr{start: int32(v1.start), end: int32(v1.end), c: v1.c, v: (*types.Number)(nil)}
+	return v, true
 fail:
-	return nil, false
+	return tjoin_Expr{}, false
 }
 
-func e33(p *rt.TParser) (any, bool) {
+func e33(p *rt.TParser) (tjoin_Expr, bool) {
+	var v, k1, v3 tjoin_Expr
 	var ok bool
-	var v2 any
+	var t1 types.Expr
 	if uint(p.Pos) < uint(len(p.Src)) && p.Src[p.Pos] == 40 {
 		p.Pos++
 		p.Units += 1
@@ -1651,10 +1808,10 @@ func e33(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit8, "(", 8, false); !ok {
 		goto fail
 	}
-	if v2, ok = p.Call(trules[1], 0); !ok {
+	if v3, ok = u1(p, 0); !ok {
 		goto fail
 	}
-	p.SetCapture(0, v2)
+	k1 = v3
 	if _, ok = s4(p); !ok {
 		goto fail
 	}
@@ -1667,9 +1824,17 @@ func e33(p *rt.TParser) (any, bool) {
 	} else if _, ok = p.Parser.MatchLiteralLogical(lit9, ")", 9, false); !ok {
 		goto fail
 	}
-	return nil, true
+	t1 = tjoinNode_Expr(p, k1)
+	{
+		var tr12 types.Expr
+		{
+			tr12 = t1
+		}
+		v = tjoin_Expr{v: tr12}
+	}
+	return v, true
 fail:
-	return nil, false
+	return tjoin_Expr{}, false
 }
 
 func e34(p *rt.TParser) (any, bool) {
@@ -1840,7 +2005,68 @@ fail:
 	return nil, false
 }
 
-func operatorsParseTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool) {
+func operatorsStartTyped1(p *rt.TParser, v tjoin_Expr) int {
+	switch x := v.v.(type) {
+	case *types.Number:
+		if x == nil {
+			if v.c != nil {
+				start, _ := v.c.TSpan()
+				return start
+			}
+			return int(p.At(int(v.start)))
+		}
+		return int(x.Span.Start)
+	case *types.Binary:
+		return int(x.Span.Start)
+	case *types.Unary:
+		return int(x.Span.Start)
+	}
+	start, _ := any(v.v).(interface{ Range() (int, int) }).Range()
+	return start
+}
+
+func operatorsApplyTyped1(p *rt.TParser, a *rt.TOperatorsRuleAttempt, lhs tjoin_Expr, lstart int, rhs tjoin_Expr) (tjoin_Expr, int) {
+	switch a.Op.Id {
+	case 0:
+		lhsv := tjoinNode_Expr(p, lhs)
+		rhsv := tjoinNode_Expr(p, rhs)
+		op := tstr0(p, tstr{start: a.Start, end: a.End})
+		var tr17 types.Expr
+		{
+			tr17 = any(tnew_s7_Binary(p, int32(lstart), lhsv, op, rhsv, p.At(p.Pos))).(types.Expr)
+		}
+		return tjoin_Expr{v: tr17}, lstart
+	case 1:
+		lhsv := tjoinNode_Expr(p, lhs)
+		rhsv := tjoinNode_Expr(p, rhs)
+		op := tstr0(p, tstr{start: a.Start, end: a.End})
+		var tr18 types.Expr
+		{
+			tr18 = any(tnew_s7_Binary(p, int32(lstart), lhsv, op, rhsv, p.At(p.Pos))).(types.Expr)
+		}
+		return tjoin_Expr{v: tr18}, lstart
+	case 2:
+		rhsv := tjoinNode_Expr(p, rhs)
+		op := tstr0(p, tstr{start: a.Start, end: a.End})
+		var tr19 types.Expr
+		{
+			tr19 = any(tnew_s3_Unary(p, int32(lstart), op, rhsv, p.At(p.Pos))).(types.Expr)
+		}
+		return tjoin_Expr{v: tr19}, lstart
+	case 3:
+		lhsv := tjoinNode_Expr(p, lhs)
+		rhsv := tjoinNode_Expr(p, rhs)
+		op := tstr0(p, tstr{start: a.Start, end: a.End})
+		var tr20 types.Expr
+		{
+			tr20 = any(tnew_s7_Binary(p, int32(lstart), lhsv, op, rhsv, p.At(p.Pos))).(types.Expr)
+		}
+		return tjoin_Expr{v: tr20}, lstart
+	}
+	panic("internal error: an operator of another Operators Rule")
+}
+
+func operatorsParseTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (tjoin_Expr, bool) {
 	{
 		v, ok := operatorsLevelTypedOfTyped1(p, r, min)
 		p.TSettled, p.CutFailed = rt.TOperatorsRuleAttempt{}, false
@@ -1848,7 +2074,7 @@ func operatorsParseTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool
 	}
 }
 
-func operatorsLevelTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool) {
+func operatorsLevelTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (tjoin_Expr, bool) {
 	p.Depth++
 	if p.Depth > p.MaxDepth {
 		p.TooDeep()
@@ -1858,10 +2084,11 @@ func operatorsLevelTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool
 	return v, ok
 }
 
-func operatorsExprTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool) {
+func operatorsExprTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (tjoin_Expr, bool) {
+	var none tjoin_Expr
 	lhs, lstart, ok := operatorsNudTypedOfTyped1(p, r)
 	if !ok {
-		return nil, false
+		return none, false
 	}
 	lastNone := -1
 	bound := p.NudBound
@@ -1892,7 +2119,7 @@ func operatorsExprTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool)
 		p.Pos = aend
 		if op.Kind == "postfix" {
 			a := rt.TOperatorsRuleAttempt{Op: op, Frame: p.NewFrame(0), V: nil, Start: astart, End: aend}
-			lhs, lstart = p.OperatorsRuleBuild(r, &a, lhs, lstart, nil)
+			lhs, lstart = operatorsApplyTyped1(p, &a, lhs, lstart, none)
 			lastNone = -1
 			bound = 1073741824
 			took = false
@@ -1910,7 +2137,7 @@ func operatorsExprTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool)
 			break
 		}
 		a := rt.TOperatorsRuleAttempt{Op: op, Frame: p.NewFrame(0), V: nil, Start: astart, End: aend}
-		lhs, lstart = p.OperatorsRuleBuild(r, &a, lhs, lstart, rhs)
+		lhs, lstart = operatorsApplyTyped1(p, &a, lhs, lstart, rhs)
 		lastNone = -1
 		if op.Assoc == "none" {
 			lastNone = level
@@ -1925,7 +2152,8 @@ func operatorsExprTypedOfTyped1(p *rt.TParser, r *rt.TRule, min int) (any, bool)
 	return lhs, true
 }
 
-func operatorsNudTypedOfTyped1(p *rt.TParser, r *rt.TRule) (any, int, bool) {
+func operatorsNudTypedOfTyped1(p *rt.TParser, r *rt.TRule) (tjoin_Expr, int, bool) {
+	var none tjoin_Expr
 	skipTriviaOfTyped1(p, r)
 	start := p.Pos
 	trail := len(p.Trail)
@@ -1936,7 +2164,7 @@ func operatorsNudTypedOfTyped1(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		if rok {
 			p.NudBound = aop.Level
 			a := rt.TOperatorsRuleAttempt{Op: aop, Frame: p.NewFrame(0), V: nil, Start: astart, End: aend}
-			x, xstart := p.OperatorsRuleBuild(r, &a, nil, 0, rhs)
+			x, xstart := operatorsApplyTyped1(p, &a, none, int(p.At(start)), rhs)
 			return x, xstart, true
 		}
 		p.Pos = start
@@ -1946,11 +2174,10 @@ func operatorsNudTypedOfTyped1(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		o := r.OperatorsRule.Operands[0]
 		v, ok := e32(p)
 		if ok {
 			p.NudBound = 1073741824
-			return p.LineResult(r, o, p.NewFrame(0), v, start), start, true
+			return v, operatorsStartTyped1(p, v), true
 		}
 		p.Pos = start
 	}
@@ -1958,20 +2185,15 @@ func operatorsNudTypedOfTyped1(p *rt.TParser, r *rt.TRule) (any, int, bool) {
 		if p.Units > p.UnitsCheck {
 			p.PollUnits()
 		}
-		o := r.OperatorsRule.Operands[1]
-		prevFrame := p.Frame
-		f := p.NewFrame(1)
-		p.Frame = f
 		v, ok := e33(p)
-		p.Frame = prevFrame
 		if ok {
 			p.NudBound = 1073741824
-			return p.LineResult(r, o, f, v, start), start, true
+			return v, operatorsStartTyped1(p, v), true
 		}
 		p.Pos = start
 		p.UndoCaptures(trail)
 	}
-	return nil, 0, false
+	return none, 0, false
 }
 
 func longestLedOfTyped1(p *rt.TParser, r *rt.TRule) (*rt.TOperatorsRuleOp, int, int) {
@@ -2080,10 +2302,54 @@ func skipTriviaOfTyped1(p *rt.TParser, r *rt.TRule) {
 	}
 }
 
-func s2(p *rt.TParser) (any, bool) {
+// rule expr
+func u1(p *rt.TParser, min int) (tjoin_Expr, bool) {
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	if !p.FirstCall(rules[1]) {
+		var st rt.TCallState
+		if v, ok, hit := p.CallMemoBegin(trules[1], &st); hit {
+			if !ok {
+				return tjoin_Expr{}, false
+			}
+			return tjoinHit_Expr(v), true
+		}
+		v, ok := inv1Outer(p)
+		if !ok {
+			p.CallMemoEnd(trules[1], &st, nil, false)
+			return tjoin_Expr{}, false
+		}
+		p.CallMemoEnd(trules[1], &st, tjoinMemo_Expr(p, &v), true)
+		return v, true
+	}
+	return inv1(p, min)
+}
+
+func inv1Outer(p *rt.TParser) (tjoin_Expr, bool) { return inv1(p, 0) }
+
+func inv1(p *rt.TParser, min int) (tjoin_Expr, bool) {
+	start, trail := p.Pos, len(p.Trail)
+	prevEnv, prevCut, frames := p.Env, p.Cut, p.FrameTop()
+	p.Cut = false
+	p.Enter()
+	v, ok := operatorsParseTypedOfTyped1(p, trules[1], min)
+	p.Depth--
+	p.Cut = prevCut
+	p.DropTrail(trail)
+	if !ok {
+		p.Pos = start
+	}
+	p.Env = prevEnv
+	p.RewindFrames(frames)
+	return v, ok
+}
+
+func s2(p *rt.TParser) (tstr, bool) {
 	p.Units++
 	var start, x1, size, x2, x3, x4, x7, x8 int
-	var v, v9, bv any
+	var v tstr
 	var ch rune
 	var ok bool
 	start = p.Pos
@@ -2158,17 +2424,14 @@ func s2(p *rt.TParser) (any, bool) {
 L5:
 	p.Pos = x4
 L6:
-	v9 = p.NewMatchOrdinary(x1, p.Pos, p.Text(x1, p.Pos), true)
-	bv = rt.TFreshNode(v9)
-	v = v9
-	if n := rt.AsTval(v); n != nil {
-		n.TSetFresh(false)
+	if p.Stream != nil {
+		return tread_Number(x1, p.Pos, p), true
 	}
-	v = p.TConvertResultOwned(trules[2], v, bv)
+	v = tstr{start: x1, end: p.Pos}
 	return v, true
 fail:
 	p.Pos = start
-	return nil, false
+	return tstr{}, false
 }
 
 func s4(p *rt.TParser) (any, bool) {

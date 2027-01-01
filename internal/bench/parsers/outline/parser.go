@@ -98,10 +98,10 @@ func tmk_Item(c *rt.TActCtx, final bool, f0 any, f1 any) any {
 	return c.MadeOf(v, f0, f1)
 }
 
-func tmk_e2_Item(c *rt.TActCtx, f0 any, f1 []any) any {
+func tnewc_s1_e2_Item(c *rt.TActCtx, f0 *types.TNode[string], f1 []any) *types.Item {
 	a := c.P.Ext.(*tslabs)
 	v := rt.Alloc(&a.tItem)
-	v.Text = (*types.TNode[string])(rt.TPubMatch(a, f0))
+	v.Text = f0
 	a.spend()
 	v.Children = convList0e(a, f1)
 	s, e := c.Range()
@@ -1402,8 +1402,9 @@ func u1(p *rt.TParser) (any, bool) {
 
 func i1(p *rt.TParser) (any, bool) {
 	var start, x2, x3, x4, x5, x9, x11 int
-	var v, k1, k6, v14, v15 any
+	var v, k1, v15 any
 	var c *rt.TActCtx
+	var k6, v14 *types.Item
 	var x8, ok bool
 	start = p.Pos
 	p.Enter()
@@ -1413,7 +1414,6 @@ func i1(p *rt.TParser) (any, bool) {
 			p.PollUnits()
 		}
 		x5 = p.Pos
-		k6 = nil
 		x9 = p.Pos
 		x8 = p.RunHot(2)
 		if x8 {
@@ -1453,7 +1453,7 @@ func i1(p *rt.TParser) (any, bool) {
 		}
 		k6 = v14
 		x4++
-		p.PushKid(k6)
+		p.PushKid(any(k6))
 		if p.Pos == x5 {
 			break
 		}
@@ -1491,7 +1491,7 @@ fail:
 }
 
 // rule item
-func u2(p *rt.TParser) (any, bool) {
+func u2(p *rt.TParser) (*types.Item, bool) {
 	p.Units++
 	if p.Units > p.UnitsCheck {
 		p.PollUnits()
@@ -1504,10 +1504,11 @@ func u2(p *rt.TParser) (any, bool) {
 	return v, ok
 }
 
-func i2(p *rt.TParser) (any, bool) {
+func i2(p *rt.TParser) (*types.Item, bool) {
 	var start, x9 int
-	var v, k1, v3, k4, v6, k7, v10, v13 any
+	var v *types.Item
 	var c *rt.TActCtx
+	var k1, v3, k4, v6, k7, v10, v13 any
 	var ok bool
 	start = p.Pos
 	p.Enter()
@@ -1550,7 +1551,7 @@ L12:
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "item"
 	{
-		var tr16 any
+		var tr16 *types.Item
 		{
 			tm1 := len(c.P.KidStack)
 			tf2 := c.P.ActionPushItems(c, "concat", k7)
@@ -1559,8 +1560,7 @@ L12:
 			}
 			c.P.UnitsSized(len(c.P.KidStack) - tm1)
 			tk3 := c.P.Kids(tm1)
-			tv4 := tmk_e2_Item(c, k4, tk3)
-			tr16 = tv4
+			tr16 = tnewc_s1_e2_Item(c, (*types.TNode[string])(rt.TPubMatch(p.Ext.(*tslabs), k4)), tk3)
 		}
 		v = tr16
 	}
