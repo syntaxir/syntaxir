@@ -14,28 +14,43 @@ func TestGeneratedGoActionContextAndExpressions(t *testing.T) {
 }
 
 func testGeneratedGoActionContextAndExpressions(t *testing.T) {
-	grammar, err := parseTest(`type Result = { Text string }
-rule main Result = (leaf / [a-z]) => Result{Text: "ok"}
+	generate := func(action string, opt map[string]int) string {
+		grammar, err := parseTest(`type Result = { Text string; N int }
+rule main Result = (x:leaf / [a-z]) => ` + action + `
 rule leaf = "a"
 `)
-	if err != nil {
-		t.Fatal(err)
+		if err != nil {
+			t.Fatal(err)
+		}
+		code, err := codegentest.GenerateCode(t, grammar, common.GenOptions{Package: "hygiene", Start: "main", Types: true, Opt: opt})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(code)
 	}
-	code, err := codegentest.GenerateCode(t, grammar, common.GenOptions{Package: "hygiene", Start: "main", Types: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := string(code)
-	// Actions never nest and only an action's errors reach the parse-level handler that reads
-	// p.Where, so a direct action names its rule and leaves it set.
-	if !strings.Contains(source, `p.Where = "main"`) || strings.Contains(source, "p.Where = w") {
-		t.Fatalf("direct typed action does not name its rule once:\n%s", source)
-	}
-	if strings.Contains(source, "p.Depth+0") {
-		t.Fatal("generated Go contains a zero-depth addition")
-	}
-	if strings.Contains(source, "!!(") {
-		t.Fatal("generated Go contains a double-negated first-character condition")
+	const cannotFail, canFail = `Result{Text: "ok"}`, `Result{N: 1 / len($x)}`
+	for _, c := range []struct {
+		name, action string
+		opt          map[string]int
+		names        int // the actions that name their rule
+	}{
+		{"an action that cannot fail, on registers", cannotFail, typedLoweringOn, 0}, // it opens no context, and nothing reads the name
+		{"an action that can fail, on registers", canFail, typedLoweringOn, 1},
+		{"an action that cannot fail, on dynamic values", cannotFail, typedLoweringOff, 1},
+		{"an action that can fail, on dynamic values", canFail, typedLoweringOff, 1},
+	} {
+		source := generate(c.action, c.opt)
+		// Actions never nest and only an action's errors reach the parse-level handler that reads
+		// p.Where, so a direct action names its rule and leaves it set.
+		if n := strings.Count(source, `p.Where = "main"`); n != c.names || strings.Contains(source, "p.Where = w") {
+			t.Fatalf("%s: a direct typed action names its rule %d times, want %d:\n%s", c.name, n, c.names, source)
+		}
+		if strings.Contains(source, "p.Depth+0") {
+			t.Fatalf("%s: generated Go contains a zero-depth addition", c.name)
+		}
+		if strings.Contains(source, "!!(") {
+			t.Fatalf("%s: generated Go contains a double-negated first-character condition", c.name)
+		}
 	}
 }
 
@@ -76,4 +91,5 @@ rule second Result = y:"b"? => Result{N: 1 / len($y)}
 		Inputs: []string{"a", "ab", "b"},
 	}}
 	codegentest.GeneratedTypesCorpus(t, "go", cases, codegentest.ConvertRoute(), 1)
+	codegentest.GeneratedTypesCorpusTyped(t, "go", cases, common.GenOptions{Opt: typedLoweringOff}, codegentest.ConvertRoute(), 1)
 }

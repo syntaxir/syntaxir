@@ -101,7 +101,7 @@ var optimizationTests = map[string]string{
 	"ordinary-modules":       "TestBuildSettingsKeepTheEngines (internal/testing/opttest)",
 	"reader-commits":         "TestReaderCommits (internal/runtime/engine)",
 	"typed-direct-rules":     "",
-	"typed-lowering":         "TestTypedLowering",
+	"typed-lowering":         "TestTypedLoweringOff",
 	"direct-reads":           "",
 	"lazy-input-count":       "TestLazyInputCountDisabledParity",
 	"go-fast-tier":           "TestFastTierParity",

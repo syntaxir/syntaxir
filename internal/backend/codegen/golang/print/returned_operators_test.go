@@ -93,17 +93,17 @@ rule name = ([a-z]+) #atomic
 func returnedCases() []codegentest.Case { return append(staticCases(), returnedEdgeCases()...) }
 
 // TestReturnedOperatorsUnits compares the parsers whose levels return their outcomes, Node, recognizer
-// and typed, with the engine on returnedCases: results, expectations, errors and compute units, also
-// with the values of the typed table in registers of their Go types.
+// and typed, with the engine on returnedCases: results, expectations, errors and compute units, with
+// the values of the typed table in registers of their Go types and in the dynamic form.
 func TestReturnedOperatorsUnits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
-	lowered := common.GenOptions{Opt: maps.Clone(returnedOperators.Opt)}
-	lowered.Opt[typedlower.TypedLowering] = 1
+	dynamic := common.GenOptions{Opt: maps.Clone(returnedOperators.Opt)}
+	dynamic.Opt[typedlower.TypedLowering] = 0
 	for _, v := range []struct {
 		name string
 		opts common.GenOptions
-	}{{"returned", returnedOperators}, {"returned, typed registers", lowered}} {
+	}{{"returned", returnedOperators}, {"returned, dynamic values", dynamic}} {
 		t.Run(v.name, func(t *testing.T) {
 			t.Parallel()
 			for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, "go", returnedCases(), v.opts, nil) {

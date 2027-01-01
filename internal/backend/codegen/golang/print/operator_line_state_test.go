@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
-	"syntaxir.dev/sxir/internal/backend/codegen/golang/typedlower"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -28,7 +27,7 @@ func lineStateCases() []codegentest.Case {
 
 // TestOperatorLineStateUnits compares the parsers whose Operators Rules keep only the state that their
 // lines change, Node, recognizer and typed, with the engine on lineStateCases: results, expectations,
-// errors and compute units, also with the values of the typed table in registers of their Go types.
+// errors and compute units, with the values of the typed table in registers of their Go types and in the dynamic form.
 func TestOperatorLineStateUnits(t *testing.T) {
 	t.Parallel()
 	codegentest.NeedsBudgetControls(t)
@@ -39,9 +38,9 @@ func TestOperatorLineStateUnits(t *testing.T) {
 				t.Error(m)
 			}
 		})
-		t.Run(v.name+", typed registers", func(t *testing.T) {
+		t.Run(v.name+", dynamic values", func(t *testing.T) {
 			t.Parallel()
-			opts := common.GenOptions{Opt: map[string]int{typedlower.TypedLowering: 1}}
+			opts := common.GenOptions{Opt: maps.Clone(typedLoweringOff)}
 			maps.Copy(opts.Opt, v.opts.Opt)
 			for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, "go", lineStateCases(), opts, nil) {
 				t.Error(m)

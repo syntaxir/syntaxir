@@ -38,6 +38,10 @@ const actionDifferentialCases = 60
 
 const actionProcessSeedsDefault = 200
 
+// dynamicValues generates a typed parser whose values are all in the dynamic form, which the mutants of the typed
+// actions change: with typed-lowering a rule holds its structs and lists in registers of their Go types.
+var dynamicValues = common.GenOptions{Opt: map[string]int{"typed-lowering": 0}}
+
 func envSeeds(def uint64) uint64 {
 	if n, err := strconv.ParseUint(os.Getenv("SXIR_ACTION_SEEDS"), 10, 64); err == nil && n > 0 {
 		return n
@@ -402,7 +406,7 @@ func testActionConstructorsDetectBrokenTargets(t *testing.T) {
 		{"a struct ignores the ranges of its fields", `return c.MadeOf(v, `, `return c.MadeOf(v) // `},
 	} {
 		hits := 0
-		got := codegentest.GeneratedTypesMismatches(t, goBin, list, codegentest.ConvertRoute(), func(code []byte) []byte {
+		got := codegentest.GeneratedTypesMismatchesTyped(t, goBin, list, dynamicValues, codegentest.ConvertRoute(), func(code []byte) []byte {
 			s, hit := mutateEitherForm(string(code), m.from, m.to)
 			if hit {
 				hits++
@@ -551,7 +555,7 @@ func testActionIterationsDetectBrokenTargets(t *testing.T) {
 	}
 	for _, m := range append(goMutants, noList) {
 		hits := 0
-		got := codegentest.GeneratedTypesMismatches(t, goBin, list, codegentest.ConvertRoute(), mutateGo(m, &hits), 0)
+		got := codegentest.GeneratedTypesMismatchesTyped(t, goBin, list, dynamicValues, codegentest.ConvertRoute(), mutateGo(m, &hits), 0)
 		check("typed Go", m, hits, got)
 	}
 	node := tooltest.RequireNode(t)
@@ -658,7 +662,7 @@ func testActionPassesDetectBrokenTargets(t *testing.T) {
 		{"minus becomes plus", "", "", `c.P.ActionBinary(rt.OpSub,`, `c.P.ActionBinary(rt.OpAdd,`},
 	} {
 		run("typed Go", fieldCompared, m, func(mutate func(string) string) []string {
-			return codegentest.GeneratedTypesMismatches(t, goBin, fieldCompared, codegentest.ConvertRoute(), goBytes(mutate), len(fieldCompared))
+			return codegentest.GeneratedTypesMismatchesTyped(t, goBin, fieldCompared, dynamicValues, codegentest.ConvertRoute(), goBytes(mutate), len(fieldCompared))
 		})
 	}
 	node := tooltest.RequireNode(t)

@@ -25,8 +25,9 @@ type VerifyVariant struct {
 // set and Optimize "size", which sets class-tables to 5 (driver profile "size"), so it reaches the
 // class-tables pass with the shipped value. The other variants are long: class-tables at the
 // opt-in threshold 2, Recognize, Document, Stream, typed-lowering, which holds the values of
-// Operators Rules in registers, and typed-lowering with observability, which lowers the typed table
-// and its traced copy but leaves the operand lines of Operators Rules as they are.
+// Operators Rules in registers, typed-lowering with observability, which lowers the typed table
+// and its traced copy but leaves the operand lines of Operators Rules as they are, and a parser
+// without typed-lowering, which the other sets have on by default.
 func VerifyVariants() []VerifyVariant {
 	return []VerifyVariant{
 		{Name: "ordinary", Opts: common.GenOptions{Types: true, TypedOnly: true}},
@@ -37,6 +38,7 @@ func VerifyVariants() []VerifyVariant {
 		{Name: "stream", Opts: common.GenOptions{Types: true, Stream: true}, Stream: true, Long: true},
 		{Name: "typed-lowering", Opts: common.GenOptions{Types: true, TypedOnly: true, Opt: map[string]int{"typed-lowering": 1}}, Go: true, Long: true, Counter: "operators-rules"},
 		{Name: "typed-lowering, observability", Opts: common.GenOptions{Types: true, TypedOnly: true, Observability: true, Opt: map[string]int{"typed-lowering": 1}}, Go: true, Long: true},
+		{Name: "no typed-lowering", Opts: common.GenOptions{Types: true, TypedOnly: true, Opt: map[string]int{"typed-lowering": 0}}, Go: true, Long: true},
 	}
 }
 

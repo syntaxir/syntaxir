@@ -67,7 +67,7 @@ var flowConformMutants = []flowConformMutant{
 		cases: []string{"typed"}},
 	{name: "a typed capture that is not set", op: flow.OpSetCapture, file: "typed.go",
 		from: "p.Frame.Vals[slot] = v", to: "_ = v",
-		cases: []string{"typedops"}},
+		cases: []string{"typedopsdyn"}},
 	{name: "a skipped run that takes the position back", op: flow.OpSkipHit, file: "skip_walks.go",
 		from: "p.MergeExpected(r.far, r.exp)\n\tp.Pos = r.end", to: "p.MergeExpected(r.far, r.exp)\n\tp.Pos = p.Pos - 1",
 		cases: []string{"runsites", "runvalues"}},

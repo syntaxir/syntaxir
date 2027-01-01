@@ -60,7 +60,8 @@ func TestGeneratedActionChargeMutants(t *testing.T) {
 }
 
 // TestGeneratedTypedActionChargeMutants is TestGeneratedActionChargeMutants for a typed parser, whose
-// action expressions build typed values (TActCtx) and count their elements the same way.
+// action expressions build typed values (TActCtx) and count their elements the same way. typed-lowering is off: it
+// counts the elements of a list where the parser takes them from a typed stack (TestTypedLowering has its mutants).
 func TestGeneratedTypedActionChargeMutants(t *testing.T) {
 	mutanttest.SkipUnlessChanged(t, mutanttest.Pipeline...)
 	t.Parallel()
@@ -68,7 +69,7 @@ func TestGeneratedTypedActionChargeMutants(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated consumers")
 	}
-	actionCountMutants(t, common.GenOptions{Types: true}, "ParseValue", "typed ")
+	actionCountMutants(t, common.GenOptions{Types: true, Opt: typedLoweringOff}, "ParseValue", "typed ")
 }
 
 // actionCountMutants runs the two mutants of TestGeneratedActionChargeMutants for the options and

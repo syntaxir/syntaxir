@@ -22,7 +22,7 @@ func goFunc(src, name string) string {
 	return body
 }
 
-// A direct typed parser converts a value to a join of structs and named string nodes without
+// A direct typed parser without typed-lowering converts a value to a join of structs and named string nodes without
 // looking up the public form of the value's node type: the constructor calls the join's helper, which
 // returns a struct member as it is and converts a string node by its node type. The members it
 // cannot convert so, an unnamed node or an error value of an open join, fall through to the
@@ -39,7 +39,7 @@ func testTypedJoinConversionIsDirect(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "joins", Start: "main", Types: true})
+			code, err := codegentest.GenerateCode(t, g, common.GenOptions{Package: "joins", Start: "main", Types: true, Opt: typedLoweringOff})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -144,7 +144,8 @@ func examinedCases(t *testing.T) []codegentest.Case {
 type examinedBuild struct {
 	// lib is the directory of the library: codegentest.LibCopy or a changed copy.
 	lib string
-	// lowered turns typed-lowering on. It changes the typed parse alone, so only that entry is built and run.
+	// lowered turns typed-lowering on, which is off otherwise. It changes the typed parse alone, so only that entry is
+	// built and run with it.
 	lowered bool
 	// mutate, if not nil, changes the code of every package.
 	mutate func([]byte) []byte
@@ -173,7 +174,7 @@ func runExaminedProbes(t *testing.T, cases []codegentest.Case, build examinedBui
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		o := common.GenOptions{Start: "main", Types: true, Recognize: true, Observability: true, Stream: true}
+		o := common.GenOptions{Start: "main", Types: true, Recognize: true, Observability: true, Stream: true, Opt: typedLoweringOff}
 		if build.lowered {
 			o.Opt, o.Recognize, o.Stream = typedLoweringOn, false, false
 		}

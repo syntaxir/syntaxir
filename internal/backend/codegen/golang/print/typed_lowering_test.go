@@ -18,6 +18,9 @@ import (
 // typedLoweringOn turns typed-lowering on.
 var typedLoweringOn = map[string]int{typedlower.TypedLowering: 1}
 
+// typedLoweringOff turns typed-lowering off, for the parsers that those with it are compared with.
+var typedLoweringOff = map[string]int{typedlower.TypedLowering: 0}
+
 // castLists casts a list in a rule whose struct a register holds: once where the static type already says that every
 // element fits, and once where an element may not. Both casts count a unit for each element that they examine.
 var castLists = codegentest.Case{Name: "casts of lists in lowered rules", Src: `type W = node[string]
@@ -348,6 +351,24 @@ var omittedTake = regexp.MustCompile(`tnew_\w+\(.*(any\(nil\).*\.Take\(|\.Take\(
 // stack, of the cases that have one.
 var typedLoweringLists = map[string]int{"static list rules on a stack": 8, "static nested list rules on a stack": 1, "static single elements": 1}
 
+// TestTypedLoweringOff compares the units of parsers without typed-lowering with the engine and their values with the
+// route that converts Node trees, on typedLoweringCases. The long tier runs the corpus of the typed parsers too. The
+// other tests of the corpus generate with the default, which has the setting on.
+func TestTypedLoweringOff(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	goBin := "go"
+	cases := slices.Clone(typedLoweringCases)
+	if codegentest.Long() {
+		cases = append(cases, codegentest.GeneratedTypesCases(t)...)
+	}
+	off := common.GenOptions{Opt: typedLoweringOff}
+	for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, goBin, cases, off, nil) {
+		t.Error(m)
+	}
+	codegentest.GeneratedTypesCorpusTyped(t, goBin, cases, off, codegentest.ConvertRoute())
+}
+
 // TestTypedLowering compares the typed Go parsers generated with typed-lowering on with the engine: errors and the
 // compute units of the typed parse, on typedLoweringCases and the corpus of the typed parsers.
 func TestTypedLowering(t *testing.T) {
@@ -569,7 +590,7 @@ func TestTypedLoweringShape(t *testing.T) {
 		return string(code)
 	}
 	for _, c := range typedLoweringCases {
-		on, off := gen(c.Src, common.GenOptions{Opt: typedLoweringOn}), gen(c.Src, common.GenOptions{})
+		on, off := gen(c.Src, common.GenOptions{Opt: typedLoweringOn}), gen(c.Src, common.GenOptions{Opt: typedLoweringOff})
 		if !strings.Contains(on, "tnew_") {
 			t.Errorf("%s: no constructor makes a struct without a context", c.Name)
 		}
@@ -635,7 +656,7 @@ func TestTypedLoweringShape(t *testing.T) {
 		if typedLoweringArtifacts.MatchString(off) {
 			t.Errorf("%s: off, the parser has constructors or adapters of static types", c.Name)
 		}
-		docOn, docOff := gen(c.Src, common.GenOptions{Document: true, Opt: typedLoweringOn}), gen(c.Src, common.GenOptions{Document: true})
+		docOn, docOff := gen(c.Src, common.GenOptions{Document: true, Opt: typedLoweringOn}), gen(c.Src, common.GenOptions{Document: true, Opt: typedLoweringOff})
 		if a, b := typedLoweringArtifacts.FindAllString(docOn, -1), typedLoweringArtifacts.FindAllString(on, -1); !slices.Equal(a, b) {
 			t.Errorf("%s: with typed Documents, typed-lowering prints %v, want %v as without them", c.Name, a, b)
 		}
@@ -954,7 +975,7 @@ func TestTypedLoweringCaptureCosts(t *testing.T) {
 			}
 			return string(codegentest.MergeGenerated(out))
 		}
-		return one(typedLoweringOn), one(nil)
+		return one(typedLoweringOn), one(typedLoweringOff)
 	}
 	// add adds the package pkg of the check name: the parser code, with the consumer of it and the parser off.
 	add := func(name, pkg, code, consumer string, same bool) {
@@ -1018,7 +1039,7 @@ func TestTypedLoweringLimitBoundary(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds generated typed consumers")
 	}
-	limitBoundary(t, typedlower.TypedLowering, typedLoweringCases, common.GenOptions{Opt: typedLoweringOn}, common.GenOptions{})
+	limitBoundary(t, typedlower.TypedLowering, typedLoweringCases, common.GenOptions{Opt: typedLoweringOn}, common.GenOptions{Opt: typedLoweringOff})
 }
 
 // tracedStatic matches a function of a traced table that returns a value of a static type.

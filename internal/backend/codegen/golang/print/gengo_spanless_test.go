@@ -181,7 +181,8 @@ func TestSpanlessValues(t *testing.T) {
 			opts common.GenOptions
 		}{
 			{"def", common.GenOptions{}},
-			{"span", common.GenOptions{Opt: map[string]int{"spanless-values": 1}}},
+			// Without typed-lowering, whose registers hold some of the string nodes that the cells of this form hold.
+			{"span", common.GenOptions{Opt: map[string]int{"spanless-values": 1, "typed-lowering": 0}}},
 			{"conv", common.GenOptions{Opt: map[string]int{"spanless-values": 1}, NoOpt: []string{"typed-direct-rules"}}},
 		}
 		for _, k := range kinds {
