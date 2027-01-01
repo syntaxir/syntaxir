@@ -182,7 +182,8 @@ do not.
   small object that holds how far its positions moved, and so is the whole span of lines after the edit. No node
   is visited or changed, and trees from earlier parses keep their positions. Reading the elements of a shifted list, or
   the children of a shifted node, builds each of them at its position, which takes time in proportion to their number;
-  in an action, an index builds only the element that it takes, and a cast those that it examines.
+  in an action, an index builds only the element that it takes, a cast those that it examines, and `map`, `filter` and
+  the folds those that they visit.
   `Document.ParseValue` of a generated Go parser returns a view over these nodes, so the same holds for it.
   Generated TypeScript parsers copy such a reused value instead.
 - **The gain depends on how much a reused unit costs.** An Operators Rule-expression line costs much more to parse than
