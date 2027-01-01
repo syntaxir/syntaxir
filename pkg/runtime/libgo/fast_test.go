@@ -19,6 +19,15 @@ func fastRule(controls, expectations bool) *Rule {
 	return &Rule{Name: "main", g: &grammar{NoBudgetControls: !controls, Expectations: expectations, maxDepth: 100000}}
 }
 
+// startFast starts a fast parse as a generated entry point does, which resolves the options first.
+func startFast(r *Rule, input string, opts []sxirruntime.ParseOption) (*Parser, bool) {
+	o, err := ResolveOptions(r.g, opts)
+	if err != nil {
+		return nil, false
+	}
+	return StartFast(r, input, o)
+}
+
 // fastRun returns a fast parse that matches the whole input after counting units with the check of
 // the fast tier.
 func fastRun(units uint64) func(p *Parser, pos int) (int, bool) {
@@ -56,7 +65,7 @@ func TestStartFastSelection(t *testing.T) {
 		{"canceled context", true, []sxirruntime.ParseOption{sxirruntime.WithContext(canceled)}, false},
 		{"invalid option", false, []sxirruntime.ParseOption{sxirruntime.WithContext(context.Background())}, false},
 	} {
-		p, ok := StartFast(fastRule(tc.controls, true), "abc", tc.opts)
+		p, ok := startFast(fastRule(tc.controls, true), "abc", tc.opts)
 		if ok != tc.want {
 			t.Errorf("%s: fast tier %v, want %v", tc.name, ok, tc.want)
 		}
@@ -87,7 +96,7 @@ func TestStartFastInputLimit(t *testing.T) {
 		{"é€", sxirinput.Bytes, 5, true},
 		{"é€", sxirinput.Bytes, 4, false},
 	} {
-		p, ok := StartFast(fastRule(true, false), tc.input, []sxirruntime.ParseOption{sxirruntime.WithUnit(tc.unit), sxirruntime.WithLimits(sxirruntime.Limits{Input: tc.limit})})
+		p, ok := startFast(fastRule(true, false), tc.input, []sxirruntime.ParseOption{sxirruntime.WithUnit(tc.unit), sxirruntime.WithLimits(sxirruntime.Limits{Input: tc.limit})})
 		if ok != tc.want {
 			t.Errorf("%q %v, Input limit %d: fast tier %v, want %v", tc.input, tc.unit, tc.limit, ok, tc.want)
 		}
@@ -104,7 +113,7 @@ func TestStartFastInputLimit(t *testing.T) {
 func TestFastComputeLimit(t *testing.T) {
 	for _, units := range []uint64{100, 101} {
 		var out uint64
-		p, ok := StartFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Compute: 100}), sxirruntime.WithComputeReport(&out)})
+		p, ok := startFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Compute: 100}), sxirruntime.WithComputeReport(&out)})
 		if !ok {
 			t.Fatal("no fast tier")
 		}
@@ -121,7 +130,7 @@ func TestFastComputeLimit(t *testing.T) {
 		}
 	}
 	// The final check decides a count that passed the limit after the last check.
-	p, _ := StartFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Compute: 100})})
+	p, _ := startFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Compute: 100})})
 	err, done := FinishFast(p, func(p *Parser, _ int) (int, bool) { p.Units = 101; return p.n, true })
 	if !done || err == nil {
 		t.Error("the end of the parse passed a count over the limit")
@@ -133,14 +142,14 @@ func TestFastComputeLimit(t *testing.T) {
 // exact budget.
 func TestFastLazyDefaultLimit(t *testing.T) {
 	in := strings.Repeat("é", 4096) // 8192 bytes, 4096 code points: budget 4096·1024
-	p, ok := StartFast(fastRule(true, false), in, nil)
+	p, ok := startFast(fastRule(true, false), in, nil)
 	if !ok {
 		t.Fatal("no fast tier")
 	}
 	if err, done := FinishFast(p, fastRun(4096*1024)); !done || err != nil {
 		t.Fatalf("stopped at the exact budget: %v", err)
 	}
-	p, _ = StartFast(fastRule(true, false), in, nil)
+	p, _ = startFast(fastRule(true, false), in, nil)
 	err, done := FinishFast(p, fastRun(4096*1024+1))
 	if le := (*sxirruntime.LimitError)(nil); !done || !errors.As(err, &le) || le.Limit != 4096*1024 {
 		t.Fatalf("passed the exact budget: %v", err)
@@ -153,7 +162,7 @@ func TestFastContext(t *testing.T) {
 	// The context is canceled from the first observation after the start, which observes it as the
 	// exact tier's start does.
 	ctx := &pollCounter{Context: context.Background(), done: make(chan struct{})}
-	p, ok := StartFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithContext(ctx), sxirruntime.WithLimits(sxirruntime.Limits{Compute: 300})})
+	p, ok := startFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithContext(ctx), sxirruntime.WithLimits(sxirruntime.Limits{Compute: 300})})
 	if !ok {
 		t.Fatal("no fast tier")
 	}
@@ -171,7 +180,7 @@ func TestFastContext(t *testing.T) {
 	}
 	// The context is canceled from the first observation after the start.
 	ctx2 := &pollCounter{Context: context.Background(), done: make(chan struct{})}
-	p, ok = StartFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithContext(ctx2)})
+	p, ok = startFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithContext(ctx2)})
 	if !ok {
 		t.Fatal("no fast tier")
 	}
@@ -189,7 +198,7 @@ func TestFastBail(t *testing.T) {
 		"prefix":  func(p *Parser, pos int) (int, bool) { return 1, true },
 		"bailout": func(p *Parser, pos int) (int, bool) { FastBail(); return p.n, true },
 	} {
-		p, _ := StartFast(fastRule(true, false), "abc", nil)
+		p, _ := startFast(fastRule(true, false), "abc", nil)
 		if err, done := FinishFast(p, run); done || err != nil {
 			t.Errorf("%s: done %v, error %v", name, done, err)
 		}
@@ -225,13 +234,13 @@ func TestFastContextPanic(t *testing.T) {
 	}
 	ctx := &panicContext{Context: context.Background(), done: make(chan struct{}), cancelAt: 1, value: mine{1}}
 	if x := catch(func() {
-		StartFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithContext(ctx)})
+		startFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithContext(ctx)})
 	}); x != (mine{1}) {
 		t.Fatalf("start: recovered %#v", x)
 	}
 	ctx = &panicContext{Context: context.Background(), done: make(chan struct{}), value: mine{2}}
 	var units uint64
-	p, ok := StartFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithContext(ctx), sxirruntime.WithComputeReport(&units)})
+	p, ok := startFast(fastRule(true, false), "abc", []sxirruntime.ParseOption{sxirruntime.WithContext(ctx), sxirruntime.WithComputeReport(&units)})
 	if !ok {
 		t.Fatal("no fast tier")
 	}

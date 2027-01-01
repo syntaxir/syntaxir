@@ -446,18 +446,19 @@ func (g *Generator) fastTypedStart(r *common.Rule, d *flatRule) string {
 // the fast tier in front where the typed table has one (fastEntry).
 func (g *Generator) parseValueText(start *common.Rule, typ, result string) string {
 	conv := fmt.Sprintf("func(v any) %s { a.result = true; return %s }", typ, result)
-	fast, note := "", ""
+	fast, note, exact, options := "", "", "TParse", "opts"
 	if e := g.fastEntries["trules"]; e != nil && e.run != "" {
 		// A parse that bails out leaves its values in its storage, so the exact tier takes another one.
-		fast = fmt.Sprintf("\tif p, ok := TStartFast(trules[%d], input, opts); ok {\n\t\ta := &tslabs{}\n\t\tif v, err, done := TFinishFast(p, a, %s, %s); done {\n\t\t\treturn v, err\n\t\t}\n\t}\n", start.ID, e.run, conv)
+		fast = fmt.Sprintf("\to, err := ResolveOptions(sxirGrammar, opts)\n\tif err != nil {\n\t\tvar zero %s\n\t\treturn zero, err\n\t}\n\tif p, ok := TStartFast(trules[%d], input, o); ok {\n\t\ta := &tslabs{}\n\t\tif v, err, done := TFinishFast(p, a, %s, %s); done {\n\t\t\treturn v, err\n\t\t}\n\t}\n", typ, start.ID, e.run, conv)
+		exact, options = "TParseResolved", "o"
 	} else {
 		note = e.note("ParseValue")
 	}
 	return fmt.Sprintf(`// It builds the values directly, without the nodes Parse returns.
 %sfunc ParseValue(input string, opts ...ParseOption) (%s, error) {
 %s	a := &tslabs{}
-		return TParse(trules[%d], input, opts, a, %s)
+		return %s(trules[%d], input, %s, a, %s)
 }
 
-`, note, typ, fast, start.ID, conv)
+`, note, typ, fast, exact, start.ID, options, conv)
 }

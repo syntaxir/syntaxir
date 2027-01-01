@@ -9,6 +9,15 @@ import (
 
 func typedFastRule() *TRule { return &TRule{Rule: fastRule(true, false)} }
 
+// startTypedFast starts a fast parse as a generated entry point does, which resolves the options first.
+func startTypedFast(r *TRule, input string, opts []sxirruntime.ParseOption) (*TParser, bool) {
+	o, err := ResolveOptions(r.g, opts)
+	if err != nil {
+		return nil, false
+	}
+	return TStartFast(r, input, o)
+}
+
 // typedFastRun returns a typed fast parse that matches the whole input with the value v after counting
 // units with the check of the fast tier.
 func typedFastRun(units uint64, v any) func(p *TParser, pos int) (any, int, bool) {
@@ -26,7 +35,7 @@ func typedFastText(v any) string { return v.(string) + "!" }
 func TestTypedFastResult(t *testing.T) {
 	for _, units := range []uint64{100, 101} {
 		var out uint64
-		p, ok := TStartFast(typedFastRule(), "abc", []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Compute: 100}), sxirruntime.WithComputeReport(&out)})
+		p, ok := startTypedFast(typedFastRule(), "abc", []sxirruntime.ParseOption{sxirruntime.WithLimits(sxirruntime.Limits{Compute: 100}), sxirruntime.WithComputeReport(&out)})
 		if !ok {
 			t.Fatal("no fast tier")
 		}
@@ -47,7 +56,7 @@ func TestTypedFastResult(t *testing.T) {
 
 // A match without a value is the zero value, which the exact tier returns without a conversion too.
 func TestTypedFastNil(t *testing.T) {
-	p, ok := TStartFast(typedFastRule(), "abc", nil)
+	p, ok := startTypedFast(typedFastRule(), "abc", nil)
 	if !ok {
 		t.Fatal("no fast tier")
 	}
@@ -64,7 +73,7 @@ func TestTypedFastSelection(t *testing.T) {
 		"finite memory":  {sxirruntime.WithLimits(sxirruntime.Limits{Memory: 1 << 20})},
 		"input limit":    {sxirruntime.WithLimits(sxirruntime.Limits{Input: 2})},
 	} {
-		if _, ok := TStartFast(typedFastRule(), "abc", opts); ok {
+		if _, ok := startTypedFast(typedFastRule(), "abc", opts); ok {
 			t.Errorf("%s: a fast parse started", name)
 		}
 	}
@@ -84,7 +93,7 @@ func TestTypedFastBail(t *testing.T) {
 		"conversion": func(p *TParser, pos int) (any, int, bool) { convert(p); return "v", p.n, true },
 	} {
 		var out uint64
-		p, ok := TStartFast(typedFastRule(), "abc", []sxirruntime.ParseOption{sxirruntime.WithComputeReport(&out)})
+		p, ok := startTypedFast(typedFastRule(), "abc", []sxirruntime.ParseOption{sxirruntime.WithComputeReport(&out)})
 		if !ok {
 			t.Fatal("no fast tier")
 		}

@@ -203,7 +203,7 @@ func TestFastNodes(t *testing.T) {
 }
 
 // fastNodesEntry finds the start rule and the function of the fast tier in the code of Parse.
-var fastNodesEntry = regexp.MustCompile(`StartFast\(rules\[(\d+)\], input, opts\); ok \{\n\t*if n, err, done := (?:rt\.)?FinishFastNode\(p, (fastN\d+)\)`)
+var fastNodesEntry = regexp.MustCompile(`StartFast\(rules\[(\d+)\], input, o\); ok \{\n\t*if n, err, done := (?:rt\.)?FinishFastNode\(p, (fastN\d+)\)`)
 
 // fastNodesFunc matches a function of the fast tier of Parse, fastNodesFrames what reads or writes a capture frame, and
 // fastNodesFuncs a function literal, with the call of the predicate that it is the expression of.
@@ -439,7 +439,11 @@ func TestFastNodes(t *testing.T) {
 			units, err := compare("")
 			compare(", no limit", sxirruntime.WithLimits(sxirruntime.Limits{Compute: sxirruntime.Unlimited}))
 			done := false
-			if p, ok := libgo.StartFast(rules[START], in, []sxirruntime.ParseOption{u}); ok {
+			o, refused := libgo.ResolveOptions(sxirGrammar, []sxirruntime.ParseOption{u})
+			if refused != nil {
+				t.Fatal(refused)
+			}
+			if p, ok := libgo.StartFast(rules[START], in, o); ok {
 				_, _, done = libgo.FinishFastNode(p, RUN)
 			}
 			if want := err == nil; done != want && (utf8.ValidString(in) || done) {
