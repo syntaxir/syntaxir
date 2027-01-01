@@ -7,7 +7,7 @@
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `go-fast-tier` | setting (backend) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer, typed Go | [212](../logs/212-the-go-fast-tier-setting.md) |
+| `go-fast-tier` | setting (backend) | on | speed on, memory on, size off | adopted (speed, memory) | Go Node, Go recognizer, typed Go | [212](../logs/212-the-go-fast-tier-setting.md) |
 <!-- /generated:facts -->
 
 A generated Go parser evaluates every rule through the call protocol of the exact tier: the
@@ -123,13 +123,25 @@ only, and the setting prints the fast tier of that Parse too.
 
 ## Controls and Measurements
 
-The setting `go-fast-tier` is an experiment, off in every profile. With it off, the parser carries no
-fast tier, and Recognize, Parse and ParseValue run the exact tier. Record 212 holds the state and the
-measurements of the three entry points, and record 223 those of left recursion.
+The setting `go-fast-tier` is on in the profiles `speed` and `memory` and off in `size`. With it off, the
+parser carries no fast tier, and Recognize, Parse and ParseValue run the exact tier. Record 212 holds the
+measurements of the three entry points and the decision, and record 223 describes left recursion.
+
+The costs are these:
+
+- **Code.** On JSON, XML and CSV the generated source is 1.6 to 2.1 times as large and a linked program up to
+  1.058 times. This is why `size` leaves the tier out.
+- **Input that fails.** The exact tier parses it again, so a failing input costs up to two parses, in instructions
+  and in allocated bytes: up to 1.83 times the instructions and up to 1.85 times the bytes of the exact tier
+  alone. The earlier the input fails, the less the first parse adds. Its bytes are garbage when it ends: the
+  failing parse retains at most a few kilobytes, and its peak live heap stays within 3%.
+
+Generate with `-no-opt go-fast-tier` for callers that mostly parse invalid input. A parse with a finite Memory
+limit does not use the tier, so it has neither the gain nor the second parse.
 
 ## Evidence and Implementation
 
-Record [212](../logs/212-the-go-fast-tier-setting.md) opens the experiment, and record
+Record [212](../logs/212-the-go-fast-tier-setting.md) measures the setting and adopts it, and record
 [223](../logs/223-growth-loops-of-the-go-fast-tier.md) adds left recursion. The printer of generated Go code
 prints the fast tier from the lowered table with a target of its own; that of the typed table delegates the
 operations on values to the target of the exact tier. The library of generated parsers holds the entries of

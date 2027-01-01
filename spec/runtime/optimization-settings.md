@@ -46,7 +46,8 @@ kind, its default, whether it takes a count and whether it is experimental.
 - **Profiles.** A profile has no behavior of its own. `speed` is the default, also for the empty name, and sets
   every optimization to its default value. `memory` allocates typed values one by one instead of in slabs (fewer
   bytes and less live heap, more allocations). `size` produces smaller generated Go source and binaries for a
-  little parse time.
+  slower parse: among other things, its Go parsers carry no second copy of their rules for parses that succeed
+  (`go-fast-tier`).
 - **Order.** The values are the profile's, then the values of `-opt` replace them, then `-no-opt` turns
   optimizations off. `-no-opt` therefore wins over `-opt` for the same name.
 - **Values.** `-opt name` is `name=1`. An optimization without a count takes `0` or `1`; one with a count takes `0`

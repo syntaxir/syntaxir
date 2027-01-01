@@ -360,7 +360,7 @@ table changes output yet:
 | `ts-tested-inits` | exec pass | on | An `if` that tests whether its first call matched tests the call's result in its condition (TypeScript). Saves the boolean local that the call sets |
 | `class-forms` | backend | on | Test a character class in its specialized forms: constant comparisons for one or two ranges, an ASCII bitmap for more (closure). A comparison or a bit test against a walk of the class's ranges for every character |
 | `fused-fields` | backend | on | Set a field of a struct literal and cover its value in one action instruction (closure, VMs). One instruction dispatch less for each field of a struct literal that an action builds |
-| `go-fast-tier` | backend | off | Experimental. Give Recognize, Parse and ParseValue a fast tier whose functions keep the position in a local and leave out the diagnostics, run first on a host parser, with the exact tier for a parse it does not complete (Go). A second copy of the code of the recognizer, of the rules that build nodes and of the typed rules against the call protocol, the expectations and the position in memory on every successful parse; a failing parse runs twice |
+| `go-fast-tier` | backend | on | Give Recognize, Parse and ParseValue a fast tier whose functions keep the position in a local and leave out the diagnostics, run first on a host parser, with the exact tier for a parse it does not complete (Go). A second copy of the code of the recognizer, of the rules that build nodes and of the typed rules against the call protocol, the expectations and the position in memory on every successful parse: on JSON, XML and CSV, less than half the instructions for trees and about a quarter fewer for typed values, against source of up to twice the size. A failing parse runs twice: up to 1.83 times the instructions and 1.85 times the allocated bytes on those grammars, so turn it off for a caller that mostly parses invalid input. A parse with a finite Memory limit does not use it. It is off in the `size` profile |
 | `go-static-operators` | backend | on | Run each Operators Rule through functions of its own, the library's compositions built for its table: the lines tried in declaration order without the table walk, each by a direct call (Go). Faster Operators Rules against a larger generated file: six to seven functions per Operators Rule and table |
 | `operator-line-state` | backend | on | Save, restore and pass on only the state that the lines of an Operators Rule can change: the cut flag, the variables, the recovered errors and the captures, each where a line has it (Go). Fewer copies of state that no line changes, against functions that differ with the lines of a rule. It acts only with `go-static-operators` on |
 | `ordinary-modules` | backend | on | Lower the module of the parses outside Documents that observe no rule call without the examined input and the resumed runs of Documents (VMs). A second module, built when a Document or a traced parse first runs, against the instructions of the resumed runs in every repetition of an ordinary parse |
@@ -399,9 +399,24 @@ than `speed` has and nothing else, so `-opt` and `-no-opt` still apply after it:
 | --- | --- | --- | --- |
 | `speed` | nothing | The default: the fastest parse that does not cost generated code or memory out of proportion | |
 | `memory` | `typed-object-slabs` and `typed-list-slabs` off | Fewer bytes and less live heap in typed Go parsers, at the price of many more allocations | bytes allocated 0.886 and live heap 0.848 of `speed`'s, parse time 0.996; allocations rise 1.03 to 1.39 times for the typed grammars and 52 to 97 times for the JSON, CSV and XML parses; no grammar is more than 3.8% slower |
-| `size` | `inline-literals` off, `class-tables` at 5 | Smaller generated Go source and binaries | `parser.go` 0.912, stripped binary 0.986 and parse time 1.022 of `speed`'s; no grammar is more than 5.5% slower |
+| `size` | `inline-literals` off, `class-tables` at 5, `go-fast-tier` off | Smaller generated Go source and binaries | without the effect of `go-fast-tier`: `parser.go` 0.912, stripped binary 0.986 and parse time 1.022 of `speed`'s; no grammar is more than 5.5% slower. `go-fast-tier` adds to both differences, see below |
 
 No profile changes what a parser returns. The measurements are in [optimization record 136](../optimizations/logs/136-measured-effect-of-the-generation-flags.md).
+
+`go-fast-tier`, which `speed` and `memory` turn on, gives a generated Go parser a second copy of its rules that
+`Recognize`, `Parse` and `ParseValue` of a string run first, and that keeps no diagnostics. Consider these costs:
+
+- A successful parse of JSON, XML or CSV takes 0.35 to 0.54 times the instructions with `Parse` and `Recognize`, and
+  0.69 to 0.78 times with `ParseValue`. The source is 1.6 to 2.1 times as large, and a linked program up to 6%
+  larger.
+- An input that fails is parsed a second time to report its errors. It costs up to two parses, in time and in
+  allocated bytes: on the same grammars, up to 1.83 times the instructions and up to 1.85 times the bytes. If your
+  callers mostly parse invalid input, generate with `-no-opt go-fast-tier`.
+- A parse with a finite `Memory` limit does not use the second copy. It runs as if the setting were off.
+
+A grammar with a construct that the copy does not support, such as an Operators Rule or a variable, has none for
+that entry point, and the comment of the generated function names the construct. The figures are in
+[optimization record 212](../optimizations/logs/212-the-go-fast-tier-setting.md).
 
 A flag never overrides soundness: whether an optimization applies to a parser is decided by the generator, and `-opt`
 never turns on a pass for a parser that it is unsound for. `-no-opt guards` also leaves out the guarded classes, which need guards.

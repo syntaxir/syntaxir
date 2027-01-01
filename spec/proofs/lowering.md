@@ -2235,7 +2235,7 @@ have to show.
   output: it removes the positions from typed values, as its definition
   states, and changes no other result.
 
-  `go-fast-tier`, an experiment, adds a second printing of the functions of
+  `go-fast-tier` adds a second printing of the functions of
   the recognizer, of the rules that build nodes and of the typed rules to a
   Go parser, the fast tier, which leaves out and joins statements, so (P1)
   does not hold of it. It runs first in a batch `Recognize`, `Parse` or
@@ -2322,8 +2322,8 @@ generated parsers with the engine. They are evidence, not proof.
   the proof needs, is checked in every build, and the proof shows that the check
   suffices. It does not show that a build passes the check, that is, that no
   grammar makes the generator stop, nor that the memory count stays the same.
-- **The fast tier of a Go parser.** With the experiment `go-fast-tier` on, that
-  the second printing meets its contract in (P4) is not proved. The tests
+- **The fast tier of a Go parser.** With `go-fast-tier` on, that the
+  second printing meets its contract in (P4) is not proved. The tests
   compare its outcomes, values, units and limit decisions with those of the
   first printing.
 - **Printing, bytecode and closures.** The steps `print-go`, `print-ts`,

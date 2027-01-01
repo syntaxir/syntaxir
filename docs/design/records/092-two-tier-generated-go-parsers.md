@@ -617,22 +617,21 @@ The control of G480 under record 080 is described below.
 
 - **Setting.** `go-fast-tier`, kind `backend`: a choice of the step that makes the Go parser from the Exec-stage
   module.
-- **Default.** Off while the first stage lands.
-- **Lifecycle state.** Experiment while the first stage lands: off in every profile, with its parity tests. The
-  record that measures it in a window decides the state.
-- **Expected values.** On in `speed` and `memory` and off in `size`, because the fast tier adds code. These are
-  expectations, not decisions: the adoption record sets the profile values from its measurements.
+- **Default.** On.
+- **Lifecycle state.** Adopted, by [record 212](../../optimizations/logs/212-the-go-fast-tier-setting.md).
+- **Profile values.** On in `speed` and `memory` and off in `size`, because the fast tier adds code. Record 212 gives
+  the measurements that decide them.
 - **Objective.** Speed of successful batch parses.
 - **Axes.** Instructions retired, time, allocations, bytes allocated, generated code size and compile time.
 - **Backends.** The Go recognizer, the Go Node backend and the typed Go backend.
 - **Witnesses.** The corpus grammars inside the stage's subset.
 - **Acts with.** None.
 - **Independence.** The fast tier reads the analysis of record 095 whatever the values of `first-sets`, `leaf-reuse`
-  and `guards`, and turning those off changes only the exact tier. In the same way, the Flow passes that inline literals (`inline-*`) and build class tables (`class-tables`) shape
-    only the exact tier. The fast tier prints its own dispatch and class tables, so with those passes off it is
-    unchanged.
-- **Decides line of the stage's log.** ``- **Decides**: `go-fast-tier` experiment``. When a window shows the gain,
-  the log changes the Decides line to adopted, with the profile values.
+  and `guards`, and turning those off changes only the exact tier. The fast tier prints its own dispatch and class
+  tables, so the Flow pass `class-tables` shapes only the exact tier. The passes that inline literals (`inline-*`)
+  shape both tiers: the fast tier is printed from the table that they changed, so with `inline-literals` off its
+  functions call the library to compare a literal, and its gain is smaller.
+- **Decides line of the log.** ``- **Decides**: `go-fast-tier` adopted``.
 
 ### Parsers without limit controls
 
@@ -741,8 +740,9 @@ input before the failure, so that `adj` is restored.
 
 ## Performance and Results
 
-The evidence is in [Motivation](#motivation). None of it is a timing. The first stage measures `Recognize` in a
-timed window and records log 212 with the G480 page.
+The evidence for the design is in [Motivation](#motivation); none of it is a timing.
+[Record 212](../../optimizations/logs/212-the-go-fast-tier-setting.md) holds the timings, the instruction counts, the
+memory and the sizes of the generated parsers, and the decision on the profiles.
 
 ## Decisions
 
@@ -754,9 +754,12 @@ timed window and records log 212 with the G480 page.
 
 ## Limitations and Open Questions
 
-- **Two parses of a failing input.** A failing input costs two parses. Callers that mostly parse invalid input use a
-  Document, or generate with `go-fast-tier` off.
+- **Two parses of a failing input.** A failing input costs up to two parses, in time and in allocated bytes: measured
+  on JSON, XML and CSV, up to 1.83 times the instructions and up to 1.85 times the bytes of the exact tier alone. The
+  bytes of the first parse are garbage when it ends; the peak of the live heap is within 3% and at most a few
+  kilobytes are retained. Callers that mostly parse invalid input use a Document, or generate with `go-fast-tier` off.
+- **A finite Memory limit.** A parse with one runs the exact tier only, since the fast tier does not count the bytes
+  that the limit bounds. A default Memory limit would therefore send every call with default options to the exact tier
+  until the fast tier has a bound of its own.
 - **Unverified so far.**
   - Units of a hand-lowered Operators Rule.
-  - Instruction counts of the generator's output, as opposed to the hand-lowered prototypes.
-  - Any timing.

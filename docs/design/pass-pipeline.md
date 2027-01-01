@@ -484,7 +484,7 @@ the pipeline.
 |:--|:--|:--|
 | `speed` | the fastest parse that does not cost generated code or memory out of proportion; the default | nothing: the registry's own defaults are the speed values |
 | `memory` | fewer bytes allocated and less live heap | typed objects and lists are not allocated in slabs |
-| `size` | smaller generated source and binaries | literals are not compared in place; classes of five ranges or more match through a table |
+| `size` | smaller generated source and binaries | literals are not compared in place; classes of five ranges or more match through a table; Go parsers have no fast tier |
 
 A profile is kept only if it earns its place by a rule of measurement
 ([optimization 136](../optimizations/logs/136-measured-effect-of-the-generation-flags.md)): it must improve the metric it is

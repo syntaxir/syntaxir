@@ -47,5 +47,5 @@ that stopped the growth, or do not store the result.
 
 ## Decision
 
-`go-fast-tier` stays an experiment, off in every profile. A decision on the growth loops waits for the
-measurements above.
+The growth loops are kept as a part of `go-fast-tier`, whose state and profile values
+[record 212](212-the-go-fast-tier-setting.md) decides.

@@ -1,10 +1,10 @@
 # 212. The Go Fast-Tier Setting
 
-- **Status**: Experiment
+- **Status**: Adopted
 - **Date**: 2026-12-13
 - **Mechanisms**: [G480](../mechanisms/G480-two-tier-go-recognize.md)
 - **Flags**: `go-fast-tier`
-- **Decides**: `go-fast-tier` experiment
+- **Decides**: `go-fast-tier` adopted
 
 ## Problem and Mechanism
 
@@ -97,6 +97,15 @@ on JSON, CSV and XML, and on the grammars of the static typed values, each with 
 | Time of ParseValue against the standard library | The same run: `csv.Reader`, `json.Unmarshal` | CSV 3.198× → 2.175× → 1.696× (1.687 to 1.708), JSON 1.144× → 0.783× → 0.548× (0.545 to 0.550) |
 | Instructions of ParseValue | JSON 256 KiB, CSV 211 KB, XML 256 KiB, with `typed-lowering` alone and with the tier and `typed-lowering`, default limits, one P, the collector off; not timed | Positions in code points: JSON 51.4 → 35.3 million an operation (0.687×), CSV 28.8 → 21.4 (0.743×), XML 55.4 → 38.6 (0.696×). In bytes: JSON 44.1 → 28.0 (0.635×), CSV 21.6 → 14.1 (0.654×), XML 48.5 → 31.5 (0.649×) |
 | Size of the generated code | JSON, CSV recognizers | `parser.go` 19.5 → 36.9 KB (JSON), 10.3 → 17.8 KB (CSV) |
+| Instructions of a successful parse, in each profile | The setting off → on, everything else as the profile sets it; `typed-lowering` on in both arms of ParseValue. JSON 256 KiB, XML 256 KiB, CSV 211 KB; default limits, one P, the collector off; not timed | `speed`: Parse 0.427×, 0.458×, 0.347×; Recognize 0.436×, 0.414×, 0.541×; ParseValue 0.688×, 0.695×, 0.742×. `memory`: Parse 0.427×, 0.458×, 0.349×; Recognize 0.435×, 0.413×, 0.538×; ParseValue 0.729×, 0.735×, 0.783×. `size`: Parse 0.622×, 0.598×, 0.598×; Recognize 0.774×, 0.640×, 1.047×; ParseValue 0.948×, 0.883×, 1.000× |
+| Instructions of a successful parse of other grammars | `speed`, the same setup: the left-recursive calculator, a grammar of list actions, a policy grammar and a chain of rules | Recognize of the calculator 0.499×. Parse, Recognize and ParseValue: list actions 0.897×, 0.461×, 0.986×; policy 0.723×, 0.653×, 0.967×; chain 0.829×, 0.730×, 0.781× |
+| Bytes and objects allocated by a successful parse | The same runs, JSON, XML, CSV | Parse: bytes 0.940×, 0.991×, 0.969×, objects 541 → 495, 640 → 601, 309 → 273. Recognize and ParseValue: equal or slightly fewer. The bytes that the tree retains are equal |
+| Peak of the live heap | `memory`; GOGC=1 with a collector that stops the program, inputs eight times as large; JSON, XML and CSV, and the left-recursive calculator for Recognize | A successful parse: Parse 0.987×, 0.997×, 0.991×; ParseValue 1.000× on each; Recognize 1.000×, 0.999×, 1.000×, calculator 1.000×. A failing one: 0.972× to 1.029× |
+| Instructions of a failing parse | `speed` and `memory`; an error at the start, in the middle and at the end of the inputs above, and in an input of a few characters | Start 1.00× to 1.04×, middle 1.31× to 1.69×, end 1.33× to 1.74×, a few characters 1.46× to 1.83×. The largest are those of ParseValue |
+| Bytes allocated by a failing parse | The same runs, an error at the end, JSON, XML, CSV | Parse 1.85×, 1.38×, 1.85×; ParseValue, `memory`, 1.76×, 1.19×, 1.73×; Recognize at most 1.004×. On inputs eight times as large: Parse 1.83×, 1.76×, 1.81×; Recognize 1.00×, 1.66×, 1.00×, and 1.52× for the left-recursive calculator. A failure retains at most 6 KB with the setting on or off |
+| Errors of a failing parse | The same runs | Equal with the setting on and off |
+| Size of the generated source, in each profile | JSON, XML, CSV; with Parse and Recognize, and with types and `typed-lowering` too | Parse and Recognize: `speed` and `memory` 1.826×, 2.058×, 1.713×; `size` 1.864×, 2.139×, 1.722×. With types: `speed` 1.703×, 1.874×, 1.613×; `size` 1.717×, 1.906×, 1.608× |
+| Size of a linked program and compile work | The same parsers, a program that calls one entry point; `speed` | Program: Parse 1.017×, 1.058×, 1.010×; Recognize 1.012×, 1.038×, 1.006×; ParseValue 1.014×, 1.044×, 1.008×. Instructions of the compiler for the package: 1.237×, 1.645×, 1.152×, and with types 1.258×, 1.659×, 1.254× |
 
 ## Code Layout
 
@@ -117,8 +126,8 @@ between runs.
 
 ## Decision
 
-An experiment, off in every profile. One setting turns on the three entry points, and the results above decide each
-of them:
+Adopted: on in `speed` and `memory`, off in `size`. One setting turns on the three entry points, and the results above
+decide each of them:
 
 - **Recognize**: kept. The shared run shows the gain of the first form over the exact tier (JSON 0.59×, CSV
   0.54×), and the exclusive runs show that the later forms are faster than the first one (JSON 0.609×, XML
@@ -128,5 +137,42 @@ of them:
 - **ParseValue**: kept. In the same exclusive run it takes 0.781× (CSV) and 0.700× (JSON) of the time of the exact
   tier, both with `typed-lowering`. For XML only the instructions are measured (0.696× with positions in code points).
 
-Moving the setting into a profile is a decision of its own. It has to weigh these gains against the size of the
-generated code, which the tier of Parse about doubles, and it waits for the record's later steps.
+The profiles follow from what each of them is for:
+
+- **`speed`**: on. Every entry point with a tier takes fewer instructions on every successful input measured. The
+  price is the size of the source and the cost of inputs that fail.
+- **`memory`**: on. The profile is judged on the bytes allocated, the memory retained and the peak of the live heap. A
+  successful parse is equal or better on all three. A failing parse keeps its peak, within 3%, and retains no
+  more than a few kilobytes, but it allocates up to 1.85 times the bytes, which are garbage once the fast parse ends.
+- **`size`**: off. The source grows 1.6 to 2.1 times and a linked program up to 1.058 times, which is the
+  opposite of what the profile is for. The gain is weaker there too: with `inline-literals` off, the fast tier calls
+  the library to compare a literal, and Recognize of CSV takes 1.047 times the instructions.
+
+An input that fails costs up to two parses, in instructions and in allocated bytes: up to 1.83 times the instructions
+and up to 1.85 times the bytes. Recognize builds no values, so its bytes grow only where the memo is a large part of
+them, as on a large XML input. A caller that mostly parses invalid input should generate with `-no-opt go-fast-tier`.
+
+A parse with a finite Memory limit does not use the tier, because the tier does not count the bytes that the limit
+bounds. If a Memory limit becomes a default, a call with default options will run the exact tier and lose the gain,
+until the fast tier has a memory bound of its own.
+
+## Grammars without a Tier
+
+A grammar that has a construct outside the subset of an entry point gets no fast tier for it. Its parser differs by
+the comment that names the construct, and costs nothing more. Among the grammars of the corpus, the examples and the
+benchmarks:
+
+| Grammar | Parse | Recognize | ParseValue |
+|:--|:--|:--|:--|
+| minilang | `#recover` | Operators Rule | Operators Rule |
+| calculator with an Operators Rule, cel | Operators Rule | Operators Rule | Operators Rule |
+| left-recursive calculator | left recursion | has a tier | left recursion |
+| duckdb | Operators Rule | predicate outside the in-place fragment | variable |
+| golang | line anchor | predicate whose capture runs an action | Operators Rule |
+| cue | computed position | variable | variable |
+| yaml | line anchor | variable | variable |
+| python, typescript, outline, keyed maps | binding | variable | variable |
+| recovery under a budget | `#recover` | `#recover` | `#recover` |
+| predicates over actions | has a tier | predicate outside the in-place fragment | has a tier |
+
+The generator names the first construct that it finds, so a grammar may have others.
