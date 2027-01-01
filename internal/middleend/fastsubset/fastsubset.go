@@ -6,7 +6,7 @@
 //
 // An entry point is eligible when no rule that its start rule reaches has a construct outside the
 // subset. Outside it are a left-recursion leader that is not eligible, an Operators Rule, a cut, a
-// binding, a variable, a #missing literal and a predicate outside the in-place fragment. An entry point
+// binding, a variable, #recover, a #missing literal and a predicate outside the in-place fragment. An entry point
 // that is not eligible keeps the exact tier only, and the analysis names each construct that keeps it
 // there (Blocker).
 //
@@ -54,6 +54,8 @@ const (
 	Binding Construct = "binding"
 	// Variable is a read of a variable, by a rule or the rules it calls (stage F4 of record 098).
 	Variable Construct = "variable"
+	// Recover is an expression with #recover, whose errors are those of the exact tier.
+	Recover Construct = "#recover"
 	// Missing is a #missing literal, whose lowering without insertion no record states yet.
 	Missing Construct = "#missing"
 	// Predicate is a predicate outside the in-place fragment, or over a capture that cannot be held as
@@ -293,6 +295,8 @@ func (a *Analysis) rule(r *core.Rule, actions []bool) {
 			add(Cut, "")
 		case *core.BindNode:
 			add(Binding, fmt.Sprintf("binds %s", x.Var))
+		case *core.Recover:
+			add(Recover, "")
 		case *core.Missing:
 			add(Missing, fmt.Sprintf("the literal %q", x.Lit.Text))
 		case *core.Call:
