@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"syntaxir.dev/sxir/internal/ir/code"
+	"syntaxir.dev/sxir/internal/ir/code/exec/prim"
 )
 
 // unassigned returns the locals of names that some read of f may read before an assignment of a value
@@ -18,10 +19,17 @@ func unassigned(f *code.Func, names map[string]bool) map[string]bool {
 
 // unwritten returns the locals of names that some read of f may read after a call for which called holds failed
 // and before the next assignment: those whose value at the read depends on what a failed call leaves in the place of
-// its value. A function with a protected body gives every name.
+// its value. A body that runs to its end reads its result there; one that leaves by its label fails and reads nothing. A
+// function with a protected body gives every name.
 func unwritten(f *code.Func, names map[string]bool, called func(*code.Call) bool) map[string]bool {
 	a := &assigned{names: names, called: called, unset: map[string]bool{}, leave: map[string]state{}}
-	a.block(f.Body, state(maps.Clone(names)))
+	end := state(maps.Clone(names))
+	for _, st := range f.Body.Stmts {
+		end = a.stmt(st, end)
+	}
+	if p := prim.AttrsOf(f); p != nil {
+		a.read(code.L(p.Result), end)
+	}
 	return a.unset
 }
 
