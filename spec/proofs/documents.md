@@ -785,10 +785,11 @@ list or a node at a distance, places every element before it visits
 the first. An evaluation of `concat` copies the elements of its arguments, one
 argument after the other, before it counts those of its result; it does this with every
 list, in a parse from scratch too. Where such an
-evaluation does not reach its end, because its lambda fails, a later argument of
-`concat` is no list, or the parse is interrupted, no unit counts the elements that it has
+evaluation does not reach its end, for any reason, no unit counts the elements that it has
 placed or copied beyond those that it has counted. This is an **unfinished
-read**.
+read**. Its reason can be that the lambda fails or that the one of a `filter` gives a value
+that is no Boolean, that a later argument of `concat` is no list or fails after an earlier one was
+copied, or that the parse is interrupted.
 
 An interruption, and a failure outside a predicate and a binding, ends the parse, so a parse makes
 at most one unfinished read in this way, for the lists of one call and of those around it. A failure in a

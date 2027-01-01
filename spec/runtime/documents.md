@@ -937,11 +937,6 @@ This exceeds items 2 and 3, since it grows with the length of a reused value:
 - the generated TypeScript runtime, which copies a reused value instead of placing
   it under a shift.
 
-The engine also clears, at the end of each Document parse, the whole capacity
-of its stack of repetition values, which grows with the longest stack of an
-earlier parse, against the rule above that the capacity left by earlier parses
-changes no work.
-
 ## Change Notifications
 
 Notifications are off by default. `doc.EnableChanges(limit)` turns them on for
