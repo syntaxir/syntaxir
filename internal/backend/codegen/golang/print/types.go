@@ -201,7 +201,11 @@ func (g *Generator) typedGo(start *common.Rule, e typedEntries) (typedOutput, er
 		returnResult := t.returnConverted("\t\t", "return %s", result)
 		note := ""
 		if g.params.FastTier {
-			note = "//\n// ParseValue has no fast tier: it converts the nodes of the exact tier, as the typed parser cannot build every value of the grammar.\n"
+			cause := "the typed parser cannot build every value of the grammar"
+			if t.libOK(st) { // the decision alone keeps the rule from the typed table (typedEntries)
+				cause = "the setting typed-direct-rules is off for its rule"
+			}
+			note = "//\n// ParseValue has no fast tier: it converts the nodes of the exact tier, as " + cause + ".\n"
 		}
 		fmt.Fprintf(&entries, `%s%sfunc ParseValue(input string, opts ...ParseOption) (%s, error) {
  convert := func(n *StoredNode, c *BudgetControl, err error) %s {
