@@ -571,7 +571,7 @@ stretches; the points below are the differences.
   own storage of values.
 - **Subset.** Every rule reachable from the start rule has a body without a frame, and is no left-recursion leader and
   no Operators Rule. Variables, bindings, recovery, `#missing`, `#cut` and the operations of streams and Documents are
-  outside. The generated `ParseValue` states the first construct outside.
+  outside. The generated `ParseValue` states the first construct outside, or that it converts nodes.
 - **Entry.** `TStartFast` applies the selection above and starts a typed host, and `TFinishFast` runs the parse and
   converts its value as the exact tier does, with the checks before and after the conversion. The entry points that
   read a stream, and Documents, run the exact tier.

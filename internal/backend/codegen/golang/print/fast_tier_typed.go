@@ -2,7 +2,6 @@ package print
 
 import (
 	"fmt"
-	"strings"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
 	"syntaxir.dev/sxir/internal/ir/code"
@@ -118,7 +117,7 @@ func (g *Generator) fastTypedFunc(r *common.Rule, d *flatRule) (*fastFn, string)
 			return
 		}
 		if !fastTypedOps[c.Callee] {
-			why = "the operation " + strings.TrimPrefix(c.Callee, "runtime.")
+			why = outsideOp(c.Callee)
 			return
 		}
 		if recoveredTuple(c) {
