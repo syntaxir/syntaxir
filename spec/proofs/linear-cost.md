@@ -22827,13 +22827,16 @@ $$c \sum_{j=1}^{m} \Psi_j \Big( \big( (L_j + 1)(Q_j + 1) + \Lambda_j Q_j + T + \
 for a constant $c$, where $A_j$ is at most a constant times $K_j \hat{n}_j$, as in
 Lemma 12. A Document parse that does not complete drops the memo and ends the
 sequence; its own Document units are those of Lemma 12, with its $W$, and the
-next parse starts a new sequence. No term counts what the Document retains as a whole: each memo entry
+next parse starts a new sequence. A parse whose memory limit makes it drop the memo and the records
+before it parses starts a new sequence too. The sum does not hold the steps by which it added up the
+sizes of the records before that drop, which are at most the $2W$ of Lemma 12. No term counts what the
+Document retains as a whole: each memo entry
 counts where a parse stores it, which pays for its removal too, a record counts in the parse that
-makes it and, by the logarithm of its length, in those that take it over, and a shift counts in
-the parse that makes it.
+makes it and, by the logarithm of its length, in those that take it over, the sizes of the records
+count by the length of the text of the parse before, and a shift counts in the parse that makes it.
 
 *Proof.* The proof of Lemma 12 bounds the work of each kind in $P_j$; $W$ occurs in
-it for three kinds, and the others, the shifts among them, are
+it for four kinds, and the others, the shifts among them, are
 already in the form above.
 
 - *Removed entries.* Every memo entry was stored by a parse, and no entry is
@@ -22858,6 +22861,13 @@ already in the form above.
   and $\log_2 (B_j + 2)$ takes the place of $\log_2 (W + 2)$. So the runs of $P_j$ do at most a
   constant times $A_j (1 + \log_2 (B_j + 2))$. They pass no record in full, so no term counts the
   iterations of earlier parses.
+- *Sizes of the records.* Under a finite memory limit $P_j$ takes at most two steps for each record
+  that it finds at its start. For $j = 1$ it finds none after the drop. For $j > 1$ these are records
+  that $P_{j-1}$, or a parse before it of the same text with no edit between, made, since a parse
+  after an edit starts a new set of records. The Document keeps at most one record for each
+  repetition of the grammar and each position at which it started, so they number at most a constant
+  times $\hat{n}_{j-1}$. Each $\hat{n}_{j-1}$ is used for $P_j$ alone, and $\Psi_{j-1} \ge 1$, so the
+  terms in $\hat{n}$ of the sum hold these steps.
 
 The work on the slots is at most a constant times $A_j + \hat{n}_j$ in $P_j$, as in Lemma 12, and the
 other charges are those of Lemma 12, bounded by the terms in $A_j$. Summing over
@@ -22865,7 +22875,8 @@ the parses gives the bound. $\square$
 
 So over the sequence the walks, the indexes and the shifts cost a
 constant times the work of the parses, for given chain lengths and key sizes, the records
-that times the logarithm of the iterations of one earlier parse, and the total size that the
+that times the logarithm of the iterations of one earlier parse, the sizes of the records under a
+finite memory limit a constant times the lengths of the texts, and the total size that the
 Document retains enters no term. The work of the edits between the
 parses is not in the sum. On the slots it is that of *One edit* in
 [Slots of a Document's Memo](#slots-of-a-documents-memo).
@@ -24380,8 +24391,9 @@ records of scan sites is outside the theorem, which asks (R4) of the
    *Over a sequence of parses* removes the total retained size $W$: over the
    parses since the memo was last dropped, a removed entry counts where a parse
    stored it, an index counts in the parses that use it, and a record by the logarithm of
-   its length, and a shift of a reused value counts one unit where a lookup or a reused span
-   makes it, so what remains is $Q_j$ and the key sizes $\Lambda_j$ of
+   its length, the sizes of the records under a finite memory limit count by the length of the
+   text of the parse before, and a shift of a reused value counts one unit where a lookup or a reused
+   span makes it, so what remains is $Q_j$ and the key sizes $\Lambda_j$ of
    each parse, and that logarithm. $Q$ and the keys that $\Lambda_j$ measures count what earlier texts left in the memo,
    which it keeps until a store, an edit, the walk of a chain or the drop of the
    table removes it. An entry that no parse has stored or found to answer a
