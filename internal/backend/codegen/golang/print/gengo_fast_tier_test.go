@@ -576,7 +576,7 @@ func TestFastLookupLookaheadMutant(t *testing.T) {
 		t.Fatalf("no case %q", name)
 	}
 	lib := codegentest.LibCopyWith(t, codegentest.LibEditsPatch(t, map[string][][2]string{
-		"call_exec.go": {{"if found && (!e.silent || p.Silent > 0) {", "if found {"}},
+		"call_exec.go": {{"if found && (!e.silent() || p.Silent > 0) {", "if found {"}},
 	}), nil)
 	if failed := runFastTierFixtureAt(t, []fastTierCase{{name: name, src: all[i].Src, inputs: all[i].Inputs, fast: true}}, lib); len(failed) == 0 {
 		t.Error("a lookup that takes an entry of a lookahead outside one passes the parity checks")
