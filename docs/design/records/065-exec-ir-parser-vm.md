@@ -451,7 +451,7 @@ alternative. A term never evaluates to a function: the lowering accepts a lambda
 a value of that kind or a test for one.
 
 **Elements gathered and values made.** Two stacks with marks hold what terms make. The component `gathered` is the
-stack of the elements of the lists and tuples being made: `act.push`, `act.pushAll` and `action.keep` (for `filter`)
+stack of the elements of the lists and tuples being made: `act.push` and `act.pushAll`
 push on it, a list or a tuple takes its elements off it in one piece when it is made (`action.elemsAbove`), and
 `action.kids` and `action.dropKids` mark it and drop what a failed term left. Taking an element off charges a unit, as
 dropping it does, besides the unit for copying it, so that making a list of n elements costs 2n for taking them

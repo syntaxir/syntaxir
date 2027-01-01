@@ -734,19 +734,19 @@ train lands.
 
 1. **Chunked list in the Go value model** (separate landing). Every reader of lists goes through the accessors. The
    units, values, statistics and memory counts stay the same, and benchmarks of ordinary parses show no change.
-   Generated actions and the Exec IR operation `seq.items`, which `map`, `filter`, the folds and the concatenation of
-   lists use, still take the elements as a slice, which they materialize from a chunked list. An index and a cast take
-   only the elements that they examine (`list.at`, `node.reader`). No parse builds a chunked list before stage 3, so
-   this costs nothing until then.
+   Actions read a chunked list in place. An index takes the element that it reads (`list.at`), a cast those that it
+   examines (`node.reader`), and `map`, `filter` and the folds read one element at the visit that counts it
+   (`reader.open`, `reader.at`). `concat` checks that every argument is a list before it copies the elements of the
+   first. So no failure leaves a copy of a list behind that no unit counted. No parse builds a chunked list before
+   stage 3.
 2. **The analysis of element-wise occurrences** (separate landing). Its marks and their verifier, with tests of the
    rules on the grammars of the repository. No lowering reads the marks yet, so nothing that a parse observes changes.
 3. **Records as trees of parts, in the Go runtime** that the engine and generated Go share (separate landing). The
    resumed run takes its spans whole, and the reference control keeps the flat form. The steps per reused iteration
    go, but units, results and statistics do not change. The memory count of a reparse may: a span that the run takes
    whole builds nothing for its elements, so the count is often lower, and it is up to about 12% higher where an action
-   takes the elements of a moved list as a slice (`seq.items`), since writing the list out makes an object for each
-   element under a distance. An index, a length and a cast to `[]_` do not write it out. Stage 4 defines the logical
-   count.
+   visits a moved list, since each element that it reads under a distance is an object. An index, a length and a cast
+   to `[]_` make none for the other elements. Stage 4 defines the logical count.
 4. **The units train.** In this order:
    - **Specification.** This covers:
      - element-wise occurrences, parts and spans in Compute Units and Cost;
@@ -759,8 +759,7 @@ train lands.
      Evaluations of Rules already defines value-free bodies, lines and projections, so this builds on it without
      changing it.
    - **Lowering and kept results** on the engine closure backend, both VMs and generated Go, with the bytecode.
-     Generated actions and the Exec IR operations read a chunked argument through the accessors and no longer
-     materialize it. The
+     The
      bytecode specification, the next instruction-set version, `SPANS` and `SPANJOIN`, and the load-time rules V1 to V5
      change in this commit and not with the rest of the specification. The tests of the repository tie the bytecode
      specification to the runtime: its instruction-set version, its action-code table and its Flow table must match
