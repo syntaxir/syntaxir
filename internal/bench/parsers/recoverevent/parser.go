@@ -15,6 +15,8 @@ import (
 
 // Parse parses the whole input with the rule doc. Options select position units, depth, cancellation and compute limits.
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
+//
+// Parse has no fast tier: #recover in rule line is outside its subset.
 func Parse(input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
 	return rt.RunParse(rules[0], input, opts)
 }
@@ -187,6 +189,8 @@ func (a *tslabs) MemoryBytes() uint64 {
 // from errors, the result is returned together with SyntaxErrors; an Error node where a struct
 // type is expected becomes nil.
 // It builds the values directly, without the nodes Parse returns.
+//
+// ParseValue has no fast tier: #recover in rule line is outside its subset.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.TNode[types.Tuple1[*types.TNode[[]any]]], error) {
 	a := &tslabs{}
 	return rt.TParse(trules[0], input, opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return conv0(a, v) })

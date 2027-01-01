@@ -14,7 +14,16 @@ import (
 // Parse parses the whole input with the rule main. Options select position units, depth, cancellation and compute limits.
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
 func Parse(input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
-	return rt.RunParse(rules[0], input, opts)
+	o, err := rt.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		return sxirvalue.Node{}, err
+	}
+	if p, ok := rt.StartFast(rules[0], input, o); ok {
+		if n, err, done := rt.FinishFastNode(p, fastN0); done {
+			return n, err
+		}
+	}
+	return rt.RunParseResolved(rules[0], input, o)
 }
 
 // ParseReader is Parse of the input that r yields until its end, read as the parse demands it. It
@@ -290,6 +299,182 @@ func r1(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.Env = prevEnv
 	return v, ok
+}
+
+func fastN0(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x2, x4, x6, size, x13, x1a, x4a, x6a, x13a int
+	var v7, v11, v14, v15, v16, body, end_v *rt.StoredNode
+	var ok bool
+	x1, x2, x1a = pos, len(p.KidStack), adj
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x4, x4a = pos, adj
+		x6, x6a = pos, adj
+		if !(pos < len(src) && src[pos] == 91) && p.Depth <= p.MaxDepth {
+			p.Pos = pos
+			p.SkipUnits(1)
+			goto L9
+		}
+		if v11, pos, adj, ok = fastN1(p, pos, adj); !ok {
+			goto L10
+		}
+		v7 = v11
+		goto L8
+	L10:
+		pos, adj = x6, x6a
+	L9:
+		if pos < len(src) && src[pos] < 0x80 {
+			_, size, ok = rune(src[pos]), 1, true
+		} else {
+			_, size, ok = p.FastPeekValid(pos)
+		}
+		if !ok {
+			goto L12
+		}
+		x13, x13a = pos, adj
+		pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		adj += (size - 1) &^ p.WideMask
+		v14 = p.NewTerminalOrdinary(int32(x13-x13a), int32(pos-adj), src[x13:pos], rt.FlagTerminal)
+		v7 = v14
+		goto L8
+	L12:
+		pos, adj = x6, x6a
+		goto L5
+	L8:
+		v15 = v7
+		p.KidStack = append(p.KidStack, v15)
+		if pos == x4 {
+			break
+		}
+		continue
+	L5:
+		pos, adj = x4, x4a
+		break
+	}
+	v16 = p.NewBranchOrdinary(rt.ListKind, int32(x1-x1a), int32(pos-adj), p.Kids(x2), rt.FlagOwn)
+	body = v16
+	goto matched
+matched:
+	end_v = body
+	end_v = p.FinishScope(rules[0], end_v)
+	return end_v, pos, adj, true
+}
+
+func fastN1(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x3, x5, x6, x8, x9, x11, x35, x16, x18, size, x20, x28, x32, x1a, x3a, x5a, x9a, x11a, x16a, x18a, x20a, x28a, x32a int
+	var x2, x17 []*rt.StoredNode
+	var ok, x25 bool
+	var v4, v12, v19, v21, v22, v23, v29, v30, v31, v33, v34, body, end_v *rt.StoredNode
+	var x24 rune
+	x1, x1a = pos, adj
+	x2 = p.Nodes(3)[:0]
+	x3, x3a = pos, adj
+	if pos < len(src) && src[pos] == 91 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	v4 = p.NewTerminalOrdinary(int32(x3-x3a), int32(pos-adj), "[", rt.FlagTerminal)
+	x2 = append(x2, v4)
+	x5, x6, x5a = pos, len(p.KidStack), adj
+	for x8 = 0; x8 < 1000000; x8++ {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x9, x9a = pos, adj
+		x11, x11a = pos, adj
+		if !(pos < len(src) && src[pos] == 92) && p.Depth <= p.MaxDepth {
+			goto L14
+		}
+		x16, x16a = pos, adj
+		x17 = p.Nodes(2)[:0]
+		x18, x18a = pos, adj
+		if pos < len(src) && src[pos] == 92 {
+			pos++
+			p.Units += 1
+		} else {
+			goto L15
+		}
+		v19 = p.NewTerminalOrdinary(int32(x18-x18a), int32(pos-adj), "\\", rt.FlagTerminal)
+		x17 = append(x17, v19)
+		if pos < len(src) && src[pos] < 0x80 {
+			_, size, ok = rune(src[pos]), 1, true
+		} else {
+			_, size, ok = p.FastPeekValid(pos)
+		}
+		if !ok {
+			goto L15
+		}
+		x20, x20a = pos, adj
+		pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		adj += (size - 1) &^ p.WideMask
+		v21 = p.NewTerminalOrdinary(int32(x20-x20a), int32(pos-adj), src[x20:pos], rt.FlagTerminal)
+		x17 = append(x17, v21)
+		v22 = p.NewBranchOrdinary(rt.SeqKind, int32(x16-x16a), int32(pos-adj), x17, 0)
+		p.Pos = pos
+		v23, _ = p.ShapeSingle(sh4, v22, x11)
+		v12 = v23
+		goto L13
+	L15:
+		pos, adj = x11, x11a
+	L14:
+		if pos < len(src) && src[pos] < 0x80 {
+			x24, x35, x25 = rune(src[pos]), 1, true
+		} else {
+			x24, x35, x25 = p.FastPeekValid(pos)
+		}
+		if !(x25 && (!(x24 == 93 || x24 == 92 || x24 == 10))) && p.Depth <= p.MaxDepth {
+			goto L26
+		}
+		x28, x28a = pos, adj
+		pos += x35
+		p.Units += uint64(1 + (x35-1)&p.WideMask)
+		adj += (x35 - 1) &^ p.WideMask
+		v29 = p.NewTerminalOrdinary(int32(x28-x28a), int32(pos-adj), src[x28:pos], rt.FlagTerminal)
+		v12 = v29
+		goto L13
+	L26:
+		goto L10
+	L13:
+		v30 = v12
+		p.KidStack = append(p.KidStack, v30)
+		if pos == x9 {
+			break
+		}
+		continue
+	L10:
+		pos, adj = x9, x9a
+		break
+	}
+	v31 = p.NewBranchOrdinary(rt.ListKind, int32(x5-x5a), int32(pos-adj), p.Kids(x6), 0)
+	x2 = append(x2, v31)
+	x32, x32a = pos, adj
+	if pos < len(src) && src[pos] == 93 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	v33 = p.NewTerminalOrdinary(int32(x32-x32a), int32(pos-adj), "]", rt.FlagTerminal)
+	x2 = append(x2, v33)
+	v34 = p.NewBranchOrdinary(rt.SeqKind, int32(x1-x1a), int32(pos-adj), x2, rt.FlagOwn)
+	body = v34
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_v = body
+	end_v = p.FinishScope(rules[1], end_v)
+	return end_v, pos, adj, true
 }
 
 const _ = rt.Protocol139

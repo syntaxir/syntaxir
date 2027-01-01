@@ -16,7 +16,16 @@ import (
 // Parse parses the whole input with the rule main. Options select position units, depth, cancellation and compute limits.
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
 func Parse(input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
-	return rt.RunParse(rules[0], input, opts)
+	o, err := rt.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		return sxirvalue.Node{}, err
+	}
+	if p, ok := rt.StartFast(rules[0], input, o); ok {
+		if n, err, done := rt.FinishFastNode(p, fastN0); done {
+			return n, err
+		}
+	}
+	return rt.RunParseResolved(rules[0], input, o)
 }
 
 // ParseReader is Parse of the input that r yields until its end, read as the parse demands it. It
@@ -39,7 +48,16 @@ func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (
 // syntax errors Parse would return (SyntaxErrors for errors recovered with #recover). Actions needed by
 // predicates are evaluated and can report runtime errors; other actions are skipped.
 func Recognize(input string, opts ...sxirruntime.ParseOption) error {
-	_, err := rt.RunParse(recRules[0], input, opts)
+	o, err := rt.ResolveOptions(sxirRecGrammar, opts)
+	if err != nil {
+		return err
+	}
+	if p, ok := rt.StartFast(recRules[0], input, o); ok {
+		if err, done := rt.FinishFast(p, fast0); done {
+			return err
+		}
+	}
+	_, err = rt.RunParseResolved(recRules[0], input, o)
 	return err
 }
 
@@ -232,8 +250,19 @@ func (a *tslabs) MemoryBytes() uint64 {
 // type is expected becomes nil.
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.Doc, error) {
+	o, err := rt.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		var zero *types.Doc
+		return zero, err
+	}
+	if p, ok := rt.TStartFast(trules[0], input, o); ok {
+		a := &tslabs{}
+		if v, err, done := rt.TFinishFast(p, a, fastTyped0Boxed, func(v any) *types.Doc { a.result = true; return rt.TAs[*types.Doc](v) }); done {
+			return v, err
+		}
+	}
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) *types.Doc { a.result = true; return rt.TAs[*types.Doc](v) })
+	return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.Doc { a.result = true; return rt.TAs[*types.Doc](v) })
 }
 
 // ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
@@ -317,18 +346,19 @@ var rulesExtras = [...]ruleExtra{}
 var structKind10 = rt.StructKind("Doc", "Lines")
 var structKind12 = rt.StructKind("Line", "N", "Total", "Long", "Longest", "Wide")
 var scope14 = []string{"s"}
+var scope16 = []string{"s"}
 
 var sxirStructs = [][]string{
 	{"Doc", "Lines", "l"},
 	{"Line", "N", "i", "Total", "i", "Long", "i", "Longest", "s", "Wide", "b"},
 }
 
-var sh17 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: true}
-var sh18 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh18 = rt.Shaper{Elems: true, K: 1, Mode: 2, Tuple: true, Shared: false, Own: true}
+var sh19 = rt.Shaper{Elems: true, K: 3, Mode: 2, Tuple: true, Shared: false, Own: true}
 
 var recRulesSpec = [...]ruleSpec{
-	{"main", &sh17, rt.RuleNovalue, 0, 0, 0},
-	{"line", &sh18, rt.RuleNovalue, 0, 0, 0},
+	{"main", &sh18, rt.RuleNovalue, 0, 0, 0},
+	{"line", &sh19, rt.RuleNovalue, 0, 0, 0},
 	{"word", &sh9, rt.RuleNovalue, 0, 0, 0},
 }
 
@@ -338,7 +368,10 @@ var recRulesStrs = [...][]string{
 
 var recRulesExtras = [...]ruleExtra{}
 
-var scope19 = []string{"s"}
+const enter20 = "\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\000\000\000\000\000\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002"
+
+var scope21 = []string{"s"}
+var scope22 = []string{"s"}
 
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
@@ -355,7 +388,7 @@ func init() {
 	}
 	recRules = rt.NewRules(recRulesSpec[:], recRulesStrs[:], recRulesExtras[:])
 	sxirRecGrammar.SetRules(recRules, 0)
-	recRules[0].Body = e16
+	recRules[0].Body = e17
 	sxirGrammar.Starts = []string{"main"}
 	sxirGrammar.DefaultStart = "main"
 	sxirRecGrammar.Share(sxirGrammar)
@@ -812,7 +845,454 @@ func e15(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start i
 	return v
 }
 
-func e16(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
+func fastN0(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x2, x3, x5, start, starta, x2a, x5a int
+	var ok bool
+	var v7, v8, v9, end_v, end_x1, cap0 *rt.StoredNode
+	var c *rt.ActCtx
+	start, starta = pos, adj
+	x2, x3, x2a = pos, len(p.KidStack), adj
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x5, x5a = pos, adj
+		if v7, pos, adj, ok = fastN1(p, pos, adj); !ok {
+			goto L6
+		}
+		v8 = v7
+		p.KidStack = append(p.KidStack, v8)
+		if pos == x5 {
+			break
+		}
+		continue
+	L6:
+		pos, adj = x5, x5a
+		break
+	}
+	v9 = p.NewBranchOrdinary(rt.ListKind, int32(x2-x2a), int32(pos-adj), p.Kids(x3), 0)
+	cap0 = v9
+	if pos != len(src) {
+		goto fail
+	}
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_x1 = cap0
+	c = p.LineCtx(int32(start-starta), int32(pos-adj))
+	{
+		var tr *rt.StoredNode
+		{
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberValue, rt.UnboxNode(end_x1), "Value", "Value")
+			if tf1 != nil {
+				c.RuleFailed(rules[0], tf1)
+			}
+			tn2 := p.FastStruct(structKind10, int32(start-starta), int32(pos-adj), tv1)
+			tr = tn2
+		}
+		end_v = tr
+	}
+	c.DropCreated()
+	return end_v, pos, adj, true
+}
+
+func fastN1(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x2, x3, x5, x6, start, starta, x2a, x6a int
+	var x4, ok, h1 bool
+	var v8, v9, v10, end_v, end_x1, cap0 *rt.StoredNode
+	var c *rt.ActCtx
+	var h2 []*rt.StoredNode
+	start, starta = pos, adj
+	x2, x3, x2a = pos, len(p.KidStack), adj
+	p.Pos = pos
+	x4 = p.RunHot(1)
+	if x4 {
+		p.Pos = pos
+		p.RunBegin(1, true, false)
+	}
+	x5 = 0
+	for {
+		if x4 {
+			if x5 >= 1 {
+				p.Pos = pos
+				h1 = p.SkipHit()
+				if p.Pos != pos {
+					pos, adj = p.FastMoved()
+				}
+				if h1 {
+					break
+				}
+			}
+			p.Pos = pos
+			p.SkipVisit()
+		}
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x6, x6a = pos, adj
+		if v8, pos, adj, ok = fastN2(p, pos, adj); !ok {
+			goto L7
+		}
+		v9 = v8
+		x5++
+		if x4 {
+			p.SkipValue(v9)
+		} else {
+			p.KidStack = append(p.KidStack, v9)
+		}
+		if pos == x6 {
+			break
+		}
+		continue
+	L7:
+		pos, adj = x6, x6a
+		break
+	}
+	if x5 < 1 {
+		if x4 {
+			p.Pos = pos
+			p.SkipEnd()
+		} else {
+			p.DropKids(x3)
+		}
+		goto fail
+	}
+	if x4 {
+		p.Pos = pos
+		h2 = p.SkipKids()
+		v10 = p.NewBranchOrdinary(rt.ListKind, int32(x2-x2a), int32(pos-adj), h2, 0)
+	} else {
+		if pos-x2 >= rt.RunHotSpan {
+			p.Pos = pos
+			p.RunWalked(1, x2)
+		}
+		v10 = p.NewBranchOrdinary(rt.ListKind, int32(x2-x2a), int32(pos-adj), p.Kids(x3), 0)
+	}
+	cap0 = v10
+	if pos < len(src) && src[pos] == 59 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	if pos < len(src) && src[pos] == 10 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_x1 = cap0
+	c = p.LineCtx(int32(start-starta), int32(pos-adj))
+	{
+		var tr *rt.StoredNode
+		{
+			tv1, tf1 := c.P.ActionLength(rt.UnboxNode(end_x1))
+			if tf1 != nil {
+				c.RuleFailed(rules[1], tf1)
+			}
+			tm2 := len(c.P.KidStack)
+			ti3, tf3 := c.P.ActionItems("map", rt.UnboxNode(end_x1))
+			if tf3 != nil {
+				c.RuleFailed(rules[1], tf3)
+			}
+			tj4 := 0
+			for ; tj4 < ti3.Size(); tj4++ {
+				c.P.Units++
+				te6 := c.P.ActionElem(ti3, tj4)
+				tp7 := rt.UnboxNode(te6)
+				tbs8, tbe8 := c.P.ActionEnter(c, te6)
+				tv9, tf9 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp7), "$s", "s")
+				if tf9 != nil {
+					c.RuleFailed(rules[1], tf9)
+				}
+				ts10, tf10 := c.P.ActionText(tv9)
+				if tf10 != nil {
+					c.RuleFailed(rules[1], tf10)
+				}
+				tv11, tf11 := c.P.ActionLength(any(ts10))
+				if tf11 != nil {
+					c.RuleFailed(rules[1], tf11)
+				}
+				tv12 := tv11
+				tf13 := c.P.ActionPush(c, "map", tv12)
+				if tf13 != nil {
+					c.RuleFailed(rules[1], tf13)
+				}
+				c.ActionSetSpan(tbs8, tbe8)
+			}
+			tk14 := c.P.Kids(tm2)
+			tn15 := c.P.ActionHullLogical(c, false, tk14)
+			ti16, tf16 := c.P.ActionItems("foldl", any(tn15))
+			if tf16 != nil {
+				c.RuleFailed(rules[1], tf16)
+			}
+			ta17 := any(0)
+			tj18 := 0
+			for ; tj18 < ti16.Size(); tj18++ {
+				c.P.Units++
+				tp20 := ta17
+				tp21 := rt.UnboxNode(c.P.ActionElem(ti16, tj18))
+				tv22, tf22 := c.P.ActionBinary(rt.OpAdd, rt.UnboxValue(tp20), rt.UnboxValue(tp21))
+				if tf22 != nil {
+					c.RuleFailed(rules[1], tf22)
+				}
+				tv23 := tv22
+				ta17 = tv23
+			}
+			tm24 := len(c.P.KidStack)
+			ti25, tf25 := c.P.ActionItems("map", rt.UnboxNode(end_x1))
+			if tf25 != nil {
+				c.RuleFailed(rules[1], tf25)
+			}
+			tj26 := 0
+			for ; tj26 < ti25.Size(); tj26++ {
+				c.P.Units++
+				te28 := c.P.ActionElem(ti25, tj26)
+				tp29 := rt.UnboxNode(te28)
+				tbs30, tbe30 := c.P.ActionEnter(c, te28)
+				tv31, tf31 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp29), "$s", "s")
+				if tf31 != nil {
+					c.RuleFailed(rules[1], tf31)
+				}
+				ts32, tf32 := c.P.ActionText(tv31)
+				if tf32 != nil {
+					c.RuleFailed(rules[1], tf32)
+				}
+				tv33, tf33 := c.P.ActionLength(any(ts32))
+				if tf33 != nil {
+					c.RuleFailed(rules[1], tf33)
+				}
+				tv34 := tv33
+				tf35 := c.P.ActionPush(c, "map", tv34)
+				if tf35 != nil {
+					c.RuleFailed(rules[1], tf35)
+				}
+				c.ActionSetSpan(tbs30, tbe30)
+			}
+			tk36 := c.P.Kids(tm24)
+			tn37 := c.P.ActionHullLogical(c, false, tk36)
+			tm38 := len(c.P.KidStack)
+			ti39, tf39 := c.P.ActionItems("filter", any(tn37))
+			if tf39 != nil {
+				c.RuleFailed(rules[1], tf39)
+			}
+			tj40 := 0
+			for ; tj40 < ti39.Size(); tj40++ {
+				c.P.Units++
+				te42 := c.P.ActionElem(ti39, tj40)
+				tp43 := rt.UnboxNode(te42)
+				tbs44, tbe44 := c.P.ActionEnter(c, te42)
+				tv45, tf45 := c.P.ActionBinary(rt.OpGt, rt.UnboxValue(tp43), any(3))
+				if tf45 != nil {
+					c.RuleFailed(rules[1], tf45)
+				}
+				tv46 := tv45
+				tb47, tf47 := c.P.ActionFilterKeep(tv46)
+				if tf47 != nil {
+					c.RuleFailed(rules[1], tf47)
+				}
+				if tb47 {
+					c.P.KidStack = append(c.P.KidStack, te42)
+				}
+				c.ActionSetSpan(tbs44, tbe44)
+			}
+			tk48 := c.P.Kids(tm38)
+			tn49 := c.P.ActionHullLogical(c, false, tk48)
+			tv50, tf50 := c.P.ActionLength(any(tn49))
+			if tf50 != nil {
+				c.RuleFailed(rules[1], tf50)
+			}
+			tm51 := len(c.P.KidStack)
+			ti52, tf52 := c.P.ActionItems("map", rt.UnboxNode(end_x1))
+			if tf52 != nil {
+				c.RuleFailed(rules[1], tf52)
+			}
+			tj53 := 0
+			for ; tj53 < ti52.Size(); tj53++ {
+				c.P.Units++
+				te55 := c.P.ActionElem(ti52, tj53)
+				tp56 := rt.UnboxNode(te55)
+				tbs57, tbe57 := c.P.ActionEnter(c, te55)
+				tv58, tf58 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp56), "$s", "s")
+				if tf58 != nil {
+					c.RuleFailed(rules[1], tf58)
+				}
+				ts59, tf59 := c.P.ActionText(tv58)
+				if tf59 != nil {
+					c.RuleFailed(rules[1], tf59)
+				}
+				tv60 := any(ts59)
+				tf61 := c.P.ActionPush(c, "map", tv60)
+				if tf61 != nil {
+					c.RuleFailed(rules[1], tf61)
+				}
+				c.ActionSetSpan(tbs57, tbe57)
+			}
+			tk62 := c.P.Kids(tm51)
+			tn63 := c.P.ActionHullLogical(c, false, tk62)
+			ti64, tf64 := c.P.ActionItems("foldl", any(tn63))
+			if tf64 != nil {
+				c.RuleFailed(rules[1], tf64)
+			}
+			ta65 := any("")
+			tj66 := 0
+			for ; tj66 < ti64.Size(); tj66++ {
+				c.P.Units++
+				tp68 := ta65
+				tp69 := rt.UnboxNode(c.P.ActionElem(ti64, tj66))
+				tv70, tf70 := c.P.ActionBinary(rt.OpAdd, rt.UnboxValue(tp68), rt.UnboxValue(tp69))
+				if tf70 != nil {
+					c.RuleFailed(rules[1], tf70)
+				}
+				tv71 := tv70
+				ta65 = tv71
+			}
+			tm72 := len(c.P.KidStack)
+			ti73, tf73 := c.P.ActionItems("map", rt.UnboxNode(end_x1))
+			if tf73 != nil {
+				c.RuleFailed(rules[1], tf73)
+			}
+			tj74 := 0
+			for ; tj74 < ti73.Size(); tj74++ {
+				c.P.Units++
+				te76 := c.P.ActionElem(ti73, tj74)
+				tp77 := rt.UnboxNode(te76)
+				tbs78, tbe78 := c.P.ActionEnter(c, te76)
+				tv79, tf79 := c.P.ActionMember(c, rt.MemberCapture, rt.UnboxValue(tp77), "$s", "s")
+				if tf79 != nil {
+					c.RuleFailed(rules[1], tf79)
+				}
+				ts80, tf80 := c.P.ActionText(tv79)
+				if tf80 != nil {
+					c.RuleFailed(rules[1], tf80)
+				}
+				tv81, tf81 := c.P.ActionLength(any(ts80))
+				if tf81 != nil {
+					c.RuleFailed(rules[1], tf81)
+				}
+				tv82 := tv81
+				tf83 := c.P.ActionPush(c, "map", tv82)
+				if tf83 != nil {
+					c.RuleFailed(rules[1], tf83)
+				}
+				c.ActionSetSpan(tbs78, tbe78)
+			}
+			tk84 := c.P.Kids(tm72)
+			tn85 := c.P.ActionHullLogical(c, false, tk84)
+			ti86, tf86 := c.P.ActionItems("foldl", any(tn85))
+			if tf86 != nil {
+				c.RuleFailed(rules[1], tf86)
+			}
+			ta87 := any(0)
+			tj88 := 0
+			for ; tj88 < ti86.Size(); tj88++ {
+				c.P.Units++
+				tp90 := ta87
+				tp91 := rt.UnboxNode(c.P.ActionElem(ti86, tj88))
+				tv92, tf92 := c.P.ActionBinary(rt.OpAdd, rt.UnboxValue(tp90), rt.UnboxValue(tp91))
+				if tf92 != nil {
+					c.RuleFailed(rules[1], tf92)
+				}
+				tv93 := tv92
+				ta87 = tv93
+			}
+			tv94, tf94 := c.P.ActionBinary(rt.OpGt, ta87, any(20))
+			if tf94 != nil {
+				c.RuleFailed(rules[1], tf94)
+			}
+			tn95 := p.FastStruct(structKind12, int32(start-starta), int32(pos-adj), tv1, ta17, tv50, ta65, tv94)
+			tr = tn95
+		}
+		end_v = tr
+	}
+	return end_v, pos, adj, true
+}
+
+func fastN2(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x4, x5, x6, x7, size, x9, x13, start, starta, x1a, x4a, x7a, x9a, x13a int
+	var x2, h1 []*rt.StoredNode
+	var ch rune
+	var ok bool
+	var v10, v11, v12, v14, v15, body, end_v, cap0 *rt.StoredNode
+	start, starta = pos, adj
+	x1, x1a = pos, adj
+	x2 = p.Nodes(2)[:0]
+	x4, x6, x5, x4a = pos, len(p.KidStack), 0, adj
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x7, x7a = pos, adj
+		if pos < len(src) && src[pos] < 0x80 {
+			ch, size, ok = rune(src[pos]), 1, true
+		} else {
+			ch, size, ok = p.FastPeekValid(pos)
+		}
+		if !ok || !(ch >= 97 && ch <= 122) {
+			goto L8
+		}
+		x9, x9a = pos, adj
+		pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		adj += (size - 1) &^ p.WideMask
+		v10 = p.NewTerminalOrdinary(int32(x9-x9a), int32(pos-adj), src[x9:pos], rt.FlagTerminal)
+		v11 = v10
+		p.KidStack = append(p.KidStack, v11)
+		x5++
+		if x5 == 16 {
+			p.Pos = pos
+			x5 = p.ScanReach(3, x4, x5)
+			if p.Pos != pos {
+				pos, adj = p.FastMoved()
+			}
+		}
+		continue
+	L8:
+		pos, adj = x7, x7a
+		break
+	}
+	if x5 < 1 {
+		p.DropKids(x6)
+		goto fail
+	}
+	p.Pos = pos
+	h1 = p.ScanKids(3, x4, x6, x5)
+	v12 = p.NewBranchOrdinary(rt.ListKind, int32(x4-x4a), int32(pos-adj), h1, 0)
+	cap0 = v12
+	x2 = append(x2, v12)
+	x13, x13a = pos, adj
+	if pos < len(src) && src[pos] == 32 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	v14 = p.NewTerminalOrdinary(int32(x13-x13a), int32(pos-adj), " ", rt.FlagTerminal)
+	x2 = append(x2, v14)
+	v15 = p.NewBranchOrdinary(rt.SeqKind, int32(x1-x1a), int32(pos-adj), x2, rt.FlagOwn)
+	body = v15
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_v = body
+	end_v = p.FastAttach(end_v, scope16, int32(start-starta), int32(pos-adj), true, cap0)
+	end_v = p.FinishScope(rules[2], end_v)
+	return end_v, pos, adj, true
+}
+
+func e17(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x2 int
 	var ok bool
@@ -968,6 +1448,167 @@ fail:
 	return nil, false
 }
 
+func fast0(p *rt.Parser, pos int) (int, bool) {
+	p.Units++
+	src := p.Src
+	var x2 int
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x2 = pos
+		{
+			p.Units++
+			var x1, ok bool
+			var x2, x3, x4 int
+			x2 = pos
+			p.Pos = pos
+			x1 = p.RunHot(1)
+			if x1 {
+				p.Pos = pos
+				p.RunBegin(1, false, false)
+			}
+			x3 = 0
+			for {
+				if x1 {
+					if x3 >= 1 {
+						p.Pos = pos
+						h1 := p.SkipHit()
+						pos = p.Pos
+						if h1 {
+							break
+						}
+					}
+					p.Pos = pos
+					p.SkipVisit()
+				}
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+				x4 = pos
+				{
+					p.Units++
+					var x1, x2 int
+					var ok bool
+					x1 = pos
+					x2 = 0
+					for {
+						if p.Units > p.UnitsCheck {
+							p.PollUnits()
+						}
+						if pos < len(src) && enter20[src[pos]] == 1 {
+							run := src[pos:]
+							if left := p.UnitsCheck - p.Units; left < uint64(len(run)) {
+								run = run[:left]
+							}
+							if left := 15 - x2; left >= 0 && left < len(run) {
+								run = run[:left]
+							}
+							n := 0
+							for n < len(run) && enter20[run[n]] == 1 {
+								n++
+							}
+							pos += n
+							p.Units += uint64(n)
+							x2 += n
+							if n < len(run) {
+								break
+							}
+						}
+						if pos >= len(src) || !(src[pos] >= 97 && src[pos] <= 122) {
+							break
+						}
+						pos++
+						p.Units++
+						x2++
+						if x2 == 16 {
+							p.Pos = pos
+							x2 = p.ScanReach(2, x1, x2)
+							pos = p.Pos
+						}
+					}
+					if 15 < x2 {
+						p.Pos = pos
+						p.ScanEnd(2, x1, x2)
+					}
+					if x2 < 1 {
+						goto fail_5
+					}
+					if pos < len(src) && src[pos] == 32 {
+						pos++
+						p.Units += 1
+					} else if p.UntrackedInPlace {
+						goto fail_5
+					} else if pos, ok = p.FastLiteral(lit5, pos, false); !ok {
+						goto fail_5
+					}
+					goto matched_2
+				fail_5:
+				}
+				goto L5
+			matched_2:
+				x3++
+				if pos == x4 {
+					break
+				}
+				continue
+			L5:
+				pos = x4
+				break
+			}
+			if x3 < 1 {
+				if x1 {
+					p.Pos = pos
+					p.SkipEnd()
+				}
+				goto fail_3
+			}
+			if x1 {
+				p.Pos = pos
+				p.SkipEnd()
+			} else {
+				p.Pos = pos
+				if p.Pos-x2 >= rt.RunHotSpan {
+					p.RunWalked(1, x2)
+				}
+			}
+			if pos < len(src) && src[pos] == 59 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto fail_3
+			} else if pos, ok = p.FastLiteral(lit2, pos, false); !ok {
+				goto fail_3
+			}
+			if pos < len(src) && src[pos] == 10 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto fail_3
+			} else if pos, ok = p.FastLiteral(lit3, pos, false); !ok {
+				goto fail_3
+			}
+			goto matched
+		fail_3:
+		}
+		goto L3
+	matched:
+		if pos == x2 {
+			break
+		}
+		continue
+	L3:
+		pos = x2
+		break
+	}
+	if pos != len(src) {
+		goto fail
+	}
+	return pos, true
+fail:
+	return pos, false
+}
+
 var trules []*rt.TRule
 
 func u0Boxed(p *rt.TParser) (any, bool) {
@@ -1023,12 +1664,12 @@ func i0(p *rt.TParser) (*types.Doc, bool) {
 		goto fail
 	}
 	{
-		var tr2 *types.Doc
+		var tr4 *types.Doc
 		{
 			tp_ls := lr3
-			tr2 = tnew_s1_Doc(p, p.At(start), ls1.convList0Stack.Take(rt.AllocSlice(&ls1.convList0Chunk, tp_ls.Len()), tp_ls.Start), p.At(p.Pos))
+			tr4 = tnew_s1_Doc(p, p.At(start), ls1.convList0Stack.Take(rt.AllocSlice(&ls1.convList0Chunk, tp_ls.Len()), tp_ls.Start), p.At(p.Pos))
 		}
-		v = tr2
+		v = tr4
 	}
 	ls1.convList0Stack.CutHeld(p, lm2)
 	return v, true
@@ -1129,7 +1770,7 @@ func i1(p *rt.TParser) (*types.Line, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "line"
 	{
-		var tr3 *types.Line
+		var tr5 *types.Line
 		{
 			tv1, tf1 := c.P.ActionLength(k1)
 			if tf1 != nil {
@@ -1345,9 +1986,9 @@ func i1(p *rt.TParser) (*types.Line, bool) {
 			if tf94 != nil {
 				c.ActionRaise(tf94)
 			}
-			tr3 = tnewc_Line(c, tv1, ta17, tv50, ta65, tv94)
+			tr5 = tnewc_Line(c, tv1, ta17, tv50, ta65, tv94)
 		}
-		v = tr3
+		v = tr5
 	}
 	return v, true
 fail:
@@ -1425,13 +2066,452 @@ func i2(p *rt.TParser) (any, bool) {
 	x2 = append(x2, v15)
 	v16 = p.NewNodeOrdinary("tuple", x1, p.Pos, x2, true)
 	v = v16
-	v = p.AttachCaptures(v, scope19, []any{k3}, start, p.Pos, true)
+	v = p.AttachCaptures(v, scope21, []any{k3}, start, p.Pos, true)
 	if n := rt.AsTval(v); n != nil {
 		n.TSetFresh(false)
 	}
 	return v, true
 fail:
 	return nil, false
+}
+
+func fastTyped0(p *rt.TParser, pos int) (*types.Doc, int, bool) {
+	p.Units++
+	src := p.Src
+	var start, x6, lm2 int
+	var v *types.Doc
+	var v8, from1 *types.Line
+	var ls1 *tslabs
+	var lr3 rt.StackRange
+	start = pos
+	ls1 = p.Ext.(*tslabs)
+	lm2 = ls1.convList0Stack.Len()
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x6 = pos
+		{
+			p.Units++
+			var start, x3, x4, x6, x7 int
+			var v *types.Line
+			var c *rt.TActCtx
+			var k1, v9, v10, v11, from2 any
+			var x5, ok bool
+			start = pos
+			x3, x4 = pos, len(p.KidStack)
+			p.Pos = pos
+			x5 = p.RunHot(1)
+			if x5 {
+				p.Pos = pos
+				p.RunBegin(1, true, false)
+			}
+			x6 = 0
+			for {
+				if x5 {
+					if x6 >= 1 {
+						p.Pos = pos
+						if p.SkipHit() {
+							pos = p.Pos
+							break
+						}
+						pos = p.Pos
+					}
+					p.Pos = pos
+					p.SkipVisit()
+				}
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+				x7 = pos
+				{
+					p.Units++
+					var start, x1, x5, x6, x7, x8, size, x10, x14 int
+					var v, k3, v11, v12, v13, v15, v16 any
+					var x2 []any
+					var ch rune
+					var ok bool
+					start = pos
+					x1 = pos
+					x2 = p.NewVals(2)[:0]
+					x5, x7, x6 = pos, len(p.KidStack), 0
+					for {
+						if p.Units > p.UnitsCheck {
+							p.PollUnits()
+						}
+						x8 = pos
+						if pos < len(src) && src[pos] < 0x80 {
+							ch, size, ok = rune(src[pos]), 1, true
+						} else {
+							ch, size, ok = p.FastPeek(pos)
+						}
+						if !ok || !(ch >= 97 && ch <= 122) {
+							goto L9
+						}
+						x10 = pos
+						pos += size
+						p.Units += uint64(1 + (size-1)&p.WideMask)
+						v11 = p.NewMatchOrdinary(x10, pos, p.Text(x10, pos), false)
+						v12 = v11
+						p.PushKid(v12)
+						x6++
+						if x6 == 16 {
+							p.Pos = pos
+							x6 = p.ScanReach(3, x5, x6)
+							pos = p.Pos
+						}
+						continue
+					L9:
+						pos = x8
+						break
+					}
+					if x6 < 1 {
+						p.DropKids(x7)
+						goto fail_5
+					}
+					p.Pos = pos
+					v13 = p.NewNodeOrdinary("list", x5, pos, p.ScanKids(3, x5, x7, x6), false)
+					k3 = v13
+					x2 = append(x2, v13)
+					x14 = pos
+					if pos < len(src) && src[pos] == 32 {
+						pos++
+						p.Units += 1
+					} else if p.UntrackedInPlace {
+						goto fail_5
+					} else if pos, ok = p.FastLiteral(lit5, pos, false); !ok {
+						goto fail_5
+					}
+					v15 = p.NewMatchOrdinary(x14, pos, " ", false)
+					x2 = append(x2, v15)
+					v16 = p.NewNodeOrdinary("tuple", x1, pos, x2, true)
+					v = v16
+					v = p.AttachCaptures(v, scope22, []any{k3}, start, pos, true)
+					if n := rt.AsTval(v); n != nil {
+						n.TSetFresh(false)
+					}
+					from2 = v
+					goto matched_2
+				fail_5:
+				}
+				goto L8
+			matched_2:
+				v9 = from2
+				v10 = v9
+				x6++
+				if x5 {
+					p.SkipValue(v10)
+				} else {
+					p.PushKid(v10)
+				}
+				if pos == x7 {
+					break
+				}
+				continue
+			L8:
+				pos = x7
+				break
+			}
+			if x6 < 1 {
+				if x5 {
+					p.Pos = pos
+					p.SkipEnd()
+				} else {
+					p.DropKids(x4)
+				}
+				goto fail_3
+			}
+			if x5 {
+				p.Pos = pos
+				v11 = p.NewNodeOrdinary("list", x3, pos, p.SkipKids(), false)
+			} else {
+				p.Pos = pos
+				if p.Pos-x3 >= rt.RunHotSpan {
+					p.RunWalked(1, x3)
+				}
+				v11 = p.NewNodeOrdinary("list", x3, pos, p.Kids(x4), false)
+			}
+			k1 = v11
+			if pos < len(src) && src[pos] == 59 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto fail_3
+			} else if pos, ok = p.FastLiteral(lit2, pos, false); !ok {
+				goto fail_3
+			}
+			if pos < len(src) && src[pos] == 10 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto fail_3
+			} else if pos, ok = p.FastLiteral(lit3, pos, false); !ok {
+				goto fail_3
+			}
+			c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: pos, Cbase: len(p.Created)})
+			p.Where = "line"
+			{
+				var tr6 *types.Line
+				{
+					tv1, tf1 := c.P.ActionLength(k1)
+					if tf1 != nil {
+						c.ActionRaise(tf1)
+					}
+					tm2 := len(c.P.KidStack)
+					ti3, tf3 := c.P.ActionItems("map", k1)
+					if tf3 != nil {
+						c.ActionRaise(tf3)
+					}
+					tj4 := 0
+					for ; tj4 < len(ti3); tj4++ {
+						c.P.Units++
+						te6 := ti3[tj4]
+						tp7 := (te6)
+						tbs8, tbe8 := c.P.ActionEnter(c, te6)
+						tv9, tf9 := c.P.ActionMember(c, rt.MemberCapture, (tp7), "$s", "s")
+						if tf9 != nil {
+							c.ActionRaise(tf9)
+						}
+						ts10, tf10 := c.P.ActionText(tv9)
+						if tf10 != nil {
+							c.ActionRaise(tf10)
+						}
+						tv11, tf11 := c.P.ActionLength(any(ts10))
+						if tf11 != nil {
+							c.ActionRaise(tf11)
+						}
+						tv12 := tv11
+						tf13 := c.P.ActionPush(c, "map", tv12)
+						if tf13 != nil {
+							c.ActionRaise(tf13)
+						}
+						c.ActionSetSpan(tbs8, tbe8)
+					}
+					tk14 := c.P.Kids(tm2)
+					tn15 := c.P.ActionHullLogical(c, false, tk14)
+					ti16, tf16 := c.P.ActionItems("foldl", any(tn15))
+					if tf16 != nil {
+						c.ActionRaise(tf16)
+					}
+					ta17 := any(0)
+					tj18 := 0
+					for ; tj18 < len(ti16); tj18++ {
+						c.P.Units++
+						tp20 := ta17
+						tp21 := (ti16[tj18])
+						tv22, tf22 := c.P.ActionBinary(rt.OpAdd, (tp20), (tp21))
+						if tf22 != nil {
+							c.ActionRaise(tf22)
+						}
+						tv23 := tv22
+						ta17 = tv23
+					}
+					tm24 := len(c.P.KidStack)
+					ti25, tf25 := c.P.ActionItems("map", k1)
+					if tf25 != nil {
+						c.ActionRaise(tf25)
+					}
+					tj26 := 0
+					for ; tj26 < len(ti25); tj26++ {
+						c.P.Units++
+						te28 := ti25[tj26]
+						tp29 := (te28)
+						tbs30, tbe30 := c.P.ActionEnter(c, te28)
+						tv31, tf31 := c.P.ActionMember(c, rt.MemberCapture, (tp29), "$s", "s")
+						if tf31 != nil {
+							c.ActionRaise(tf31)
+						}
+						ts32, tf32 := c.P.ActionText(tv31)
+						if tf32 != nil {
+							c.ActionRaise(tf32)
+						}
+						tv33, tf33 := c.P.ActionLength(any(ts32))
+						if tf33 != nil {
+							c.ActionRaise(tf33)
+						}
+						tv34 := tv33
+						tf35 := c.P.ActionPush(c, "map", tv34)
+						if tf35 != nil {
+							c.ActionRaise(tf35)
+						}
+						c.ActionSetSpan(tbs30, tbe30)
+					}
+					tk36 := c.P.Kids(tm24)
+					tn37 := c.P.ActionHullLogical(c, false, tk36)
+					tm38 := len(c.P.KidStack)
+					ti39, tf39 := c.P.ActionItems("filter", any(tn37))
+					if tf39 != nil {
+						c.ActionRaise(tf39)
+					}
+					tj40 := 0
+					for ; tj40 < len(ti39); tj40++ {
+						c.P.Units++
+						te42 := ti39[tj40]
+						tp43 := (te42)
+						tbs44, tbe44 := c.P.ActionEnter(c, te42)
+						tv45, tf45 := c.P.ActionBinary(rt.OpGt, (tp43), any(3))
+						if tf45 != nil {
+							c.ActionRaise(tf45)
+						}
+						tv46 := tv45
+						tb47, tf47 := c.P.ActionFilterKeep(tv46)
+						if tf47 != nil {
+							c.ActionRaise(tf47)
+						}
+						if tb47 {
+							c.P.KidStack = append(c.P.KidStack, te42)
+						}
+						c.ActionSetSpan(tbs44, tbe44)
+					}
+					tk48 := c.P.Kids(tm38)
+					tn49 := c.P.ActionHullLogical(c, false, tk48)
+					tv50, tf50 := c.P.ActionLength(any(tn49))
+					if tf50 != nil {
+						c.ActionRaise(tf50)
+					}
+					tm51 := len(c.P.KidStack)
+					ti52, tf52 := c.P.ActionItems("map", k1)
+					if tf52 != nil {
+						c.ActionRaise(tf52)
+					}
+					tj53 := 0
+					for ; tj53 < len(ti52); tj53++ {
+						c.P.Units++
+						te55 := ti52[tj53]
+						tp56 := (te55)
+						tbs57, tbe57 := c.P.ActionEnter(c, te55)
+						tv58, tf58 := c.P.ActionMember(c, rt.MemberCapture, (tp56), "$s", "s")
+						if tf58 != nil {
+							c.ActionRaise(tf58)
+						}
+						ts59, tf59 := c.P.ActionText(tv58)
+						if tf59 != nil {
+							c.ActionRaise(tf59)
+						}
+						tv60 := any(ts59)
+						tf61 := c.P.ActionPush(c, "map", tv60)
+						if tf61 != nil {
+							c.ActionRaise(tf61)
+						}
+						c.ActionSetSpan(tbs57, tbe57)
+					}
+					tk62 := c.P.Kids(tm51)
+					tn63 := c.P.ActionHullLogical(c, false, tk62)
+					ti64, tf64 := c.P.ActionItems("foldl", any(tn63))
+					if tf64 != nil {
+						c.ActionRaise(tf64)
+					}
+					ta65 := any("")
+					tj66 := 0
+					for ; tj66 < len(ti64); tj66++ {
+						c.P.Units++
+						tp68 := ta65
+						tp69 := (ti64[tj66])
+						tv70, tf70 := c.P.ActionBinary(rt.OpAdd, (tp68), (tp69))
+						if tf70 != nil {
+							c.ActionRaise(tf70)
+						}
+						tv71 := tv70
+						ta65 = tv71
+					}
+					tm72 := len(c.P.KidStack)
+					ti73, tf73 := c.P.ActionItems("map", k1)
+					if tf73 != nil {
+						c.ActionRaise(tf73)
+					}
+					tj74 := 0
+					for ; tj74 < len(ti73); tj74++ {
+						c.P.Units++
+						te76 := ti73[tj74]
+						tp77 := (te76)
+						tbs78, tbe78 := c.P.ActionEnter(c, te76)
+						tv79, tf79 := c.P.ActionMember(c, rt.MemberCapture, (tp77), "$s", "s")
+						if tf79 != nil {
+							c.ActionRaise(tf79)
+						}
+						ts80, tf80 := c.P.ActionText(tv79)
+						if tf80 != nil {
+							c.ActionRaise(tf80)
+						}
+						tv81, tf81 := c.P.ActionLength(any(ts80))
+						if tf81 != nil {
+							c.ActionRaise(tf81)
+						}
+						tv82 := tv81
+						tf83 := c.P.ActionPush(c, "map", tv82)
+						if tf83 != nil {
+							c.ActionRaise(tf83)
+						}
+						c.ActionSetSpan(tbs78, tbe78)
+					}
+					tk84 := c.P.Kids(tm72)
+					tn85 := c.P.ActionHullLogical(c, false, tk84)
+					ti86, tf86 := c.P.ActionItems("foldl", any(tn85))
+					if tf86 != nil {
+						c.ActionRaise(tf86)
+					}
+					ta87 := any(0)
+					tj88 := 0
+					for ; tj88 < len(ti86); tj88++ {
+						c.P.Units++
+						tp90 := ta87
+						tp91 := (ti86[tj88])
+						tv92, tf92 := c.P.ActionBinary(rt.OpAdd, (tp90), (tp91))
+						if tf92 != nil {
+							c.ActionRaise(tf92)
+						}
+						tv93 := tv92
+						ta87 = tv93
+					}
+					tv94, tf94 := c.P.ActionBinary(rt.OpGt, ta87, any(20))
+					if tf94 != nil {
+						c.ActionRaise(tf94)
+					}
+					tr6 = tnewc_Line(c, tv1, ta17, tv50, ta65, tv94)
+				}
+				v = tr6
+			}
+			from1 = v
+			goto matched
+		fail_3:
+		}
+		goto L7
+	matched:
+		v8 = from1
+		ls1.convList0Stack.Push(v8)
+		if pos == x6 {
+			break
+		}
+		continue
+	L7:
+		pos = x6
+		break
+	}
+	lr3 = rt.StackRange{Start: lm2, End: ls1.convList0Stack.Len()}
+	if pos != len(src) {
+		ls1.convList0Stack.CutHeld(p, lm2)
+		goto fail
+	}
+	{
+		var tr7 *types.Doc
+		{
+			tp_ls := lr3
+			tr7 = tnew_s1_Doc(p, p.At(start), ls1.convList0Stack.Take(rt.AllocSlice(&ls1.convList0Chunk, tp_ls.Len()), tp_ls.Start), p.At(pos))
+		}
+		v = tr7
+	}
+	ls1.convList0Stack.CutHeld(p, lm2)
+	return v, pos, true
+fail:
+	return nil, pos, false
+}
+
+func fastTyped0Boxed(p *rt.TParser, pos int) (any, int, bool) {
+	v, end, ok := fastTyped0(p, pos)
+	if !ok {
+		return nil, end, false
+	}
+	return v, end, true
 }
 
 const _ = types.SXIRSchema_1725152233c3da6d

@@ -16,7 +16,16 @@ import (
 // Parse parses the whole input with the rule doc. Options select position units, depth, cancellation and compute limits.
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
 func Parse(input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
-	return rt.RunParse(rules[0], input, opts)
+	o, err := rt.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		return sxirvalue.Node{}, err
+	}
+	if p, ok := rt.StartFast(rules[0], input, o); ok {
+		if n, err, done := rt.FinishFastNode(p, fastN0); done {
+			return n, err
+		}
+	}
+	return rt.RunParseResolved(rules[0], input, o)
 }
 
 // ParseReader is Parse of the input that r yields until its end, read as the parse demands it. It
@@ -193,8 +202,19 @@ func (a *tslabs) MemoryBytes() uint64 {
 // type is expected becomes nil.
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.TNode[types.Tuple1[*types.TNode[[]any]]], error) {
+	o, err := rt.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		var zero *types.TNode[types.Tuple1[*types.TNode[[]any]]]
+		return zero, err
+	}
+	if p, ok := rt.TStartFast(trules[0], input, o); ok {
+		a := &tslabs{}
+		if v, err, done := rt.TFinishFast(p, a, fastTyped0, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return conv0(a, v) }); done {
+			return v, err
+		}
+	}
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return conv0(a, v) })
+	return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.TNode[types.Tuple1[*types.TNode[[]any]]] { a.result = true; return conv0(a, v) })
 }
 
 // ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
@@ -589,6 +609,288 @@ func r4(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
+func fastN0(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x3, x4, x6, x8, x1a, x3a, x6a, x8a int
+	var x2 []*rt.StoredNode
+	var v9, v12, v14, v15, v16, v17, body, end_v *rt.StoredNode
+	var ok bool
+	x1, x1a = pos, adj
+	x2 = p.Nodes(1)[:0]
+	x3, x4, x3a = pos, len(p.KidStack), adj
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x6, x6a = pos, adj
+		x8, x8a = pos, adj
+		if v12, pos, adj, ok = fastN1(p, pos, adj); !ok {
+			goto L11
+		}
+		v9 = v12
+		goto L10
+	L11:
+		pos, adj = x8, x8a
+		if v14, pos, adj, ok = fastN2(p, pos, adj); !ok {
+			goto L13
+		}
+		v9 = v14
+		goto L10
+	L13:
+		pos, adj = x8, x8a
+		goto L7
+	L10:
+		v15 = v9
+		p.KidStack = append(p.KidStack, v15)
+		if pos == x6 {
+			break
+		}
+		continue
+	L7:
+		pos, adj = x6, x6a
+		break
+	}
+	v16 = p.NewBranchOrdinary(rt.ListKind, int32(x3-x3a), int32(pos-adj), p.Kids(x4), 0)
+	x2 = append(x2, v16)
+	if pos != len(src) {
+		goto fail
+	}
+	v17 = p.NewBranchOrdinary(rt.SeqKind, int32(x1-x1a), int32(pos-adj), x2, rt.FlagOwn)
+	body = v17
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_v = body
+	end_v = p.FinishScope(rules[0], end_v)
+	return end_v, pos, adj, true
+}
+
+func fastN1(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x5, x8, x14, x1a, x5a, x8a, x14a int
+	var v2, v7, v9, v10, v11, v15, body, end_v *rt.StoredNode
+	var x6 []*rt.StoredNode
+	var ok bool
+	x1, x1a = pos, adj
+	x5, x5a = pos, adj
+	x6 = p.Nodes(2)[:0]
+	if v7, pos, adj, ok = fastN3(p, pos, adj); !ok {
+		goto L4
+	}
+	x6 = append(x6, v7)
+	x8, x8a = pos, adj
+	if pos < len(src) && src[pos] == 33 {
+		pos++
+		p.Units += 1
+	} else {
+		goto L4
+	}
+	v9 = p.NewTerminalOrdinary(int32(x8-x8a), int32(pos-adj), "!", rt.FlagTerminal)
+	x6 = append(x6, v9)
+	v10 = p.NewBranchOrdinary(rt.SeqKind, int32(x5-x5a), int32(pos-adj), x6, rt.FlagOwn)
+	p.Pos = pos
+	v11, _ = p.ShapeSingle(sh3, v10, x1)
+	v2 = v11
+	goto L3
+L4:
+	pos, adj = x1, x1a
+	if !(pos < len(src) && src[pos] == 99) && p.Depth <= p.MaxDepth {
+		goto L12
+	}
+	x14, x14a = pos, adj
+	if pos < len(src) && src[pos] == 99 {
+		pos++
+		p.Units += 1
+	} else {
+		goto L13
+	}
+	v15 = p.NewTerminalOrdinary(int32(x14-x14a), int32(pos-adj), "c", rt.FlagTerminal|rt.FlagOwn)
+	v2 = v15
+	goto L3
+L13:
+	pos, adj = x1, x1a
+L12:
+	goto fail
+L3:
+	body = v2
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_v = body
+	end_v = p.FinishScope(rules[1], end_v)
+	return end_v, pos, adj, true
+}
+
+func fastN2(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x5, x8, x14, x1a, x5a, x8a, x14a int
+	var v2, v7, v9, v10, v11, v15, body, end_v *rt.StoredNode
+	var x6 []*rt.StoredNode
+	var ok bool
+	x1, x1a = pos, adj
+	x5, x5a = pos, adj
+	x6 = p.Nodes(2)[:0]
+	if v7, pos, adj, ok = fastN3(p, pos, adj); !ok {
+		goto L4
+	}
+	x6 = append(x6, v7)
+	x8, x8a = pos, adj
+	if pos < len(src) && src[pos] == 46 {
+		pos++
+		p.Units += 1
+	} else {
+		goto L4
+	}
+	v9 = p.NewTerminalOrdinary(int32(x8-x8a), int32(pos-adj), ".", rt.FlagTerminal)
+	x6 = append(x6, v9)
+	v10 = p.NewBranchOrdinary(rt.SeqKind, int32(x5-x5a), int32(pos-adj), x6, rt.FlagOwn)
+	p.Pos = pos
+	v11, _ = p.ShapeSingle(sh3, v10, x1)
+	v2 = v11
+	goto L3
+L4:
+	pos, adj = x1, x1a
+	if !(pos < len(src) && src[pos] == 98) && p.Depth <= p.MaxDepth {
+		goto L12
+	}
+	x14, x14a = pos, adj
+	if pos < len(src) && src[pos] == 98 {
+		pos++
+		p.Units += 1
+	} else {
+		goto L13
+	}
+	v15 = p.NewTerminalOrdinary(int32(x14-x14a), int32(pos-adj), "b", rt.FlagTerminal|rt.FlagOwn)
+	v2 = v15
+	goto L3
+L13:
+	pos, adj = x1, x1a
+L12:
+	goto fail
+L3:
+	body = v2
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_v = body
+	end_v = p.FinishScope(rules[2], end_v)
+	return end_v, pos, adj, true
+}
+
+func fastN3(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	store := false
+	if !p.FastFirst(pos, 0) {
+		p.Pos = pos
+		v, door := p.FastLookupNode(rules[3])
+		switch door {
+		case rt.FastMatched:
+			pos, adj = p.FastMoved()
+			return v, pos, adj, true
+		case rt.FastFailed:
+			return nil, pos, adj, false
+		}
+		store = true
+	}
+	v, end, endAdj, ok := fastNBody3(p, pos, adj)
+	if store {
+		p.Pos = end
+		p.FastStoreNode(rules[3], pos, v, ok)
+	}
+	return v, end, endAdj, ok
+}
+
+func fastNBody3(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	src := p.Src
+	var x1, x3, x1a, x3a int
+	var x2 []*rt.StoredNode
+	var ok bool
+	var v4, v5, v6, body, end_v *rt.StoredNode
+	x1, x1a = pos, adj
+	x2 = p.Nodes(2)[:0]
+	x3, x3a = pos, adj
+	if pos < len(src) && src[pos] == 97 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	v4 = p.NewTerminalOrdinary(int32(x3-x3a), int32(pos-adj), "a", rt.FlagTerminal)
+	x2 = append(x2, v4)
+	if v5, pos, adj, ok = fastN4(p, pos, adj); !ok {
+		goto fail
+	}
+	x2 = append(x2, v5)
+	v6 = p.NewBranchOrdinary(rt.SeqKind, int32(x1-x1a), int32(pos-adj), x2, rt.FlagOwn)
+	body = v6
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_v = body
+	end_v = p.FinishScope(rules[3], end_v)
+	return end_v, pos, adj, true
+}
+
+func fastN4(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x2, x3, x4, size, x6, x1a, x4a, x6a int
+	var ch rune
+	var ok bool
+	var v7, v8, v9, body, end_v *rt.StoredNode
+	var h1 []*rt.StoredNode
+	x1, x3, x2, x1a = pos, len(p.KidStack), 0, adj
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x4, x4a = pos, adj
+		if pos < len(src) && src[pos] < 0x80 {
+			ch, size, ok = rune(src[pos]), 1, true
+		} else {
+			ch, size, ok = p.FastPeekValid(pos)
+		}
+		if !ok || !(ch >= 97 && ch <= 122) {
+			goto L5
+		}
+		x6, x6a = pos, adj
+		pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		adj += (size - 1) &^ p.WideMask
+		v7 = p.NewTerminalOrdinary(int32(x6-x6a), int32(pos-adj), src[x6:pos], rt.FlagTerminal)
+		v8 = v7
+		p.KidStack = append(p.KidStack, v8)
+		x2++
+		if x2 == 16 {
+			p.Pos = pos
+			x2 = p.ScanReach(2, x1, x2)
+			if p.Pos != pos {
+				pos, adj = p.FastMoved()
+			}
+		}
+		continue
+	L5:
+		pos, adj = x4, x4a
+		break
+	}
+	p.Pos = pos
+	h1 = p.ScanKids(2, x1, x3, x2)
+	v9 = p.NewBranchOrdinary(rt.ListKind, int32(x1-x1a), int32(pos-adj), h1, rt.FlagOwn)
+	body = v9
+	goto matched
+matched:
+	end_v = body
+	end_v = p.FinishScope(rules[4], end_v)
+	return end_v, pos, adj, true
+}
+
 var trules []*rt.TRule
 
 func s0(p *rt.TParser) (any, bool) {
@@ -864,6 +1166,274 @@ func s4(p *rt.TParser) (any, bool) {
 		n.TSetFresh(false)
 	}
 	return v, true
+}
+
+func fastTyped0(p *rt.TParser, pos int) (any, int, bool) {
+	p.Units++
+	src := p.Src
+	var v, v9, v12, v14, v15, v16, v17, from1, from2 any
+	var x1, x3, x4, x6, x8 int
+	var x2 []any
+	x1 = pos
+	x2 = p.NewVals(1)[:0]
+	x3, x4 = pos, len(p.KidStack)
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x6 = pos
+		x8 = pos
+		{
+			p.Units++
+			var v, v2, v7, v9, v10, v11, v15 any
+			var x1, x5, x8, x14 int
+			var x6 []any
+			var ok bool
+			x1 = pos
+			x5 = pos
+			x6 = p.NewVals(2)[:0]
+			if v7, pos, ok = fastTyped3(p, pos); !ok {
+				goto L4
+			}
+			x6 = append(x6, v7)
+			x8 = pos
+			if pos < len(src) && src[pos] == 33 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto L4
+			} else if pos, ok = p.FastLiteral(lit2, pos, false); !ok {
+				goto L4
+			}
+			v9 = p.NewMatchOrdinary(x8, pos, "!", false)
+			x6 = append(x6, v9)
+			v10 = p.NewNodeOrdinary("tuple", x5, pos, x6, true)
+			v11, _ = p.ShapeSingle(sh3, v10, x1)
+			v2 = v11
+			goto L3
+		L4:
+			pos = x1
+			if !(pos < len(src) && src[pos] == 99) && p.Depth <= p.MaxDepth {
+				goto L12
+			}
+			x14 = pos
+			if pos < len(src) && src[pos] == 99 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto L13
+			} else if pos, ok = p.FastLiteral(lit4, pos, false); !ok {
+				goto L13
+			}
+			v15 = p.NewMatchOrdinary(x14, pos, "c", true)
+			v2 = v15
+			goto L3
+		L13:
+			pos = x1
+		L12:
+			goto fail_3
+		L3:
+			v = v2
+			if n := rt.AsTval(v); n != nil {
+				n.TSetFresh(false)
+			}
+			from1 = v
+			goto matched
+		fail_3:
+		}
+		goto L11
+	matched:
+		v12 = from1
+		v9 = v12
+		goto L10
+	L11:
+		pos = x8
+		{
+			p.Units++
+			var v, v2, v7, v9, v10, v11, v15 any
+			var x1, x5, x8, x14 int
+			var x6 []any
+			var ok bool
+			x1 = pos
+			x5 = pos
+			x6 = p.NewVals(2)[:0]
+			if v7, pos, ok = fastTyped3(p, pos); !ok {
+				goto L4_2
+			}
+			x6 = append(x6, v7)
+			x8 = pos
+			if pos < len(src) && src[pos] == 46 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto L4_2
+			} else if pos, ok = p.FastLiteral(lit6, pos, false); !ok {
+				goto L4_2
+			}
+			v9 = p.NewMatchOrdinary(x8, pos, ".", false)
+			x6 = append(x6, v9)
+			v10 = p.NewNodeOrdinary("tuple", x5, pos, x6, true)
+			v11, _ = p.ShapeSingle(sh3, v10, x1)
+			v2 = v11
+			goto L3_2
+		L4_2:
+			pos = x1
+			if !(pos < len(src) && src[pos] == 98) && p.Depth <= p.MaxDepth {
+				goto L12_2
+			}
+			x14 = pos
+			if pos < len(src) && src[pos] == 98 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto L13_3
+			} else if pos, ok = p.FastLiteral(lit7, pos, false); !ok {
+				goto L13_3
+			}
+			v15 = p.NewMatchOrdinary(x14, pos, "b", true)
+			v2 = v15
+			goto L3_2
+		L13_3:
+			pos = x1
+		L12_2:
+			goto fail_5
+		L3_2:
+			v = v2
+			if n := rt.AsTval(v); n != nil {
+				n.TSetFresh(false)
+			}
+			from2 = v
+			goto matched_2
+		fail_5:
+		}
+		goto L13_2
+	matched_2:
+		v14 = from2
+		v9 = v14
+		goto L10
+	L13_2:
+		pos = x8
+		goto L7
+	L10:
+		v15 = v9
+		p.PushKid(v15)
+		if pos == x6 {
+			break
+		}
+		continue
+	L7:
+		pos = x6
+		break
+	}
+	v16 = p.NewNodeOrdinary("list", x3, pos, p.Kids(x4), false)
+	x2 = append(x2, v16)
+	if pos != len(src) {
+		goto fail
+	}
+	v17 = p.NewNodeOrdinary("tuple", x1, pos, x2, true)
+	v = v17
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	return v, pos, true
+fail:
+	return nil, pos, false
+}
+
+func fastTyped3(p *rt.TParser, pos int) (any, int, bool) {
+	p.Units++
+	store := false
+	if !p.FastFirst(pos, 0) {
+		p.Pos = pos
+		switch v, outcome := p.FastLookup(trules[3]); outcome {
+		case rt.FastMatched:
+			return v, p.Pos, true
+		case rt.FastFailed:
+			return nil, pos, false
+		}
+		store = true
+	}
+	begin := pos
+	src := p.Src
+	var v, v4, v5, v6, from4 any
+	var x1, x3 int
+	var x2 []any
+	var ok bool
+	x1 = pos
+	x2 = p.NewVals(2)[:0]
+	x3 = pos
+	if pos < len(src) && src[pos] == 97 {
+		pos++
+		p.Units += 1
+	} else if p.UntrackedInPlace {
+		goto fail
+	} else if pos, ok = p.FastLiteral(lit9, pos, false); !ok {
+		goto fail
+	}
+	v4 = p.NewMatchOrdinary(x3, pos, "a", false)
+	x2 = append(x2, v4)
+	{
+		p.Units++
+		var v, v7, v8, v9 any
+		var x1, x2, x3, x4, size, x6 int
+		var ch rune
+		var ok bool
+		x1, x3, x2 = pos, len(p.KidStack), 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			x4 = pos
+			if pos < len(src) && src[pos] < 0x80 {
+				ch, size, ok = rune(src[pos]), 1, true
+			} else {
+				ch, size, ok = p.FastPeek(pos)
+			}
+			if !ok || !(ch >= 97 && ch <= 122) {
+				goto L5
+			}
+			x6 = pos
+			pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			v7 = p.NewMatchOrdinary(x6, pos, p.Text(x6, pos), false)
+			v8 = v7
+			p.PushKid(v8)
+			x2++
+			if x2 == 16 {
+				p.Pos = pos
+				x2 = p.ScanReach(2, x1, x2)
+				pos = p.Pos
+			}
+			continue
+		L5:
+			pos = x4
+			break
+		}
+		p.Pos = pos
+		v9 = p.NewNodeOrdinary("list", x1, pos, p.ScanKids(2, x1, x3, x2), true)
+		v = v9
+		if n := rt.AsTval(v); n != nil {
+			n.TSetFresh(false)
+		}
+		from4 = v
+	}
+	v5 = from4
+	x2 = append(x2, v5)
+	v6 = p.NewNodeOrdinary("tuple", x1, pos, x2, true)
+	v = v6
+	if n := rt.AsTval(v); n != nil {
+		n.TSetFresh(false)
+	}
+	if store {
+		p.Pos = pos
+		p.FastStore(trules[3], begin, v, true)
+	}
+	return v, pos, true
+fail:
+	if store {
+		p.FastStore(trules[3], begin, nil, false)
+	}
+	return nil, pos, false
 }
 
 const _ = types.SXIRSchema_7c4c06bf7fb97a35
