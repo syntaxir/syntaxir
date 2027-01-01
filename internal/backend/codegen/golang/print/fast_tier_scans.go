@@ -30,9 +30,7 @@ func scanRule(r *common.Rule, fn *fastFn) (class prim.ClassID, ok bool) {
 	if memoizes(r) || r.Rec || fn.leader || fn.step {
 		return class, false
 	}
-	// A rule of the typed table has a value, which must be nil: the caller sets it for a call that the first byte
-	// answers.
-	result, valued := prim.AttrsOf(fn.l.Func).Result, fn.flat != nil
+	result := prim.AttrsOf(fn.l.Func).Result
 	var list []code.Stmt
 	var flat func(b *code.Block) bool
 	flat = func(b *code.Block) bool {
@@ -46,15 +44,14 @@ func scanRule(r *common.Rule, fn *fastFn) (class prim.ClassID, ok bool) {
 			if doOf(st, prim.OpExpect, "") {
 				continue // the fast tier keeps no expectations
 			}
-			if s, ok := st.(*code.Set); ok && valued && len(s.Dst) == 1 && s.Dst[0].Name == result && isNil(s.Values[0]) {
-				valued = false
-				continue
+			if s, ok := st.(*code.Set); ok && fn.flat != nil && len(s.Dst) == 1 && s.Dst[0].Name == result && isNil(s.Values[0]) {
+				continue // a rule of the typed table whose value nothing reads returns nil
 			}
 			list = append(list, st)
 		}
 		return true
 	}
-	if !flat(fn.l.Func.Body) || valued {
+	if !flat(fn.l.Func.Body) {
 		return class, false
 	}
 	zero := map[string]bool{} // the locals that are 0 where the loop starts
@@ -68,7 +65,7 @@ func scanRule(r *common.Rule, fn *fastFn) (class prim.ClassID, ok bool) {
 			return class, false
 		}
 		for j, d := range s.Dst {
-			if d.Reg || fn.flat != nil && d.Name == result {
+			if d.Reg {
 				return class, false
 			}
 			zero[d.Name] = isInt(s.Values[j], 0)
@@ -244,16 +241,17 @@ func (g *Generator) scanOf(c *code.Call, scans map[int]prim.ClassID) (*common.Ru
 	return r, class, ok
 }
 
+// takesValue reports whether the call c of a rule, which assigns its results to dst, keeps the value of the rule,
+// which the functions of the typed table return before the end and the outcome.
+func takesValue(dst []string) bool { return len(dst) == 3 && dst[0] != "_" }
+
 // scanCall returns the statements of the call c of the scan rule r, which assign its end and its outcome
-// to dst: the test of the first byte, the call, and the events of the call that ends at that byte, its
-// unit and the check at the start of the loop.
+// to dst and keep no value (takesValue): the test of the first byte, the call, and the events of the call
+// that ends at that byte, its unit and the check at the start of the loop.
 func (fp *fastPrinter) scanCall(c *code.Call, r *common.Rule, class prim.ClassID, dst []string) string {
 	empty := ""
 	if matched := dst[len(dst)-1]; matched != "_" {
 		empty = matched + " = true\n"
-	}
-	if len(dst) == 3 && dst[0] != "_" {
-		empty += dst[0] + " = nil\n"
 	}
 	empty += fp.g.fastUnit(r, "emptyUnit", "poll")
 	if fp.g.Logical && fastLowerings["emptyPoll"] {

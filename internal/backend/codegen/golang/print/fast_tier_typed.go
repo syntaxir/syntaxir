@@ -40,14 +40,31 @@ const hostPos = "hostPos"
 var fastTypedMoves = joinOps(fastHostMoves, opSet(prim.OpMatchClass, prim.OpSkipTerminal, prim.OpSkipClasses))
 
 // fastTypedReads are the operations of the typed fast tier, other than those that move it, that read the
-// position of the host.
-var fastTypedReads = withoutOps(joinOps(fastHostCalls, fastValueReads, opSet(prim.OpLiteralText, prim.OpEval)), fastTypedMoves)
+// position of the host. prim.OpShapeSingle is none: it ends a node at the position only for a recovered
+// expression (recoveredTuple).
+var fastTypedReads = withoutOps(joinOps(fastHostCalls, fastValueReads, opSet(prim.OpLiteralText, prim.OpEval)), fastTypedMoves, opSet(prim.OpShapeSingle))
+
+// recoveredTuple reports whether the operation c makes the tuple of a value that is no tuple yet, whose shape is that
+// of a sequence: the tuple of an expression with recovery, which is outside the subset.
+func recoveredTuple(c *code.Call) bool {
+	if c.Callee != prim.OpShapeSingle && c.Callee != prim.OpShapeCapture {
+		return false
+	}
+	sh := c.Imm.(prim.Shape)
+	return sh.Mode == prim.SingleTuple && !sh.Elems
+}
+
+// fastShapeSyncs names the lowering (fastTypedLowerings) that stores the position before each operation that makes
+// the value of a shape, whose range ends there.
+var fastShapeSyncs = map[string]string{
+	prim.OpShapeCapture: "captureSync", prim.OpScopeValue: "scopeSync",
+}
 
 // fastTypedOps are the operations of the typed fast tier's subset; a function that calls another one is
 // outside. Those of the recognizer's fast tier are fastOps, less the state of a mark, which a flat typed
 // function holds as a position.
 var fastTypedOps = map[string]bool{
-	prim.OpKids: true, prim.OpKidsLen: true, prim.OpPushKid: true, prim.OpDropKids: true, prim.OpAppend: true,
+	prim.OpShapeSingle: true, prim.OpKids: true, prim.OpKidsLen: true, prim.OpPushKid: true, prim.OpDropKids: true, prim.OpAppend: true,
 	prim.OpNewVals: true, prim.OpText: true, prim.OpTextOf: true, prim.OpStr: true, prim.OpNewMatch: true,
 	prim.OpNewNode: true, prim.OpFreshNode: true, prim.OpUnfresh: true, prim.OpAttachCaptures: true,
 	prim.OpDeclareNames: true, prim.OpConvertResult: true, prim.OpUseCtx: true, prim.OpCtxFinish: true,
@@ -103,6 +120,9 @@ func (g *Generator) fastTypedFunc(r *common.Rule, d *flatRule) (*fastFn, string)
 		if !fastTypedOps[c.Callee] {
 			why = "the operation " + strings.TrimPrefix(c.Callee, "runtime.")
 			return
+		}
+		if recoveredTuple(c) {
+			why = "the tuple of a recovered expression"
 		}
 		if c.Callee == prim.OpCallRule {
 			if x := c.Imm.(prim.RuleCall); x.Level != 0 || x.Left {
@@ -187,6 +207,9 @@ func readsHost(xs ...code.Expr) bool {
 	return callIn(func(c *code.Call) bool {
 		if c.Callee == prim.OpAtAnchor || c.Callee == prim.OpAtEnd {
 			return lineAnchor(c)
+		}
+		if lowering := fastShapeSyncs[c.Callee]; lowering != "" && !fastTypedLowerings[lowering] {
+			return false
 		}
 		return fastTypedReads[c.Callee] || fastTypedMoves[c.Callee]
 	}, xs...)
@@ -339,7 +362,7 @@ func fastTypedRewrite(f *code.Func, failing map[*code.Call]bool) string {
 					// Only a condition that fails reaches the next statement.
 					out = append(out, load()...)
 				default:
-					s.Else = &code.Block{Stmts: load()}
+					refuse("a host call that moves the position in a condition without a jump")
 				}
 			case *code.Set:
 				set(s)
