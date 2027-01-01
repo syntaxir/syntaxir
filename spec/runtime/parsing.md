@@ -4126,8 +4126,11 @@ caller, such as the elements a stream delivers, after they are handed over;
 trace and observation output, which goes to the caller's sink; storage that a
 parser keeps for reuse after its last use, beyond the peak of its working
 stack, if a constant that depends on neither the grammar nor the input bounds
-it, as for the closed capture frames of a TypeScript parser; and what the
-allocator adds beyond the logical size, such as size-class rounding and map
+it, as for the closed capture frames of a TypeScript parser; the object with
+which an action walks the elements of a list that a `Document` moved or holds
+in parts, of which an action holds at most one for each list that it is
+reading, each of a constant size plus one step for each level of the parts;
+and what the allocator adds beyond the logical size, such as size-class rounding and map
 overhead. Storage abandoned by backtracking is not returned. Capture frames
 that a parser keeps on a stack, to which each call gives back the frames it
 took when it ends, form a working stack, counted at its peak, so a reused

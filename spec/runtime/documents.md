@@ -850,10 +850,9 @@ decide that, not this section. Today they need not: a generated TypeScript parse
 takes each reused iteration of a resumed repetition and builds the list of its
 values again with every element (R); the dropped entries after an edit are evaluated again (U); and the long
 texts that a parse after an edit takes are copied, so that a parse after
-each edit that takes the text of the whole result copies the whole text (J). Beyond item 3, `map`, `filter`, the folds and `concat` on a shifted
-list or on the children of a shifted node, and the backends that copy reused
-values, do work that grows with the length of the reused value (see the lists
-below).
+each edit that takes the text of the whole result copies the whole text (J).
+Beyond item 3, the backends that copy reused values do work that grows with the
+length of the reused value (see the lists below).
 
 The constant c depends only on the grammar and the backend. It does not depend
 on n, on the edits since the previous parse or on the length of the edit log,

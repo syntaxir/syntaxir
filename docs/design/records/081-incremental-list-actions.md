@@ -759,8 +759,7 @@ train lands.
      Evaluations of Rules already defines value-free bodies, lines and projections, so this builds on it without
      changing it.
    - **Lowering and kept results** on the engine closure backend, both VMs and generated Go, with the bytecode.
-     The
-     bytecode specification, the next instruction-set version, `SPANS` and `SPANJOIN`, and the load-time rules V1 to V5
+     The bytecode specification, the next instruction-set version, `SPANS` and `SPANJOIN`, and the load-time rules V1 to V5
      change in this commit and not with the rest of the specification. The tests of the repository tie the bytecode
      specification to the runtime: its instruction-set version, its action-code table and its Flow table must match
      what the runtime writes and accepts.
