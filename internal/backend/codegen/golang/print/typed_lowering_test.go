@@ -58,6 +58,7 @@ var typedLoweringCases = []codegentest.Case{
 	replacementCaptures,
 	freshCaptures,
 	operatorsRegisters,
+	listsBeforeFrames,
 	operatorsStructs,
 	operatorsPasses,
 	operatorsHits,
@@ -327,6 +328,18 @@ type O = { Ws []W; End node[string] }
 rule main O = ws:(x:w ",")* e:("." / "!") $$ => O{Ws: map($ws, (e) => e.$x), End: $e}
 rule w W = "a" / b
 rule b W = [0-9]+ #atomic`, Inputs: []string{".", "a,12,a,!", "a,", "b,.", "12.", ""}}
+
+// listsBeforeFrames is the case of a rule that takes a list from a scratch stack and, after it in the order of the
+// rules, a left-recursive rule, whose action is a function that has its context alone and counts the units of a fused
+// concatenation through it.
+var listsBeforeFrames = codegentest.Case{Name: "a taken list before the action of a frame", Src: `type F = node[string]
+type D = { Parts []F }
+type M = { X D; Y D }
+@start
+rule main M = d:dotted ";" e:chain $$ => M{X: $d, Y: $e}
+rule dotted D = first:word rest:("." w:word)* => D{Parts: concat(list($first), map($rest, (x) => x.$w))}
+rule chain D = (chain "!")? b:word rest:("," w:word)* => D{Parts: concat(list($b), map($rest, (x) => x.$w))}
+rule word F = ([a-zé]+) #atomic`, Inputs: []string{"a;b", "a.b.c;d,e", "a;b!c", "a.é;b,c!d!e,f,g", "a.;b", "a;b!", ""}}
 
 // capturedMatch matches a capture that makes its match cell at the match: the form that inlineCaptures has with the
 // setting off.
