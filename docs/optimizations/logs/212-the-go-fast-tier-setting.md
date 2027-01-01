@@ -115,6 +115,16 @@ between runs.
 
 ## Decision
 
-An experiment, off in every profile. The shared run above shows the gain on the grammars inside the
-subset for Recognize. Moving it into a profile waits for an exclusive timed window on the scoreboard workloads,
-and for the record's later steps.
+An experiment, off in every profile. One setting turns on the three entry points, and the results above decide each
+of them:
+
+- **Recognize**: kept. The shared run shows the gain of the first form over the exact tier (JSON 0.59×, CSV
+  0.54×), and the exclusive runs show that the later forms are faster than the first one (JSON 0.609×, XML
+  0.672×, CSV 0.778×). No exclusive run compares the last form with the exact tier directly.
+- **Parse**: kept. In the exclusive run it takes 0.413× (CSV), 0.434× (JSON) and 0.453× (XML) of the time of the
+  exact tier with `rule-ends`, and 0.350× to 0.366× of that with the default settings. It needs `rule-ends`.
+- **ParseValue**: kept. In the same exclusive run it takes 0.781× (CSV) and 0.700× (JSON) of the time of the exact
+  tier, both with `typed-lowering`. For XML only the instructions are measured (0.696× with positions in code points).
+
+Moving the setting into a profile is a decision of its own. It has to weigh these gains against the size of the
+generated code, which the tier of Parse about doubles, and it waits for the record's later steps.
