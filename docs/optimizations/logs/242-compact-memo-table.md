@@ -78,9 +78,9 @@ the same slots with the entries of record 196:
 
 | Input | Tree | Before | After | Before / tree | After / tree |
 |:--|--:|--:|--:|--:|--:|
-| Settings | 23.31 | 71.43 | 59.62 | 3.06 | 2.56 |
-| CSV | 46.21 | 121.86 | 87.22 | 2.64 | 1.89 |
-| Minilang | 53.37 | 367.08 | 175.03 | 6.88 | 3.28 |
+| Settings | 23.30 | 71.41 | 59.61 | 3.06 | 2.56 |
+| CSV | 46.20 | 121.83 | 87.20 | 2.64 | 1.89 |
+| Minilang | 50.44 | 364.14 | 172.11 | 7.22 | 3.41 |
 
 Minilang has 3,910,987 entries, whose cells take 93.9 MB; 923,162 of them have a value.
 
@@ -178,8 +178,8 @@ passes them or a later edit removes them.
 
 ## Decision and Limits
 
-Adopted. **Minilang misses the target of 3 times its tree**: it keeps 3.28 times. The test of retained bytes holds
-settings and CSV to 3, and Minilang only to 3.3, just above what it reaches at 20,000 lines. Three in four of its
+Adopted. **Minilang misses the target of 3 times its tree**: it keeps 3.41 times. The test of retained bytes holds
+settings and CSV to 3, and Minilang only to 3.45, just above what it reaches at 20,000 lines. Three in four of its
 entries belong to calls without a value, and
 [record 151](151-documents-without-value-less-lexical-entries.md) found that a Document without those of its lexical
 rules reparses more at each edit.
