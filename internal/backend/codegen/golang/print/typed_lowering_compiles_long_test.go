@@ -3,6 +3,7 @@
 package print_test
 
 import (
+	"bytes"
 	goast "go/ast"
 	goparser "go/parser"
 	"go/token"
@@ -10,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,8 +23,9 @@ import (
 	"syntaxir.dev/sxir/internal/testing/typecheck"
 )
 
-// writtenGrammars returns the grammars of this repository: the grammar files of testdata, and every string literal of
-// a Go file that the grammar parser takes, which are those of the tests.
+// writtenGrammars returns the grammars that stand in the files of this repository: its .sxir files, and every string
+// literal of a Go file that contains "rule ", most of which are those of the tests. A grammar that a test puts together,
+// or that stands in a page of the documentation, is not among them.
 func writtenGrammars(t *testing.T) []codegentest.Case {
 	t.Helper()
 	var out []codegentest.Case
@@ -112,10 +115,10 @@ func checkGenerated(imp types.Importer, module string, files []common.GeneratedF
 }
 
 // TestTypedLoweringCompiles generates the typed parser of every written grammar with typed-lowering on and type-checks
-// it if the lowering gives one of its rules a static type: with each profile, in the ordinary form, with observability
-// and with limit controls. No grammar may give a parser that fails the check that typed-rules makes of its table, or
-// that Go refuses: a comparison of results finds a local that nothing reads, or a name that nothing declares, only for
-// the grammars of its cases.
+// it if it differs from the parser without the setting: with each profile, in the ordinary form, with observability and
+// with limit controls. No grammar may give a parser that fails the check that typed-rules makes of its table, or that Go
+// refuses: a comparison of results finds a local that nothing reads, or a name that nothing declares, only for the
+// grammars of its cases.
 func TestTypedLoweringCompiles(t *testing.T) {
 	t.Parallel()
 	const module = "example.com/generated"
@@ -132,13 +135,20 @@ func TestTypedLoweringCompiles(t *testing.T) {
 		t.Fatalf("the check of a local that nothing reads gives %v", err)
 	}
 	typed, lowered, gathering := 0, 0, 0
+	count := func(numbers ...*int) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, n := range numbers {
+			*n++
+		}
+	}
+	sameFile := func(a, b common.GeneratedFile) bool { return a.Path == b.Path && bytes.Equal(a.Content, b.Content) }
 	codegentest.EachParallel(t, writtenGrammars(t), func(t *testing.T, c codegentest.Case) {
 		g, err := parseTest(c.Src)
 		if err != nil {
 			return // no grammar, or one that a test wants refused
 		}
-		constructs, pushes := false, false
-	profiles:
+		changed, pushes := false, false
 		for _, profile := range driver.Profiles() {
 			for i, opts := range forms {
 				opts.Package, opts.Types, opts.Optimize, opts.Opt = "p", true, profile, typedLoweringOn
@@ -150,30 +160,35 @@ func TestTypedLoweringCompiles(t *testing.T) {
 					}
 					return // a grammar without typed results
 				}
-				for _, f := range files {
-					constructs = constructs || strings.Contains(string(f.Content), "tnew_")
-					pushes = pushes || strings.Contains(string(f.Content), ".Push(")
+				if !changed {
+					// Every grammar whose parser the setting changes in some form or with some profile is one of those that
+					// it changes here, in the ordinary form with the first profile; a later form may still be unchanged.
+					opts.Opt = typedLoweringOff
+					off, err := codegentest.GenerateRaw(t, g, opts)
+					if err != nil {
+						t.Errorf("%s (%s, form %d) without typed-lowering: %v", c.Name, profile, i, err)
+						return
+					}
+					if changed = !slices.EqualFunc(files, off, sameFile); !changed {
+						count(&typed)
+						return
+					}
 				}
-				if !constructs {
-					break profiles // the setting does not change the parser
+				for _, f := range files {
+					pushes = pushes || strings.Contains(string(f.Content), ".Push(")
 				}
 				if err := check(files); err != nil {
 					t.Errorf("%s (%s, form %d): %v", c.Name, profile, i, err)
 				}
 			}
 		}
-		mu.Lock()
-		defer mu.Unlock()
-		typed++
-		if constructs {
-			lowered++
-		}
+		count(&typed, &lowered)
 		if pushes {
-			gathering++
+			count(&gathering)
 		}
 	})
-	t.Logf("%d typed grammars, %d with typed rules, %d that gather lists on scratch stacks", typed, lowered, gathering)
-	if lowered < 300 || gathering < 90 {
-		t.Errorf("%d grammars have typed rules and %d gather lists: the test does not find the grammars of the tests", lowered, gathering)
+	t.Logf("%d typed grammars, %d that the setting changes, %d that gather lists on scratch stacks", typed, lowered, gathering)
+	if lowered < 1000 || gathering < 90 {
+		t.Errorf("the setting changes %d grammars and %d gather lists: the test does not find the grammars of the tests", lowered, gathering)
 	}
 }
