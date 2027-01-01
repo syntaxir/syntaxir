@@ -1127,7 +1127,7 @@ value (shared job, no window) and in the window that follows its train.
    turn the setting on by default replaces the first for the least `Memory`. The rise, with the larger ones of deeply
    nested lists ([Memory](#memory)), is a stated cost of the setting.)
    - not met for the least `Memory`, met for the retained heap: the least `Memory` and the retained heap of the
-     witnesses on reader input do not rise. The least `Memory` rises by 16 bytes (at most 0.022%) on 1 of the 29 files
+     witnesses on reader input do not rise. The least `Memory` rises by 16 bytes (at most 0.022%) on 1 of the 30 files
      of the corpus that parse, on string and on reader input alike: the test document of XML. The elements of a
      list wait on their stack there until the action takes them ([Memory](#memory)). The retained heap does not rise: a
      string node pushed on a stack is made with the list, so a rule that fails after the push leaves none behind. The
