@@ -101,3 +101,56 @@ func TestUnassigned(t *testing.T) {
 		}
 	}
 }
+
+// TestUnwritten checks the locals that a read may reach after a failed call into them, before the next assignment:
+// null is a value there, and a call that the predicate leaves out writes its place where it fails.
+func TestUnwritten(t *testing.T) {
+	read := func(b *code.Builder) { b.Set("out", code.L("x")) }
+	null := func(b *code.Builder) { b.Set("x", code.Null(code.THandle(prim.TValue))) }
+	call := func(b *code.Builder, rule int, leave func(b *code.Builder)) {
+		b.Append(&code.If{
+			Init: &code.Set{Dst: []code.Place{{Name: "x"}, {Name: "ok"}}, Values: []code.Expr{code.CI(prim.OpCallRule, prim.RuleCall{Rule: rule})}},
+			Cond: code.Not(code.L("ok")), Then: &code.Block{Stmts: code.Stmts(&code.Func{}, leave)}})
+	}
+	for _, c := range []struct {
+		name string
+		body func(b *code.Builder)
+		want string
+	}{
+		{"before any assignment", read, ""},
+		{"after success", func(b *code.Builder) {
+			b.Block("fail", func(b *code.Builder) { call(b, 1, func(b *code.Builder) { b.Exit("fail") }); read(b) })
+		}, ""},
+		{"after failure", func(b *code.Builder) {
+			b.Block("next", func(b *code.Builder) { call(b, 1, func(b *code.Builder) { b.Exit("next") }) })
+			read(b)
+		}, "x"},
+		{"after the failure of another rule", func(b *code.Builder) {
+			b.Block("next", func(b *code.Builder) { call(b, 2, func(b *code.Builder) { b.Exit("next") }) })
+			read(b)
+		}, ""},
+		{"null on the failing way", func(b *code.Builder) {
+			b.Block("next", func(b *code.Builder) { call(b, 1, func(b *code.Builder) { null(b); b.Exit("next") }) })
+			read(b)
+		}, ""},
+		{"round a loop", func(b *code.Builder) {
+			b.Loop("l", func(b *code.Builder) {
+				b.If(code.L("c"), func(b *code.Builder) { read(b); b.Break("l") })
+				call(b, 1, func(b *code.Builder) { b.Continue("l") })
+			})
+		}, "x"},
+		{"round a loop that assigns first", func(b *code.Builder) {
+			b.Loop("l", func(b *code.Builder) {
+				null(b)
+				b.If(code.L("c"), func(b *code.Builder) { read(b); b.Break("l") })
+				call(b, 1, func(b *code.Builder) { b.Continue("l") })
+			})
+		}, ""},
+	} {
+		f := code.NewModule("m").AddFunc("f", nil, nil, nil, c.body)
+		got := unwritten(f, map[string]bool{"x": true}, func(c *code.Call) bool { return c.Imm.(prim.RuleCall).Rule == 1 })
+		if got := strings.Join(slices.Sorted(maps.Keys(got)), " "); got != c.want {
+			t.Errorf("%s: unwritten %q, want %q", c.name, got, c.want)
+		}
+	}
+}

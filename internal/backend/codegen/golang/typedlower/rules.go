@@ -640,6 +640,9 @@ type rewriter struct {
 	next  int
 	// typed holds the reads of typed locals that take the static value; every other read is boxed.
 	typed map[*code.Local]bool
+	// unwritten holds the locals of values of the runtime that a read may reach after a failed call of a typed rule
+	// into them (unwritten).
+	unwritten map[string]bool
 }
 
 // rewrite gives the calls, the locals and the end of f their static types, where r is the typed rule of
@@ -650,6 +653,13 @@ func (l *lowering) rewrite(f *code.Func, r *typedRule) error {
 		return nil
 	}
 	w := &rewriter{l: l, f: f, a: a, types: l.locals(f, r), typed: map[*code.Local]bool{}}
+	dynamic := map[string]bool{}
+	for _, p := range f.Locals {
+		if p.Type == code.THandle(prim.TValue) && w.types[p.Name] == "" {
+			dynamic[p.Name] = true
+		}
+	}
+	w.unwritten = unwritten(f, dynamic, func(c *code.Call) bool { return l.callType(c) != "" })
 	for i, p := range f.Locals {
 		if t := w.types[p.Name]; t != "" {
 			f.Locals[i].Type = l.register(t)
@@ -815,8 +825,13 @@ func (w *rewriter) list(stmts []code.Stmt) []code.Stmt {
 		case *code.If:
 			out = append(out, s)
 			if c := ruleCall(s.Init); c != nil {
+				to := s.Init.Dst[0].Name
 				if after := w.call(s.Init, c); after != nil {
 					out = append(out, after)
+					if w.unwritten[to] {
+						// The call assigned the place where it failed too, and a read reaches that value.
+						s.Then.Stmts = slices.Insert(s.Then.Stmts, 0, code.Stmt(code.Assign(to, code.Null(code.THandle(prim.TValue)))))
+					}
 				}
 			}
 			continue
