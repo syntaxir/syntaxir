@@ -72,6 +72,7 @@ func (g *Generator) actionText(m *code.Module, f *code.Func, res string, t *Targ
 func (g *Generator) typedActionStmts(i int, start, scratch string) (string, string) {
 	m, f := g.TypedSiteFunc(i, scratch != "")
 	g.scratch = scratch
+	defer func() { g.scratch = "" }() // an action printed later can be a function that has only its context
 	at := action.SiteOf(f)
 	res := fmt.Sprintf("tr%d", g.LoweredActions)
 	f = code.CloneFunc(f)
