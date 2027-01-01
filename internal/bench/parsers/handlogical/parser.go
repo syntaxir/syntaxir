@@ -14,7 +14,16 @@ import (
 // Parse parses the whole input with the rule tag. Options select position units, depth, cancellation and compute limits.
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
 func Parse(input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
-	return rt.RunParse(rules[0], input, opts)
+	o, err := rt.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		return sxirvalue.Node{}, err
+	}
+	if p, ok := rt.StartFast(rules[0], input, o); ok {
+		if n, err, done := rt.FinishFastNode(p, fastN0); done {
+			return n, err
+		}
+	}
+	return rt.RunParseResolved(rules[0], input, o)
 }
 
 // ParseReader is Parse of the input that r yields until its end, read as the parse demands it. It
@@ -464,6 +473,153 @@ func r3(p *rt.Parser) (*rt.StoredNode, bool) {
 	}
 	p.Env = prevEnv
 	return v, ok
+}
+
+func fastN0(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var ok, h1 bool
+	var v2, v4, v6, end_v, end_x1, end_x2, cap0, cap1, cap2 *rt.StoredNode
+	var start, starta int
+	var c *rt.ActCtx
+	start, starta = pos, adj
+	if pos < len(src) && src[pos] == 60 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	if v2, pos, adj, ok = fastN1(p, pos, adj); !ok {
+		goto fail
+	}
+	cap0 = v2
+	if pos < len(src) && src[pos] == 62 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	if v4, pos, adj, ok = fastN1(p, pos, adj); !ok {
+		goto fail
+	}
+	cap1 = v4
+	if pos+2 <= len(src) && src[pos:pos+2] == "</" {
+		pos += 2
+		p.Units += 2
+	} else {
+		goto fail
+	}
+	if v6, pos, adj, ok = fastN1(p, pos, adj); !ok {
+		goto fail
+	}
+	cap2 = v6
+	if pos < len(src) && src[pos] == 62 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	p.Pos = pos
+	h1 = p.Predicate(func(c *rt.ActCtx) (any, any) {
+		ts1, tf1 := c.P.ActionText(rt.UnboxNode(cap0))
+		if tf1 != nil {
+			return nil, tf1
+		}
+		ts2, tf2 := c.P.ActionText(rt.UnboxNode(cap2))
+		if tf2 != nil {
+			return nil, tf2
+		}
+		return any(c.P.TextEqualLogical(ts1, ts2)), nil
+	})
+	if !h1 {
+		goto fail
+	}
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_x1 = cap0
+	end_x2 = cap1
+	c = p.LineCtx(int32(start-starta), int32(pos-adj))
+	{
+		var tr any
+		{
+			ts1, tf1 := c.P.ActionText(rt.UnboxNode(end_x1))
+			if tf1 != nil {
+				c.RuleFailed(rules[0], tf1)
+			}
+			ts2, tf2 := c.P.ActionText(rt.UnboxNode(end_x2))
+			if tf2 != nil {
+				c.RuleFailed(rules[0], tf2)
+			}
+			tv3, tf3 := c.P.ActionBinary(rt.OpAdd, any(ts1), any(ts2))
+			if tf3 != nil {
+				c.RuleFailed(rules[0], tf3)
+			}
+			tr = tv3
+		}
+		end_v = p.FinishRead(tr, int32(start-starta), int32(pos-adj))
+	}
+	return end_v, pos, adj, true
+}
+
+func fastN1(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x2, x3, x4, size, x6, x1a, x4a, x6a int
+	var ch rune
+	var ok bool
+	var v7, v8, v9, body, end_v *rt.StoredNode
+	var h1 []*rt.StoredNode
+	x1, x3, x2, x1a = pos, len(p.KidStack), 0, adj
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x4, x4a = pos, adj
+		if pos < len(src) && src[pos] < 0x80 {
+			ch, size, ok = rune(src[pos]), 1, true
+		} else {
+			ch, size, ok = p.FastPeekValid(pos)
+		}
+		if !ok || !(ch >= 97 && ch <= 122) {
+			goto L5
+		}
+		x6, x6a = pos, adj
+		pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		adj += (size - 1) &^ p.WideMask
+		v7 = p.NewTerminalOrdinary(int32(x6-x6a), int32(pos-adj), src[x6:pos], rt.FlagTerminal)
+		v8 = v7
+		p.KidStack = append(p.KidStack, v8)
+		x2++
+		if x2 == 16 {
+			p.Pos = pos
+			x2 = p.ScanReach(2, x1, x2)
+			if p.Pos != pos {
+				pos, adj = p.FastMoved()
+			}
+		}
+		continue
+	L5:
+		pos, adj = x4, x4a
+		break
+	}
+	if x2 < 1 {
+		p.DropKids(x3)
+		goto fail
+	}
+	p.Pos = pos
+	h1 = p.ScanKids(2, x1, x3, x2)
+	v9 = p.NewBranchOrdinary(rt.ListKind, int32(x1-x1a), int32(pos-adj), h1, rt.FlagOwn)
+	body = v9
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_v = body
+	end_v = p.FinishScope(rules[1], end_v)
+	return end_v, pos, adj, true
 }
 
 const _ = rt.Protocol132

@@ -15,6 +15,8 @@ import (
 
 // Parse parses the whole input with the rule main. Options select position units, depth, cancellation and compute limits.
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
+//
+// Parse has no fast tier: rule expr: an Operators Rule is outside its subset.
 func Parse(input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
 	return rt.RunParse(rules[0], input, opts)
 }
@@ -38,6 +40,8 @@ func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (
 // Recognize checks that the whole input matches the rule main without building a tree, and returns the
 // syntax errors Parse would return (SyntaxErrors for errors recovered with #recover). Actions needed by
 // predicates are evaluated and can report runtime errors; other actions are skipped.
+//
+// Recognize has no fast tier: Operators Rule in rule expr is outside its subset.
 func Recognize(input string, opts ...sxirruntime.ParseOption) error {
 	_, err := rt.RunParse(recRules[0], input, opts)
 	return err
@@ -343,6 +347,8 @@ func (a *tslabs) MemoryBytes() uint64 {
 // from errors, the result is returned together with SyntaxErrors; an Error node where a struct
 // type is expected becomes nil.
 // It builds the values directly, without the nodes Parse returns.
+//
+// ParseValue has no fast tier: Operators Rule in rule expr is outside its subset.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (types.Expr, error) {
 	a := &tslabs{}
 	return rt.TParse(trules[0], input, opts, a, func(v any) types.Expr { a.result = true; return conv0(a, v) })

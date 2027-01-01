@@ -14,7 +14,16 @@ import (
 // Parse parses the whole input with the rule main. Options select position units, depth, cancellation and compute limits.
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
 func Parse(input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
-	return rt.RunParse(rules[0], input, opts)
+	o, err := rt.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		return sxirvalue.Node{}, err
+	}
+	if p, ok := rt.StartFast(rules[0], input, o); ok {
+		if n, err, done := rt.FinishFastNode(p, fastN0); done {
+			return n, err
+		}
+	}
+	return rt.RunParseResolved(rules[0], input, o)
 }
 
 // ParseReader is Parse of the input that r yields until its end, read as the parse demands it. It
@@ -114,6 +123,9 @@ var rulesExtras = [...]ruleExtra{
 
 var structKind14 = rt.StructKind("File", "Records")
 var structKind16 = rt.StructKind("Record", "Fields")
+
+const run21 = "\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\000\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000"
+const run22 = "\001\001\001\001\001\001\001\001\001\001\000\001\001\000\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\000\001\001\001\001\001\001\001\001\001\000\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000"
 
 var sxirStructs = [][]string{
 	{"File", "Records", "l"},
@@ -713,5 +725,580 @@ fail:
 }
 
 var streamRule *rt.Rule
+
+func fastN0(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x2 []*rt.StoredNode
+	var x3, x7, x8, x10, start, starta, x3a, x7a, x10a int
+	var ok bool
+	var v12, v13, v14, end_v, end_x1, cap0 *rt.StoredNode
+	var c *rt.ActCtx
+	start, starta = pos, adj
+	x2 = p.Nodes(1)[:0]
+	x3, x3a = pos, adj
+	if pos+3 <= len(src) && src[pos:pos+3] == "\ufeff" {
+		pos += 3
+		p.Units += uint64(1 + 2&p.WideMask)
+		adj += 2 &^ p.WideMask
+	} else {
+		goto L4
+	}
+	goto L5
+L4:
+	pos, adj = x3, x3a
+L5:
+	x7, x8, x7a = pos, len(p.KidStack), adj
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x10, x10a = pos, adj
+		if v12, pos, adj, ok = fastN1(p, pos, adj); !ok {
+			goto L11
+		}
+		v13 = v12
+		p.KidStack = append(p.KidStack, v13)
+		if pos == x10 {
+			break
+		}
+		continue
+	L11:
+		pos, adj = x10, x10a
+		break
+	}
+	v14 = p.NewBranchOrdinary(rt.ListKind, int32(x7-x7a), int32(pos-adj), p.Kids(x8), 0)
+	cap0 = v14
+	x2 = append(x2, v14)
+	if pos != len(src) {
+		goto fail
+	}
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_x1 = cap0
+	c = p.LineCtx(int32(start-starta), int32(pos-adj))
+	{
+		var tr *rt.StoredNode
+		{
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberValue, rt.UnboxNode(end_x1), "Value", "Value")
+			if tf1 != nil {
+				c.RuleFailed(rules[0], tf1)
+			}
+			tn2 := p.FastStruct(structKind14, int32(start-starta), int32(pos-adj), tv1)
+			tr = tn2
+		}
+		end_v = tr
+	}
+	c.DropCreated()
+	return end_v, pos, adj, true
+}
+
+func fastN1(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x5, x6, x10, start, starta, x1a, x5a, x10a int
+	var ok bool
+	var v4, v13, v14, end_v, end_x1, end_x2, capx7_0, cap0, x10_cap0, x10_capx7_0, cap1, x10_cap1 *rt.StoredNode
+	start, starta = pos, adj
+	x1, x1a = pos, adj
+	p.Pos = pos
+	p.Silent++
+	p.LookBegin(1)
+	if pos != len(src) {
+		goto L2
+	}
+	p.Pos = pos
+	p.LookEnd(true)
+	p.Silent--
+	pos, adj = x1, x1a
+	goto fail
+L2:
+	p.Pos = pos
+	p.LookEnd(false)
+	p.Silent--
+	pos, adj = x1, x1a
+	if v4, pos, adj, ok = fastN2(p, pos, adj); !ok {
+		goto fail
+	}
+	cap0 = v4
+	x5, x6, x5a = pos, len(p.KidStack), adj
+	capx7_0 = nil
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		capx7_0 = nil
+		x10, x10a = pos, adj
+		x10_cap0 = cap0
+		x10_capx7_0 = capx7_0
+		x10_cap1 = cap1
+		if pos < len(src) && src[pos] == 44 {
+			pos++
+			p.Units += 1
+		} else {
+			goto L11
+		}
+		if v13, pos, adj, ok = fastN2(p, pos, adj); !ok {
+			goto L11
+		}
+		capx7_0 = v13
+		p.KidStack = append(p.KidStack, capx7_0)
+		if pos == x10 {
+			break
+		}
+		continue
+	L11:
+		pos, adj = x10, x10a
+		cap0 = x10_cap0
+		capx7_0 = x10_capx7_0
+		cap1 = x10_cap1
+		break
+	}
+	v14 = p.NewBranchOrdinary(rt.ListKind, int32(x5-x5a), int32(pos-adj), p.Kids(x6), 0)
+	cap1 = v14
+	if _, pos, adj, ok = fastN4(p, pos, adj); !ok {
+		goto fail
+	}
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_x1 = cap0
+	end_x2 = cap1
+	{
+		var tr *rt.StoredNode
+		{
+			tn5_e0 := rt.FastElems(end_x2)
+			p.UnitsSized(1)
+			if end_x2 != nil {
+				p.UnitsSized(2 * len(tn5_e0))
+			}
+			p.UnitsSized(1 + len(tn5_e0))
+			tn5_kids := p.Nodes(1 + len(tn5_e0))
+			tn5_kids[0] = end_x1
+			copy(tn5_kids[1:], tn5_e0)
+			tn5 := p.FastList(int32(start-starta), int32(pos-adj), tn5_kids)
+			tf6 := any(tn5)
+			tn7 := p.FastStruct(structKind16, int32(start-starta), int32(pos-adj), tf6)
+			tr = tn7
+		}
+		end_v = tr
+	}
+	return end_v, pos, adj, true
+}
+
+func fastN2(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, size, x5, x6, x8, x10, x12, x13, x15, x16, x18, x20, x22, x25, x26, start, starta, x1a, x10a, x20a, x22a int
+	var ok, x7, x17, h1, h2 bool
+	var ch rune
+	var end_v *rt.StoredNode
+	start, starta = pos, adj
+	x1, x1a = pos, adj
+	if !(pos < len(src) && src[pos] == 34) && p.Depth <= p.MaxDepth {
+		goto L3
+	}
+	if pos < len(src) && src[pos] == 34 {
+		pos++
+		p.Units += 1
+	} else {
+		goto L4
+	}
+	x5, _ = pos, adj
+	x6 = 0
+	for {
+		if pos < len(src) && run21[src[pos]] != 0 {
+			room := len(src) - pos
+			if x6 < 16 {
+				room = min(room, 15-x6)
+			}
+			if left := p.UnitsCheck - min(p.Units, p.UnitsCheck); left < uint64(room) {
+				room = int(left)
+			}
+			run, stretch := 0, src[pos:pos+room]
+			for run < len(stretch) && run21[stretch[run]] != 0 {
+				run++
+			}
+			pos += run
+			p.Units += uint64(run)
+			x6 += run
+		}
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		if pos < len(src) && src[pos] < 0x80 {
+			ch, size, ok = rune(src[pos]), 1, true
+		} else {
+			ch, size, ok = p.FastPeekValid(pos)
+		}
+		if !ok || (ch == 34) {
+			break
+		}
+		pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		adj += (size - 1) &^ p.WideMask
+		x6++
+		if x6 == 16 {
+			p.Pos = pos
+			x6 = p.ScanReach(4, x5, x6)
+			if p.Pos != pos {
+				pos, adj = p.FastMoved()
+			}
+		}
+	}
+	if 15 < x6 {
+		p.Pos = pos
+		p.ScanEnd(4, x5, x6)
+	}
+	x8, _ = pos, adj
+	if pos+2 <= len(src) && src[pos:pos+2] == "\"\"" || p.RunHot(2) {
+		p.Pos = pos
+		x7 = p.RunHot(2)
+		if x7 {
+			p.Pos = pos
+			p.RunBegin(2, false, false)
+		}
+		for {
+			if x7 {
+				p.Pos = pos
+				h1 = p.SkipHit()
+				if p.Pos != pos {
+					pos, adj = p.FastMoved()
+				}
+				if h1 {
+					break
+				}
+				p.Pos = pos
+				p.SkipVisit()
+			}
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			x10, x10a = pos, adj
+			if pos+2 <= len(src) && src[pos:pos+2] == "\"\"" {
+				pos += 2
+				p.Units += 2
+			} else {
+				goto L11
+			}
+			x12, _ = pos, adj
+			x13 = 0
+			for {
+				if pos < len(src) && run21[src[pos]] != 0 {
+					room := len(src) - pos
+					if x13 < 16 {
+						room = min(room, 15-x13)
+					}
+					if left := p.UnitsCheck - min(p.Units, p.UnitsCheck); left < uint64(room) {
+						room = int(left)
+					}
+					run, stretch := 0, src[pos:pos+room]
+					for run < len(stretch) && run21[stretch[run]] != 0 {
+						run++
+					}
+					pos += run
+					p.Units += uint64(run)
+					x13 += run
+				}
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+				if pos < len(src) && src[pos] < 0x80 {
+					ch, size, ok = rune(src[pos]), 1, true
+				} else {
+					ch, size, ok = p.FastPeekValid(pos)
+				}
+				if !ok || (ch == 34) {
+					break
+				}
+				pos += size
+				p.Units += uint64(1 + (size-1)&p.WideMask)
+				adj += (size - 1) &^ p.WideMask
+				x13++
+				if x13 == 16 {
+					p.Pos = pos
+					x13 = p.ScanReach(6, x12, x13)
+					if p.Pos != pos {
+						pos, adj = p.FastMoved()
+					}
+				}
+			}
+			if 15 < x13 {
+				p.Pos = pos
+				p.ScanEnd(6, x12, x13)
+			}
+			if pos == x10 {
+				break
+			}
+			continue
+		L11:
+			pos, adj = x10, x10a
+			break
+		}
+		if x7 {
+			p.Pos = pos
+			p.SkipEnd()
+		} else {
+			if pos-x8 >= rt.RunHotSpan {
+				p.Pos = pos
+				p.RunWalked(2, x8)
+			}
+		}
+	} else {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x10, x10a = pos, adj
+	}
+	if pos < len(src) && src[pos] == 34 {
+		pos++
+		p.Units += 1
+	} else {
+		goto L4
+	}
+	goto L2
+L4:
+	pos, adj = x1, x1a
+L3:
+	x15, _ = pos, adj
+	x16 = 0
+	for {
+		if pos < len(src) && run22[src[pos]] != 0 {
+			room := len(src) - pos
+			if x16 < 16 {
+				room = min(room, 15-x16)
+			}
+			if left := p.UnitsCheck - min(p.Units, p.UnitsCheck); left < uint64(room) {
+				room = int(left)
+			}
+			run, stretch := 0, src[pos:pos+room]
+			for run < len(stretch) && run22[stretch[run]] != 0 {
+				run++
+			}
+			pos += run
+			p.Units += uint64(run)
+			x16 += run
+		}
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		if pos < len(src) && src[pos] < 0x80 {
+			ch, size, ok = rune(src[pos]), 1, true
+		} else {
+			ch, size, ok = p.FastPeekValid(pos)
+		}
+		if !ok || (ch == 44 || ch == 34 || ch == 13 || ch == 10) {
+			break
+		}
+		pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		adj += (size - 1) &^ p.WideMask
+		x16++
+		if x16 == 16 {
+			p.Pos = pos
+			x16 = p.ScanReach(8, x15, x16)
+			if p.Pos != pos {
+				pos, adj = p.FastMoved()
+			}
+		}
+	}
+	if 15 < x16 {
+		p.Pos = pos
+		p.ScanEnd(8, x15, x16)
+	}
+	x18, _ = pos, adj
+	if pos < len(src) && src[pos] == 13 || p.RunHot(3) {
+		p.Pos = pos
+		x17 = p.RunHot(3)
+		if x17 {
+			p.Pos = pos
+			p.RunBegin(3, false, false)
+		}
+		for {
+			if x17 {
+				p.Pos = pos
+				h2 = p.SkipHit()
+				if p.Pos != pos {
+					pos, adj = p.FastMoved()
+				}
+				if h2 {
+					break
+				}
+				p.Pos = pos
+				p.SkipVisit()
+			}
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			x20, x20a = pos, adj
+			if pos < len(src) && src[pos] == 13 {
+				pos++
+				p.Units += 1
+			} else {
+				goto L21
+			}
+			x22, x22a = pos, adj
+			p.Pos = pos
+			p.Silent++
+			p.LookBegin(2)
+			if pos < len(src) && src[pos] < 0x80 {
+				ch, size, ok = rune(src[pos]), 1, true
+			} else {
+				ch, size, ok = p.FastPeekValid(pos)
+			}
+			if !ok || (ch == 10) {
+				goto L23
+			}
+			pos += size
+			p.Units += uint64(1 + (size-1)&p.WideMask)
+			adj += (size - 1) &^ p.WideMask
+			p.Pos = pos
+			p.LookEnd(true)
+			p.Silent--
+			pos, adj = x22, x22a
+			goto L24
+		L23:
+			p.Pos = pos
+			p.LookEnd(false)
+			p.Silent--
+			pos, adj = x22, x22a
+			goto L21
+		L24:
+			x25, _ = pos, adj
+			x26 = 0
+			for {
+				if pos < len(src) && run22[src[pos]] != 0 {
+					room := len(src) - pos
+					if x26 < 16 {
+						room = min(room, 15-x26)
+					}
+					if left := p.UnitsCheck - min(p.Units, p.UnitsCheck); left < uint64(room) {
+						room = int(left)
+					}
+					run, stretch := 0, src[pos:pos+room]
+					for run < len(stretch) && run22[stretch[run]] != 0 {
+						run++
+					}
+					pos += run
+					p.Units += uint64(run)
+					x26 += run
+				}
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+				if pos < len(src) && src[pos] < 0x80 {
+					ch, size, ok = rune(src[pos]), 1, true
+				} else {
+					ch, size, ok = p.FastPeekValid(pos)
+				}
+				if !ok || (ch == 44 || ch == 34 || ch == 13 || ch == 10) {
+					break
+				}
+				pos += size
+				p.Units += uint64(1 + (size-1)&p.WideMask)
+				adj += (size - 1) &^ p.WideMask
+				x26++
+				if x26 == 16 {
+					p.Pos = pos
+					x26 = p.ScanReach(10, x25, x26)
+					if p.Pos != pos {
+						pos, adj = p.FastMoved()
+					}
+				}
+			}
+			if 15 < x26 {
+				p.Pos = pos
+				p.ScanEnd(10, x25, x26)
+			}
+			if pos == x20 {
+				break
+			}
+			continue
+		L21:
+			pos, adj = x20, x20a
+			break
+		}
+		if x17 {
+			p.Pos = pos
+			p.SkipEnd()
+		} else {
+			if pos-x18 >= rt.RunHotSpan {
+				p.Pos = pos
+				p.RunWalked(3, x18)
+			}
+		}
+	} else {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x20, x20a = pos, adj
+	}
+	goto L2
+L2:
+	goto matched
+matched:
+	end_v = p.FinishText(rules[2], int32(start-starta), int32(pos-adj), src[start:pos])
+	return end_v, pos, adj, true
+}
+
+func fastN4(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x8, x1a, x8a int
+	x1, x1a = pos, adj
+	if !(pos < len(src) && src[pos] == 13) && p.Depth <= p.MaxDepth {
+		goto L3
+	}
+	if pos+2 <= len(src) && src[pos:pos+2] == "\r\n" {
+		pos += 2
+		p.Units += 2
+	} else {
+		goto L4
+	}
+	goto L2
+L4:
+	pos, adj = x1, x1a
+L3:
+	if !(pos < len(src) && src[pos] == 10) && p.Depth <= p.MaxDepth {
+		goto L5
+	}
+	if pos < len(src) && src[pos] == 10 {
+		pos++
+		p.Units += 1
+	} else {
+		goto L6
+	}
+	goto L2
+L6:
+	pos, adj = x1, x1a
+L5:
+	x8, x8a = pos, adj
+	if pos < len(src) && src[pos] == 13 {
+		pos++
+		p.Units += 1
+	} else {
+		goto L9
+	}
+	goto L10
+L9:
+	pos, adj = x8, x8a
+L10:
+	if pos != len(src) {
+		goto L7
+	}
+	goto L2
+L7:
+	pos, adj = x1, x1a
+	goto fail
+L2:
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	return nil, pos, adj, true
+}
 
 const _ = rt.Protocol132

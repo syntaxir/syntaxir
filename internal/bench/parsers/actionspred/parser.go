@@ -16,7 +16,16 @@ import (
 // Parse parses the whole input with the rule main. Options select position units, depth, cancellation and compute limits.
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
 func Parse(input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
-	return rt.RunParse(rules[0], input, opts)
+	o, err := rt.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		return sxirvalue.Node{}, err
+	}
+	if p, ok := rt.StartFast(rules[0], input, o); ok {
+		if n, err, done := rt.FinishFastNode(p, fastN0); done {
+			return n, err
+		}
+	}
+	return rt.RunParseResolved(rules[0], input, o)
 }
 
 // ParseReader is Parse of the input that r yields until its end, read as the parse demands it. It
@@ -38,6 +47,8 @@ func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (
 // Recognize checks that the whole input matches the rule main without building a tree, and returns the
 // syntax errors Parse would return (SyntaxErrors for errors recovered with #recover). Actions needed by
 // predicates are evaluated and can report runtime errors; other actions are skipped.
+//
+// Recognize has no fast tier: predicate outside the in-place fragment in rule line: {($0:ws.Start != $0:ws.End)}: $0:ws.Start is outside its subset.
 func Recognize(input string, opts ...sxirruntime.ParseOption) error {
 	_, err := rt.RunParse(recRules[0], input, opts)
 	return err
@@ -220,8 +231,19 @@ func (a *tslabs) MemoryBytes() uint64 {
 // type is expected becomes nil.
 // It builds the values directly, without the nodes Parse returns.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (*types.Doc, error) {
+	o, err := rt.ResolveOptions(sxirGrammar, opts)
+	if err != nil {
+		var zero *types.Doc
+		return zero, err
+	}
+	if p, ok := rt.TStartFast(trules[0], input, o); ok {
+		a := &tslabs{}
+		if v, err, done := rt.TFinishFast(p, a, fastTyped0Boxed, func(v any) *types.Doc { a.result = true; return rt.TAs[*types.Doc](v) }); done {
+			return v, err
+		}
+	}
 	a := &tslabs{}
-	return rt.TParse(trules[0], input, opts, a, func(v any) *types.Doc { a.result = true; return rt.TAs[*types.Doc](v) })
+	return rt.TParseResolved(trules[0], input, o, a, func(v any) *types.Doc { a.result = true; return rt.TAs[*types.Doc](v) })
 }
 
 // ParseValueReader is ParseValue of the input that r yields until its end, read as the parse
@@ -659,6 +681,308 @@ func r2(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, ok
 }
 
+func fastN0(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x2, x3, x5, start, starta, x2a, x5a int
+	var ok bool
+	var v7, v8, v9, end_v, end_x1, cap0 *rt.StoredNode
+	var c *rt.ActCtx
+	start, starta = pos, adj
+	x2, x3, x2a = pos, len(p.KidStack), adj
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x5, x5a = pos, adj
+		if v7, pos, adj, ok = fastN1(p, pos, adj); !ok {
+			goto L6
+		}
+		v8 = v7
+		p.KidStack = append(p.KidStack, v8)
+		if pos == x5 {
+			break
+		}
+		continue
+	L6:
+		pos, adj = x5, x5a
+		break
+	}
+	v9 = p.NewBranchOrdinary(rt.ListKind, int32(x2-x2a), int32(pos-adj), p.Kids(x3), 0)
+	cap0 = v9
+	if pos != len(src) {
+		goto fail
+	}
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_x1 = cap0
+	c = p.LineCtx(int32(start-starta), int32(pos-adj))
+	{
+		var tr *rt.StoredNode
+		{
+			tv1, tf1 := c.P.ActionMember(c, rt.MemberValue, rt.UnboxNode(end_x1), "Value", "Value")
+			if tf1 != nil {
+				c.RuleFailed(rules[0], tf1)
+			}
+			tn2 := p.FastStruct(structKind10, int32(start-starta), int32(pos-adj), tv1)
+			tr = tn2
+		}
+		end_v = tr
+	}
+	c.DropCreated()
+	return end_v, pos, adj, true
+}
+
+func fastN1(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x2, x3, x5, x6, start, starta, x2a, x6a int
+	var x4, ok, h1, h2, h3, h4, h5 bool
+	var v8, v9, v10, end_v, end_x1, cap0 *rt.StoredNode
+	var c *rt.ActCtx
+	var h6 []*rt.StoredNode
+	start, starta = pos, adj
+	x2, x3, x2a = pos, len(p.KidStack), adj
+	p.Pos = pos
+	x4 = p.RunHot(1)
+	if x4 {
+		p.Pos = pos
+		p.RunBegin(1, true, false)
+	}
+	x5 = 0
+	for {
+		if x4 {
+			if x5 >= 1 {
+				p.Pos = pos
+				h1 = p.SkipHit()
+				if p.Pos != pos {
+					pos, adj = p.FastMoved()
+				}
+				if h1 {
+					break
+				}
+			}
+			p.Pos = pos
+			p.SkipVisit()
+		}
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x6, x6a = pos, adj
+		if v8, pos, adj, ok = fastN2(p, pos, adj); !ok {
+			goto L7
+		}
+		v9 = v8
+		x5++
+		if x4 {
+			p.SkipValue(v9)
+		} else {
+			p.KidStack = append(p.KidStack, v9)
+		}
+		if pos == x6 {
+			break
+		}
+		continue
+	L7:
+		pos, adj = x6, x6a
+		break
+	}
+	if x5 < 1 {
+		if x4 {
+			p.Pos = pos
+			p.SkipEnd()
+		} else {
+			p.DropKids(x3)
+		}
+		goto fail
+	}
+	if x4 {
+		p.Pos = pos
+		h6 = p.SkipKids()
+		v10 = p.NewBranchOrdinary(rt.ListKind, int32(x2-x2a), int32(pos-adj), h6, 0)
+	} else {
+		if pos-x2 >= rt.RunHotSpan {
+			p.Pos = pos
+			p.RunWalked(1, x2)
+		}
+		v10 = p.NewBranchOrdinary(rt.ListKind, int32(x2-x2a), int32(pos-adj), p.Kids(x3), 0)
+	}
+	cap0 = v10
+	p.Pos = pos
+	h2 = p.Predicate(func(c *rt.ActCtx) (any, any) {
+		tv1, tf1 := c.P.ActionLength(rt.UnboxNode(cap0))
+		if tf1 != nil {
+			return nil, tf1
+		}
+		tv2, tf2 := c.P.ActionBinary(rt.OpGt, tv1, any(0))
+		if tf2 != nil {
+			return nil, tf2
+		}
+		return tv2, nil
+	})
+	if !h2 {
+		goto fail
+	}
+	p.Pos = pos
+	h3 = p.Predicate(func(c *rt.ActCtx) (any, any) {
+		tv1, tf1 := c.P.ActionLength(rt.UnboxNode(cap0))
+		if tf1 != nil {
+			return nil, tf1
+		}
+		tv2, tf2 := c.P.ActionBinary(rt.OpLt, tv1, any(100))
+		if tf2 != nil {
+			return nil, tf2
+		}
+		return tv2, nil
+	})
+	if !h3 {
+		goto fail
+	}
+	p.Pos = pos
+	h4 = p.Predicate(func(c *rt.ActCtx) (any, any) {
+		tv1, tf1 := c.P.ActionMember(c, rt.MemberStart, rt.UnboxNode(cap0), "Start", "Start")
+		if tf1 != nil {
+			return nil, tf1
+		}
+		tv2, tf2 := c.P.ActionMember(c, rt.MemberEnd, rt.UnboxNode(cap0), "End", "End")
+		if tf2 != nil {
+			return nil, tf2
+		}
+		tv3, tf3 := c.P.ActionBinary(rt.OpNe, tv1, tv2)
+		if tf3 != nil {
+			return nil, tf3
+		}
+		return tv3, nil
+	})
+	if !h4 {
+		goto fail
+	}
+	p.Pos = pos
+	h5 = p.Predicate(func(c *rt.ActCtx) (any, any) {
+		ts1, tf1 := c.P.ActionText(rt.UnboxNode(cap0))
+		if tf1 != nil {
+			return nil, tf1
+		}
+		tv2, tf2 := c.P.ActionLength(any(ts1))
+		if tf2 != nil {
+			return nil, tf2
+		}
+		tv3, tf3 := c.P.ActionBinary(rt.OpGe, tv2, any(0))
+		if tf3 != nil {
+			return nil, tf3
+		}
+		return tv3, nil
+	})
+	if !h5 {
+		goto fail
+	}
+	if pos < len(src) && src[pos] == 59 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	if pos < len(src) && src[pos] == 10 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_x1 = cap0
+	c = p.LineCtx(int32(start-starta), int32(pos-adj))
+	{
+		var tr *rt.StoredNode
+		{
+			tv1, tf1 := c.P.ActionLength(rt.UnboxNode(end_x1))
+			if tf1 != nil {
+				c.RuleFailed(rules[1], tf1)
+			}
+			tn2 := p.FastStruct(structKind12, int32(start-starta), int32(pos-adj), tv1)
+			tr = tn2
+		}
+		end_v = tr
+	}
+	return end_v, pos, adj, true
+}
+
+func fastN2(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x3, x4, x5, x6, size, x8, x12, x1a, x3a, x6a, x8a, x12a int
+	var x2, h1 []*rt.StoredNode
+	var ch rune
+	var ok bool
+	var v9, v10, v11, v13, v14, body, end_v *rt.StoredNode
+	x1, x1a = pos, adj
+	x2 = p.Nodes(2)[:0]
+	x3, x5, x4, x3a = pos, len(p.KidStack), 0, adj
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x6, x6a = pos, adj
+		if pos < len(src) && src[pos] < 0x80 {
+			ch, size, ok = rune(src[pos]), 1, true
+		} else {
+			ch, size, ok = p.FastPeekValid(pos)
+		}
+		if !ok || !(ch >= 97 && ch <= 122) {
+			goto L7
+		}
+		x8, x8a = pos, adj
+		pos += size
+		p.Units += uint64(1 + (size-1)&p.WideMask)
+		adj += (size - 1) &^ p.WideMask
+		v9 = p.NewTerminalOrdinary(int32(x8-x8a), int32(pos-adj), src[x8:pos], rt.FlagTerminal)
+		v10 = v9
+		p.KidStack = append(p.KidStack, v10)
+		x4++
+		if x4 == 16 {
+			p.Pos = pos
+			x4 = p.ScanReach(3, x3, x4)
+			if p.Pos != pos {
+				pos, adj = p.FastMoved()
+			}
+		}
+		continue
+	L7:
+		pos, adj = x6, x6a
+		break
+	}
+	if x4 < 1 {
+		p.DropKids(x5)
+		goto fail
+	}
+	p.Pos = pos
+	h1 = p.ScanKids(3, x3, x5, x4)
+	v11 = p.NewBranchOrdinary(rt.ListKind, int32(x3-x3a), int32(pos-adj), h1, 0)
+	x2 = append(x2, v11)
+	x12, x12a = pos, adj
+	if pos < len(src) && src[pos] == 32 {
+		pos++
+		p.Units += 1
+	} else {
+		goto fail
+	}
+	v13 = p.NewTerminalOrdinary(int32(x12-x12a), int32(pos-adj), " ", rt.FlagTerminal)
+	x2 = append(x2, v13)
+	v14 = p.NewBranchOrdinary(rt.SeqKind, int32(x1-x1a), int32(pos-adj), x2, rt.FlagOwn)
+	body = v14
+	goto matched
+fail:
+	return nil, pos, adj, false
+matched:
+	end_v = body
+	end_v = p.FinishScope(rules[2], end_v)
+	return end_v, pos, adj, true
+}
+
 func e15(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
 	var v *rt.StoredNode
 	var x2 int
@@ -903,12 +1227,12 @@ func i0(p *rt.TParser) (*types.Doc, bool) {
 		goto fail
 	}
 	{
-		var tr10 *types.Doc
+		var tr16 *types.Doc
 		{
 			tp_ls := lr3
-			tr10 = tnew_s1_Doc(p, p.At(start), ls1.convList0Stack.Take(rt.AllocSlice(&ls1.convList0Chunk, tp_ls.Len()), tp_ls.Start), p.At(p.Pos))
+			tr16 = tnew_s1_Doc(p, p.At(start), ls1.convList0Stack.Take(rt.AllocSlice(&ls1.convList0Chunk, tp_ls.Len()), tp_ls.Start), p.At(p.Pos))
 		}
-		v = tr10
+		v = tr16
 	}
 	ls1.convList0Stack.CutHeld(p, lm2)
 	return v, true
@@ -1069,15 +1393,15 @@ func i1(p *rt.TParser) (*types.Line, bool) {
 	c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: p.Pos, Cbase: len(p.Created)})
 	p.Where = "line"
 	{
-		var tr15 *types.Line
+		var tr21 *types.Line
 		{
 			tv1, tf1 := c.P.ActionLength(k1)
 			if tf1 != nil {
 				c.ActionRaise(tf1)
 			}
-			tr15 = tnewc_Line(c, tv1)
+			tr21 = tnewc_Line(c, tv1)
 		}
-		v = tr15
+		v = tr21
 	}
 	return v, true
 fail:
@@ -1151,6 +1475,296 @@ func s2(p *rt.TParser) (any, bool) {
 fail:
 	p.Pos = start
 	return nil, false
+}
+
+func fastTyped0(p *rt.TParser, pos int) (*types.Doc, int, bool) {
+	p.Units++
+	src := p.Src
+	var start, x6, lm2 int
+	var v *types.Doc
+	var v8, from1 *types.Line
+	var ls1 *tslabs
+	var lr3 rt.StackRange
+	start = pos
+	ls1 = p.Ext.(*tslabs)
+	lm2 = ls1.convList0Stack.Len()
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		x6 = pos
+		{
+			p.Units++
+			var start, x3, x4, x6, x7 int
+			var v *types.Line
+			var c *rt.TActCtx
+			var k1, v9, v10, v11, from2 any
+			var x5, ok bool
+			start = pos
+			x3, x4 = pos, len(p.KidStack)
+			p.Pos = pos
+			x5 = p.RunHot(1)
+			if x5 {
+				p.Pos = pos
+				p.RunBegin(1, true, false)
+			}
+			x6 = 0
+			for {
+				if x5 {
+					if x6 >= 1 {
+						p.Pos = pos
+						if p.SkipHit() {
+							pos = p.Pos
+							break
+						}
+						pos = p.Pos
+					}
+					p.Pos = pos
+					p.SkipVisit()
+				}
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+				x7 = pos
+				{
+					p.Units++
+					var v, v9, v10, v11, v13, v14 any
+					var x1, x3, x4, x5, x6, size, x8, x12 int
+					var x2 []any
+					var ch rune
+					var ok bool
+					x1 = pos
+					x2 = p.NewVals(2)[:0]
+					x3, x5, x4 = pos, len(p.KidStack), 0
+					for {
+						if p.Units > p.UnitsCheck {
+							p.PollUnits()
+						}
+						x6 = pos
+						if pos < len(src) && src[pos] < 0x80 {
+							ch, size, ok = rune(src[pos]), 1, true
+						} else {
+							ch, size, ok = p.FastPeek(pos)
+						}
+						if !ok || !(ch >= 97 && ch <= 122) {
+							goto L7_2
+						}
+						x8 = pos
+						pos += size
+						p.Units += uint64(1 + (size-1)&p.WideMask)
+						v9 = p.NewMatchOrdinary(x8, pos, p.Text(x8, pos), false)
+						v10 = v9
+						p.PushKid(v10)
+						x4++
+						if x4 == 16 {
+							p.Pos = pos
+							x4 = p.ScanReach(3, x3, x4)
+							pos = p.Pos
+						}
+						continue
+					L7_2:
+						pos = x6
+						break
+					}
+					if x4 < 1 {
+						p.DropKids(x5)
+						goto fail_5
+					}
+					p.Pos = pos
+					v11 = p.NewNodeOrdinary("list", x3, pos, p.ScanKids(3, x3, x5, x4), false)
+					x2 = append(x2, v11)
+					x12 = pos
+					if pos < len(src) && src[pos] == 32 {
+						pos++
+						p.Units += 1
+					} else if p.UntrackedInPlace {
+						goto fail_5
+					} else if pos, ok = p.FastLiteral(lit5, pos, false); !ok {
+						goto fail_5
+					}
+					v13 = p.NewMatchOrdinary(x12, pos, " ", false)
+					x2 = append(x2, v13)
+					v14 = p.NewNodeOrdinary("tuple", x1, pos, x2, true)
+					v = v14
+					if n := rt.AsTval(v); n != nil {
+						n.TSetFresh(false)
+					}
+					from2 = v
+					goto matched_2
+				fail_5:
+				}
+				goto L8
+			matched_2:
+				v9 = from2
+				v10 = v9
+				x6++
+				if x5 {
+					p.SkipValue(v10)
+				} else {
+					p.PushKid(v10)
+				}
+				if pos == x7 {
+					break
+				}
+				continue
+			L8:
+				pos = x7
+				break
+			}
+			if x6 < 1 {
+				if x5 {
+					p.Pos = pos
+					p.SkipEnd()
+				} else {
+					p.DropKids(x4)
+				}
+				goto fail_3
+			}
+			if x5 {
+				p.Pos = pos
+				v11 = p.NewNodeOrdinary("list", x3, pos, p.SkipKids(), false)
+			} else {
+				p.Pos = pos
+				if p.Pos-x3 >= rt.RunHotSpan {
+					p.RunWalked(1, x3)
+				}
+				v11 = p.NewNodeOrdinary("list", x3, pos, p.Kids(x4), false)
+			}
+			k1 = v11
+			p.Pos = pos
+			if !p.Predicate(func(c *rt.TActCtx) (any, any) {
+				tv1, tf1 := c.P.ActionLength(k1)
+				if tf1 != nil {
+					return nil, tf1
+				}
+				tv2, tf2 := c.P.ActionBinary(rt.OpGt, tv1, any(0))
+				if tf2 != nil {
+					return nil, tf2
+				}
+				return tv2, nil
+			}) {
+				goto fail_3
+			}
+			p.Pos = pos
+			if !p.Predicate(func(c *rt.TActCtx) (any, any) {
+				tv1, tf1 := c.P.ActionLength(k1)
+				if tf1 != nil {
+					return nil, tf1
+				}
+				tv2, tf2 := c.P.ActionBinary(rt.OpLt, tv1, any(100))
+				if tf2 != nil {
+					return nil, tf2
+				}
+				return tv2, nil
+			}) {
+				goto fail_3
+			}
+			p.Pos = pos
+			if !p.Predicate(func(c *rt.TActCtx) (any, any) {
+				to1, tf1 := c.ActionFieldOperand(k1, "Start")
+				if tf1 != nil {
+					return nil, tf1
+				}
+				to2, tf2 := c.ActionFieldOperand(k1, "End")
+				if tf2 != nil {
+					return nil, tf2
+				}
+				tv3, tf3 := c.ActionCompare(rt.OpNe, to1, to2)
+				if tf3 != nil {
+					return nil, tf3
+				}
+				return tv3, nil
+			}) {
+				goto fail_3
+			}
+			p.Pos = pos
+			if !p.Predicate(func(c *rt.TActCtx) (any, any) {
+				ts1, tf1 := c.P.ActionText(k1)
+				if tf1 != nil {
+					return nil, tf1
+				}
+				tv2, tf2 := c.P.ActionLength(any(ts1))
+				if tf2 != nil {
+					return nil, tf2
+				}
+				tv3, tf3 := c.P.ActionBinary(rt.OpGe, tv2, any(0))
+				if tf3 != nil {
+					return nil, tf3
+				}
+				return tv3, nil
+			}) {
+				goto fail_3
+			}
+			if pos < len(src) && src[pos] == 59 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto fail_3
+			} else if pos, ok = p.FastLiteral(lit2, pos, false); !ok {
+				goto fail_3
+			}
+			if pos < len(src) && src[pos] == 10 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto fail_3
+			} else if pos, ok = p.FastLiteral(lit3, pos, false); !ok {
+				goto fail_3
+			}
+			c = p.UseCtx(rt.TActCtx{P: p, Start: start, End: pos, Cbase: len(p.Created)})
+			p.Where = "line"
+			{
+				var tr26 *types.Line
+				{
+					tv1, tf1 := c.P.ActionLength(k1)
+					if tf1 != nil {
+						c.ActionRaise(tf1)
+					}
+					tr26 = tnewc_Line(c, tv1)
+				}
+				v = tr26
+			}
+			from1 = v
+			goto matched
+		fail_3:
+		}
+		goto L7
+	matched:
+		v8 = from1
+		ls1.convList0Stack.Push(v8)
+		if pos == x6 {
+			break
+		}
+		continue
+	L7:
+		pos = x6
+		break
+	}
+	lr3 = rt.StackRange{Start: lm2, End: ls1.convList0Stack.Len()}
+	if pos != len(src) {
+		ls1.convList0Stack.CutHeld(p, lm2)
+		goto fail
+	}
+	{
+		var tr27 *types.Doc
+		{
+			tp_ls := lr3
+			tr27 = tnew_s1_Doc(p, p.At(start), ls1.convList0Stack.Take(rt.AllocSlice(&ls1.convList0Chunk, tp_ls.Len()), tp_ls.Start), p.At(pos))
+		}
+		v = tr27
+	}
+	ls1.convList0Stack.CutHeld(p, lm2)
+	return v, pos, true
+fail:
+	return nil, pos, false
+}
+
+func fastTyped0Boxed(p *rt.TParser, pos int) (any, int, bool) {
+	v, end, ok := fastTyped0(p, pos)
+	if !ok {
+		return nil, end, false
+	}
+	return v, end, true
 }
 
 const _ = types.SXIRSchema_75e57c36df5c90c4

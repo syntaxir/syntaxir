@@ -15,6 +15,8 @@ import (
 
 // Parse parses the whole input with the rule main. Options select position units, depth, cancellation and compute limits.
 // If the parse recovered from errors with #recover, it returns the node together with SyntaxErrors.
+//
+// Parse has no fast tier: rule expr: left recursion is outside its subset.
 func Parse(input string, opts ...sxirruntime.ParseOption) (sxirvalue.Node, error) {
 	return rt.RunParse(rules[0], input, opts)
 }
@@ -39,7 +41,16 @@ func ParseReaderAt(r io.ReaderAt, size int64, opts ...sxirruntime.ParseOption) (
 // syntax errors Parse would return (SyntaxErrors for errors recovered with #recover). Actions needed by
 // predicates are evaluated and can report runtime errors; other actions are skipped.
 func Recognize(input string, opts ...sxirruntime.ParseOption) error {
-	_, err := rt.RunParse(recRules[0], input, opts)
+	o, err := rt.ResolveOptions(sxirRecGrammar, opts)
+	if err != nil {
+		return err
+	}
+	if p, ok := rt.StartFast(recRules[0], input, o); ok {
+		if err, done := rt.FinishFast(p, fast0); done {
+			return err
+		}
+	}
+	_, err = rt.RunParseResolved(recRules[0], input, o)
 	return err
 }
 
@@ -239,6 +250,8 @@ func (a *tslabs) MemoryBytes() uint64 {
 // from errors, the result is returned together with SyntaxErrors; an Error node where a struct
 // type is expected becomes nil.
 // It builds the values directly, without the nodes Parse returns.
+//
+// ParseValue has no fast tier: rule expr: left recursion is outside its subset.
 func ParseValue(input string, opts ...sxirruntime.ParseOption) (types.Expr, error) {
 	a := &tslabs{}
 	return rt.TParse(trules[0], input, opts, a, func(v any) types.Expr { a.result = true; return conv0(a, v) })
@@ -390,6 +403,10 @@ var recRulesExtras = [...]ruleExtra{
 	{4, "", "", "", 2},
 }
 
+const enter40 = "\000\000\000\000\000\000\000\000\000\001\001\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002"
+
+const enter41 = "\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\001\001\001\001\001\001\001\001\001\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002"
+
 func init() {
 	rules = rt.NewRules(rulesSpec[:], rulesStrs[:], rulesExtras[:])
 	sxirGrammar.SetRules(rules, 2)
@@ -435,8 +452,8 @@ func init() {
 	trules = rt.NewTRules(rules)
 	defer tinit()
 	trules[0].Entry = u0
-	trules[1].Body = e40
-	trules[3].Body = e41
+	trules[1].Body = e42
+	trules[3].Body = e43
 }
 
 func e1(p *rt.Parser, _ int) (*rt.StoredNode, bool) {
@@ -1763,7 +1780,808 @@ func q12(p *rt.Parser) (*rt.StoredNode, bool) {
 	return v, true
 }
 
-func e40(p *rt.TParser, _ int) (any, bool) {
+func fast0(p *rt.Parser, pos int) (int, bool) {
+	p.Units++
+	src := p.Src
+	var ok bool
+	if pos, ok = fast1(p, pos); !ok {
+		goto fail
+	}
+	if pos >= len(src) || enter40[src[pos]] != 0 {
+		pos, ok = fast12(p, pos)
+	} else {
+		ok = true
+		p.Units++
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	if pos != len(src) {
+		goto fail
+	}
+	return pos, true
+fail:
+	return pos, false
+}
+
+func fastBody1(p *rt.Parser, pos int, grown int) (int, bool) {
+	var x1 int
+	var ok bool
+	x1 = pos
+	if pos, ok = fast2(p, pos, grown); !ok {
+		goto L3
+	}
+	goto L2
+L3:
+	pos = x1
+	if pos, ok = fast3(p, pos); !ok {
+		goto L4
+	}
+	goto L2
+L4:
+	pos = x1
+	goto fail
+L2:
+	return pos, true
+fail:
+	return pos, false
+}
+
+func fast1(p *rt.Parser, pos int) (int, bool) {
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.Pos = pos
+	switch p.FastLookup(recRules[1]) {
+	case rt.FastMatched:
+		return p.Pos, true
+	case rt.FastFailed:
+		return pos, false
+	}
+	grown := -1
+	for {
+		p.Units++
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		p.Enter()
+		end, ok := fastBody1(p, pos, grown)
+		p.Depth--
+		if !ok || end <= grown {
+			break
+		}
+		grown = end
+	}
+	if grown < 0 {
+		p.FastStore(recRules[1], pos, false)
+		return pos, false
+	}
+	p.Pos = grown
+	p.FastStore(recRules[1], pos, true)
+	return grown, true
+}
+
+func fast2(p *rt.Parser, pos int, grown int) (int, bool) {
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.Enter()
+	src := p.Src
+	var ok bool
+	var x1 int
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	if grown >= 0 {
+		pos, ok = grown, true
+	} else {
+		ok = false
+	}
+	if !ok {
+		goto fail
+	}
+	if pos >= len(src) || enter40[src[pos]] != 0 {
+		pos, ok = fast12(p, pos)
+	} else {
+		ok = true
+		p.Units++
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	x1 = pos
+	if !(pos < len(src) && src[pos] == 43) && p.Depth <= p.MaxDepth {
+		goto L3
+	}
+	if pos < len(src) && src[pos] == 43 {
+		pos++
+		p.Units += 1
+	} else if p.UntrackedInPlace {
+		goto L4
+	} else if pos, ok = p.FastLiteral(lit3, pos, false); !ok {
+		goto L4
+	}
+	goto L2
+L4:
+	pos = x1
+L3:
+	if !(pos < len(src) && src[pos] == 45) && p.Depth <= p.MaxDepth {
+		goto L5
+	}
+	if pos < len(src) && src[pos] == 45 {
+		pos++
+		p.Units += 1
+	} else if p.UntrackedInPlace {
+		goto L6
+	} else if pos, ok = p.FastLiteral(lit4, pos, false); !ok {
+		goto L6
+	}
+	goto L2
+L6:
+	pos = x1
+L5:
+	goto fail
+L2:
+	if pos, ok = fast3(p, pos); !ok {
+		goto fail
+	}
+	p.Depth--
+	return pos, true
+fail:
+	p.Depth--
+	return pos, false
+}
+
+func fastBody3(p *rt.Parser, pos int, grown int) (int, bool) {
+	var x1 int
+	var ok bool
+	x1 = pos
+	if pos, ok = fast4(p, pos, grown); !ok {
+		goto L3
+	}
+	goto L2
+L3:
+	pos = x1
+	if pos, ok = fast5(p, pos); !ok {
+		goto L4
+	}
+	goto L2
+L4:
+	pos = x1
+	goto fail
+L2:
+	return pos, true
+fail:
+	return pos, false
+}
+
+func fast3(p *rt.Parser, pos int) (int, bool) {
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.Pos = pos
+	switch p.FastLookup(recRules[3]) {
+	case rt.FastMatched:
+		return p.Pos, true
+	case rt.FastFailed:
+		return pos, false
+	}
+	grown := -1
+	for {
+		p.Units++
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		p.Enter()
+		end, ok := fastBody3(p, pos, grown)
+		p.Depth--
+		if !ok || end <= grown {
+			break
+		}
+		grown = end
+	}
+	if grown < 0 {
+		p.FastStore(recRules[3], pos, false)
+		return pos, false
+	}
+	p.Pos = grown
+	p.FastStore(recRules[3], pos, true)
+	return grown, true
+}
+
+func fast4(p *rt.Parser, pos int, grown int) (int, bool) {
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	p.Enter()
+	src := p.Src
+	var ok bool
+	var x1 int
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	if grown >= 0 {
+		pos, ok = grown, true
+	} else {
+		ok = false
+	}
+	if !ok {
+		goto fail
+	}
+	if pos >= len(src) || enter40[src[pos]] != 0 {
+		pos, ok = fast12(p, pos)
+	} else {
+		ok = true
+		p.Units++
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	x1 = pos
+	if !(pos < len(src) && src[pos] == 42) && p.Depth <= p.MaxDepth {
+		goto L3
+	}
+	if pos < len(src) && src[pos] == 42 {
+		pos++
+		p.Units += 1
+	} else if p.UntrackedInPlace {
+		goto L4
+	} else if pos, ok = p.FastLiteral(lit7, pos, false); !ok {
+		goto L4
+	}
+	goto L2
+L4:
+	pos = x1
+L3:
+	if !(pos < len(src) && src[pos] == 47) && p.Depth <= p.MaxDepth {
+		goto L5
+	}
+	if pos < len(src) && src[pos] == 47 {
+		pos++
+		p.Units += 1
+	} else if p.UntrackedInPlace {
+		goto L6
+	} else if pos, ok = p.FastLiteral(lit8, pos, false); !ok {
+		goto L6
+	}
+	goto L2
+L6:
+	pos = x1
+L5:
+	if !(pos < len(src) && src[pos] == 37) && p.Depth <= p.MaxDepth {
+		goto L7
+	}
+	if pos < len(src) && src[pos] == 37 {
+		pos++
+		p.Units += 1
+	} else if p.UntrackedInPlace {
+		goto L8
+	} else if pos, ok = p.FastLiteral(lit9, pos, false); !ok {
+		goto L8
+	}
+	goto L2
+L8:
+	pos = x1
+L7:
+	goto fail
+L2:
+	if pos, ok = fast5(p, pos); !ok {
+		goto fail
+	}
+	p.Depth--
+	return pos, true
+fail:
+	p.Depth--
+	return pos, false
+}
+
+func fast5(p *rt.Parser, pos int) (int, bool) {
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	store := false
+	if !p.FastFirst(pos, 0) {
+		p.Pos = pos
+		switch p.FastLookup(recRules[5]) {
+		case rt.FastMatched:
+			return p.Pos, true
+		case rt.FastFailed:
+			return pos, false
+		}
+		store = true
+	}
+	p.Enter()
+	begin := pos
+	src := p.Src
+	var x1, x7, x8, x10 int
+	var x11 bool
+	var x9 rune
+	x1 = pos
+	x7 = pos
+	x8 = 0
+	for {
+		if pos < len(src) && src[pos] < 0x80 {
+			x9, x10, x11 = rune(src[pos]), 1, true
+		} else {
+			x9, x10, x11 = p.FastPeek(pos)
+		}
+		if !x11 || !(x9 == 32 || x9 == 9 || x9 == 13 || x9 == 10) {
+			break
+		}
+		pos = pos + x10
+		x8++
+	}
+	if !(!(pos < len(src) && src[pos] == 45) && p.Depth+1 <= p.MaxDepth) {
+		pos = x7
+		goto L6
+	}
+	if !(!(pos < len(src) && src[pos] == 43) && p.Depth+1 <= p.MaxDepth) {
+		pos = x7
+		goto L6
+	}
+	if x8 >= 16 {
+		pos = x7
+		p.Pos = pos
+		p.SkipRunUnits(2, x7)
+		x8 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if pos < len(src) && src[pos] < 0x80 {
+				x9, x10, x11 = rune(src[pos]), 1, true
+			} else {
+				x9, x10, x11 = p.FastPeek(pos)
+			}
+			if !x11 || !(x9 == 32 || x9 == 9 || x9 == 13 || x9 == 10) {
+				break
+			}
+			pos += x10
+			p.Units += uint64(1 + (x10-1)&p.WideMask)
+			x8++
+			if x8 >= 16 {
+				if x8 == 16 {
+					p.Pos = pos
+					x8 = p.ScanReach(5, x7, x8)
+					pos = p.Pos
+				}
+				if p.Units <= p.UnitsCheck && pos < len(src) && enter40[src[pos]] == 1 {
+					run := src[pos:]
+					if left := p.UnitsCheck - p.Units; left < uint64(len(run)) {
+						run = run[:left]
+					}
+					n := 0
+					for n < len(run) && enter40[run[n]] == 1 {
+						n++
+					}
+					pos += n
+					p.Units += uint64(n)
+					x8 += n
+					if n < len(run) {
+						break
+					}
+				}
+			}
+		}
+		p.Pos = pos
+		p.ScanEnd(5, x7, x8)
+		pos = x7
+		goto L3
+	}
+	p.Pos = pos
+	p.SkipRunUnits(2, x7)
+	pos = x7
+	goto L3
+L6:
+	{
+		p.Units++
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		p.Enter()
+		var ok bool
+		var x1 int
+		if pos >= len(src) || enter40[src[pos]] != 0 {
+			pos, ok = fast12(p, pos)
+		} else {
+			ok = true
+			p.Units++
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+		}
+		x1 = pos
+		if !(pos < len(src) && src[pos] == 45) && p.Depth <= p.MaxDepth {
+			goto L3_2
+		}
+		if pos < len(src) && src[pos] == 45 {
+			pos++
+			p.Units += 1
+		} else if p.UntrackedInPlace {
+			goto L4_2
+		} else if pos, ok = p.FastLiteral(lit4, pos, false); !ok {
+			goto L4_2
+		}
+		goto L2_2
+	L4_2:
+		pos = x1
+	L3_2:
+		if !(pos < len(src) && src[pos] == 43) && p.Depth <= p.MaxDepth {
+			goto L5
+		}
+		if pos < len(src) && src[pos] == 43 {
+			pos++
+			p.Units += 1
+		} else if p.UntrackedInPlace {
+			goto L6_2
+		} else if pos, ok = p.FastLiteral(lit3, pos, false); !ok {
+			goto L6_2
+		}
+		goto L2_2
+	L6_2:
+		pos = x1
+	L5:
+		goto fail_3
+	L2_2:
+		if pos, ok = fast5(p, pos); !ok {
+			goto fail_3
+		}
+		p.Depth--
+		goto matched
+	fail_3:
+		p.Depth--
+	}
+	goto L4
+matched:
+	goto L2
+L4:
+	pos = x1
+L3:
+	{
+		p.Units++
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		p.Enter()
+		var x1 int
+		var ok bool
+		x1 = pos
+		{
+			p.Units++
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			p.Enter()
+			var ok bool
+			if pos, ok = fast9(p, pos); !ok {
+				goto fail_7
+			}
+			if pos >= len(src) || enter40[src[pos]] != 0 {
+				pos, ok = fast12(p, pos)
+			} else {
+				ok = true
+				p.Units++
+				if p.Units > p.UnitsCheck {
+					p.PollUnits()
+				}
+			}
+			if pos < len(src) && src[pos] == 94 {
+				pos++
+				p.Units += 1
+			} else if p.UntrackedInPlace {
+				goto fail_7
+			} else if pos, ok = p.FastLiteral(lit14, pos, false); !ok {
+				goto fail_7
+			}
+			if pos, ok = fast5(p, pos); !ok {
+				goto fail_7
+			}
+			p.Depth--
+			goto matched_3
+		fail_7:
+			p.Depth--
+		}
+		goto L3_3
+	matched_3:
+		goto L2_3
+	L3_3:
+		pos = x1
+		if pos, ok = fast9(p, pos); !ok {
+			goto L4_3
+		}
+		goto L2_3
+	L4_3:
+		pos = x1
+		goto fail_5
+	L2_3:
+		p.Depth--
+		goto matched_2
+	fail_5:
+		p.Depth--
+	}
+	goto L5_2
+matched_2:
+	goto L2
+L5_2:
+	pos = x1
+	goto fail
+L2:
+	p.Depth--
+	if store {
+		p.Pos = pos
+		p.FastStore(recRules[5], begin, true)
+	}
+	return pos, true
+fail:
+	p.Depth--
+	if store {
+		p.FastStore(recRules[5], begin, false)
+	}
+	return pos, false
+}
+
+func fast9(p *rt.Parser, pos int) (int, bool) {
+	p.Units++
+	if p.Units > p.UnitsCheck {
+		p.PollUnits()
+	}
+	store := false
+	if !p.FastFirst(pos, 1) {
+		p.Pos = pos
+		switch p.FastLookup(recRules[9]) {
+		case rt.FastMatched:
+			return p.Pos, true
+		case rt.FastFailed:
+			return pos, false
+		}
+		store = true
+	}
+	p.Enter()
+	begin := pos
+	src := p.Src
+	var x1 int
+	if pos >= len(src) || enter40[src[pos]] != 0 {
+		pos, _ = fast12(p, pos)
+	} else {
+		p.Units++
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+	}
+	x1 = pos
+	{
+		p.Units++
+		var x1, x2, x3, x6, x7 int
+		var ok bool
+		x1 = pos
+		x2 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if pos >= len(src) || !(src[pos] >= 48 && src[pos] <= 57) {
+				break
+			}
+			pos++
+			p.Units++
+			x2++
+			if x2 >= 16 {
+				if x2 == 16 {
+					p.Pos = pos
+					x2 = p.ScanReach(1, x1, x2)
+					pos = p.Pos
+				}
+				if p.Units <= p.UnitsCheck && pos < len(src) && enter41[src[pos]] == 1 {
+					run := src[pos:]
+					if left := p.UnitsCheck - p.Units; left < uint64(len(run)) {
+						run = run[:left]
+					}
+					n := 0
+					for n < len(run) && enter41[run[n]] == 1 {
+						n++
+					}
+					pos += n
+					p.Units += uint64(n)
+					x2 += n
+					if n < len(run) {
+						break
+					}
+				}
+			}
+		}
+		if 15 < x2 {
+			p.Pos = pos
+			p.ScanEnd(1, x1, x2)
+		}
+		if x2 < 1 {
+			goto fail_3
+		}
+		x3 = pos
+		if pos < len(src) && src[pos] == 46 {
+			pos++
+			p.Units += 1
+		} else if p.UntrackedInPlace {
+			goto L4
+		} else if pos, ok = p.FastLiteral(lit20, pos, false); !ok {
+			goto L4
+		}
+		x6 = pos
+		x7 = 0
+		for {
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+			if pos >= len(src) || !(src[pos] >= 48 && src[pos] <= 57) {
+				break
+			}
+			pos++
+			p.Units++
+			x7++
+			if x7 >= 16 {
+				if x7 == 16 {
+					p.Pos = pos
+					x7 = p.ScanReach(3, x6, x7)
+					pos = p.Pos
+				}
+				if p.Units <= p.UnitsCheck && pos < len(src) && enter41[src[pos]] == 1 {
+					run := src[pos:]
+					if left := p.UnitsCheck - p.Units; left < uint64(len(run)) {
+						run = run[:left]
+					}
+					n := 0
+					for n < len(run) && enter41[run[n]] == 1 {
+						n++
+					}
+					pos += n
+					p.Units += uint64(n)
+					x7 += n
+					if n < len(run) {
+						break
+					}
+				}
+			}
+		}
+		if 15 < x7 {
+			p.Pos = pos
+			p.ScanEnd(3, x6, x7)
+		}
+		if x7 < 1 {
+			goto L4
+		}
+		goto L5
+	L4:
+		pos = x3
+	L5:
+		goto matched
+	fail_3:
+	}
+	goto L3
+matched:
+	goto L2
+L3:
+	pos = x1
+	if !(pos < len(src) && src[pos] == 40) && p.Depth+1 <= p.MaxDepth {
+		p.Pos = pos
+		p.SkipUnits(1)
+		goto L4_2
+	}
+	{
+		p.Units++
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		p.Enter()
+		var ok bool
+		if pos < len(src) && src[pos] == 40 {
+			pos++
+			p.Units += 1
+		} else if p.UntrackedInPlace {
+			goto fail_5
+		} else if pos, ok = p.FastLiteral(lit17, pos, false); !ok {
+			goto fail_5
+		}
+		if pos, ok = fast1(p, pos); !ok {
+			goto fail_5
+		}
+		if pos >= len(src) || enter40[src[pos]] != 0 {
+			pos, ok = fast12(p, pos)
+		} else {
+			ok = true
+			p.Units++
+			if p.Units > p.UnitsCheck {
+				p.PollUnits()
+			}
+		}
+		if pos < len(src) && src[pos] == 41 {
+			pos++
+			p.Units += 1
+		} else if p.UntrackedInPlace {
+			goto fail_5
+		} else if pos, ok = p.FastLiteral(lit18, pos, false); !ok {
+			goto fail_5
+		}
+		p.Depth--
+		goto matched_2
+	fail_5:
+		p.Depth--
+	}
+	goto L5_2
+matched_2:
+	goto L2
+L5_2:
+	pos = x1
+L4_2:
+	goto fail
+L2:
+	p.Depth--
+	if store {
+		p.Pos = pos
+		p.FastStore(recRules[9], begin, true)
+	}
+	return pos, true
+fail:
+	p.Depth--
+	if store {
+		p.FastStore(recRules[9], begin, false)
+	}
+	return pos, false
+}
+
+func fast12(p *rt.Parser, pos int) (int, bool) {
+	p.Units++
+	src := p.Src
+	var x1, x2 int
+	x1 = pos
+	x2 = 0
+	for {
+		if p.Units > p.UnitsCheck {
+			p.PollUnits()
+		}
+		if pos >= len(src) || !(src[pos] == 32 || src[pos] == 9 || src[pos] == 13 || src[pos] == 10) {
+			break
+		}
+		pos++
+		p.Units++
+		x2++
+		if x2 >= 16 {
+			if x2 == 16 {
+				p.Pos = pos
+				x2 = p.ScanReach(5, x1, x2)
+				pos = p.Pos
+			}
+			if p.Units <= p.UnitsCheck && pos < len(src) && enter40[src[pos]] == 1 {
+				run := src[pos:]
+				if left := p.UnitsCheck - p.Units; left < uint64(len(run)) {
+					run = run[:left]
+				}
+				n := 0
+				for n < len(run) && enter40[run[n]] == 1 {
+					n++
+				}
+				pos += n
+				p.Units += uint64(n)
+				x2 += n
+				if n < len(run) {
+					break
+				}
+			}
+		}
+	}
+	if 15 < x2 {
+		p.Pos = pos
+		p.ScanEnd(5, x1, x2)
+	}
+	return pos, true
+}
+
+func e42(p *rt.TParser, _ int) (any, bool) {
 	var x1 rt.Mark
 	var v2, v5, v7 any
 	var ok bool
@@ -1789,7 +2607,7 @@ fail:
 	return nil, false
 }
 
-func e41(p *rt.TParser, _ int) (any, bool) {
+func e43(p *rt.TParser, _ int) (any, bool) {
 	var x1 rt.Mark
 	var v2, v5, v7 any
 	var ok bool
