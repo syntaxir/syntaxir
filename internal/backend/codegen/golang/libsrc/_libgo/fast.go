@@ -172,10 +172,11 @@ func (p *Parser) runFast(run func() (int, bool), finish func()) (err error, done
 	return nil, true
 }
 
-// TStartFast starts the host of a fast parse of input with the options opts by the typed rule r, as
-// StartFast does for a rule of the recognizer table: the host is a typed parser of the pool, set up and
-// started as the exact tier's typed parse of a string sets up and starts its own (runSource), and
-// TFinishFast runs and ends the parse. It reports false when the exact tier must run the parse.
+// TStartFast starts the host of a fast parse of input by the typed rule r with the options o, which the
+// entry point resolved for the grammar of r (ResolveOptions), as StartFast does for a rule of the
+// recognizer table: the host is a typed parser of the pool, set up and started as the exact tier's typed
+// parse of a string sets up and starts its own (runSource), and TFinishFast runs and ends the parse. It
+// reports false when the exact tier must run the parse.
 //
 // TStartFast is for generated parsers; not a stable API.
 func TStartFast(r *TRule, input string, o parseOptions) (p *TParser, ok bool) {
