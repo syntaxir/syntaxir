@@ -166,13 +166,53 @@ func nodeWidth(n *valueimpl.Node) int {
 // nodeCount is the operation node.count: the number of the elements of the node n.
 func nodeCount(n *valueimpl.Node) int { return D(valueimpl.Target(n)).Len() }
 
-// nodeElems is the operation node.children: the elements of the node n at its distance.
-func (p *Parser) nodeElems(n *valueimpl.Node) []*valueimpl.Node {
+// elemReader reads the elements of a list or a tuple in order, as readerOf opens it. It places an element when it
+// is read, so a reader that stops early leaves the others where they are.
+type elemReader struct {
+	flat []*valueimpl.Node // the elements, if they stand where the value has them
+	list openList          // the list, if its elements have to be placed
+	cur  valueimpl.ElemCursor[valueimpl.Node]
+	next int // the element that cur reads next
+}
+
+// readerOf is the operation node.reader in the node library: a reader of the elements of the node n at its distance.
+func readerOf(n *valueimpl.Node) elemReader {
 	t, d := valueimpl.Follow(n, 0)
-	if d == 0 && D(t).Chunked() == nil {
-		return D(t).MaterializeElems(nil)
+	if elems, ok := D(t).Flat(); ok && d == 0 {
+		return elemReader{flat: elems}
 	}
-	return D(t).MaterializeElemsAt(d, p.shift)
+	return elemReader{list: openList{t, d}}
+}
+
+// size is the operation reader.len in the node library: the number of the elements that r reads.
+func (r *elemReader) size() int {
+	if r.list.list == nil {
+		return len(r.flat)
+	}
+	return r.list.size()
+}
+
+// readElem is the operation reader.at in the node library: element i of r, which takes no call if the elements
+// of r stand where the value has them.
+func (p *Parser) readElem(r *elemReader, i int) *valueimpl.Node {
+	if i < len(r.flat) {
+		return r.flat[i]
+	}
+	return p.placeElem(r, i)
+}
+
+// placeElem is readElem for a list whose elements have to be placed. The elements read in order come from a
+// cursor in constant amortized time; any other element is found from the root of the list.
+func (p *Parser) placeElem(r *elemReader, i int) *valueimpl.Node {
+	if i != r.next {
+		return p.listAt(r.list, i)
+	}
+	if i == 0 {
+		r.cur = D(r.list.list).Cursor()
+	}
+	r.next++
+	e, d, _ := r.cur.Next()
+	return p.shift(e, r.list.dist+d)
 }
 
 // nodeField is the operation node.field: the field name of the node n, read at the distance of n

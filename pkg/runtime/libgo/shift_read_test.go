@@ -109,9 +109,9 @@ func TestActionReadsFollowShifts(t *testing.T) {
 	if fn, _ := f.(*valueimpl.Node); !ok || fn.Start() != 10 || valueimpl.Target(fn) != a {
 		t.Errorf("nodeField = %v, %v: want a at 10", f, ok)
 	}
-	elems := p.nodeElems(s)
+	elems := elemsRead(p, s)
 	if len(elems) != 2 || elems[0].Start() != 10 || elems[1].Start() != 11 || valueimpl.Target(elems[1]) != b {
-		t.Errorf("nodeElems: %v", elems)
+		t.Errorf("elements read: %v", elems)
 	}
 	if items, _ := p.valItems(s); len(items) != 2 || items[1].Start() != 11 || valueimpl.Target(items[1]) != b {
 		t.Errorf("valItems: %v", items)
@@ -148,7 +148,7 @@ func TestActionReadsFollowShifts(t *testing.T) {
 	}
 	// The value of a shifted node is the value of its target at its distance.
 	v, _ := p.nodeValue(s).(*valueimpl.Node)
-	if v == nil || v.Start() != 10 || v.Shape() != valueimpl.ShapeTupleValue || p.nodeElems(v)[1].Start() != 11 {
+	if v == nil || v.Start() != 10 || v.Shape() != valueimpl.ShapeTupleValue || elemsRead(p, v)[1].Start() != 11 {
 		t.Errorf("nodeValue = %v", v)
 	}
 	// The element of a shifted result that an expression takes as its value.
@@ -174,6 +174,60 @@ func TestActionReadsFollowShifts(t *testing.T) {
 	}
 	if f := RawField(s, "f").(*valueimpl.Node); f.Start() != 10 {
 		t.Errorf("RawField at %d, want 10", f.Start())
+	}
+}
+
+// elemsRead returns the elements of n, as a reader gives them in order.
+func elemsRead(p *Parser, n *valueimpl.Node) []*valueimpl.Node {
+	r := readerOf(n)
+	elems := make([]*valueimpl.Node, r.size())
+	for i := range elems {
+		elems[i] = p.readElem(&r, i)
+	}
+	return elems
+}
+
+// countRead returns the number of the elements of n that a reader gives, none of which is nil.
+func countRead(p *Parser, n *valueimpl.Node) int {
+	r := readerOf(n)
+	read := 0
+	for i := range r.size() {
+		if p.readElem(&r, i) != nil {
+			read++
+		}
+	}
+	return read
+}
+
+// TestReaderReadsInAnyOrder checks that a reader gives the element of each index whatever it read before: the
+// elements in order, from the last to the first, one of them twice, and the rest in order after a read elsewhere.
+func TestReaderReadsInAnyOrder(t *testing.T) {
+	const n, dist = 1000, 7
+	for _, chunked := range []bool{false, true} {
+		for _, d := range []int32{0, dist} {
+			p := &Parser{}
+			r := readerOf(p.shift(listHolding(textNodes(0, n), chunked), d))
+			if r.size() != n {
+				t.Fatalf("chunked %v at %d: %d elements, want %d", chunked, d, r.size(), n)
+			}
+			read := func(i int) {
+				t.Helper()
+				if x := p.readElem(&r, i); x.Start() != i+int(d) {
+					t.Fatalf("chunked %v at %d: element %d at %d, want %d", chunked, d, i, x.Start(), i+int(d))
+				}
+			}
+			for i := range n / 2 {
+				read(i)
+			}
+			for i := n - 1; i >= 0; i-- {
+				read(i)
+			}
+			read(3)
+			read(3)
+			for i := n / 2; i < n; i++ {
+				read(i)
+			}
+		}
 	}
 }
 
@@ -238,13 +292,13 @@ func TestValItemsAtDistance(t *testing.T) {
 		}
 		check(c.name, items)
 		check(c.name+" by AppendElemsOf", p.AppendElemsOf(nil, c.node))
-		check(c.name+" by nodeElems", p.nodeElems(c.node))
+		check(c.name+" by a reader", elemsRead(p, c.node))
 	}
 }
 
 // TestListOperationsAllocateNoShifter checks that the list operations of a parser make no shifter per call:
 // on a flat list at distance 0, where no element is shifted and the slice is the node's own, valItems,
-// nodeElems and AppendElemsOf with room for the elements allocate nothing. The reads at a distance and of
+// a reader of the elements and AppendElemsOf with room for the elements allocate nothing. The reads at a distance and of
 // chunked lists go through the same element operations, whose test (TestElemsAtKeepNoShifter of the value
 // implementation) holds them to keeping no shifter.
 func TestListOperationsAllocateNoShifter(t *testing.T) {
@@ -264,7 +318,7 @@ func TestListOperationsAllocateNoShifter(t *testing.T) {
 		op   func() int
 	}{
 		{"valItems", func() int { items, _ := p.valItems(list); return len(items) }},
-		{"nodeElems", func() int { return len(p.nodeElems(list)) }},
+		{"reader", func() int { return countRead(p, list) }},
 		{"AppendElemsOf", func() int { dst = p.AppendElemsOf(dst[:0], list); return len(dst) }},
 	} {
 		got := 0

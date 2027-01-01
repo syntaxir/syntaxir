@@ -603,13 +603,13 @@ func (p *Parser) actionConforms(t *program.FieldType, v any) bool {
 		if !(shape == 6) {
 			return false
 		}
-		return p.actionElemsConform(t.Elem, p.nodeElems(n))
+		return p.actionElemsConform(t.Elem, n)
 	}
 	if kt == 116 {
 		if !(shape == 5) {
 			return false
 		}
-		return p.actionTupleConform(t, p.nodeElems(n))
+		return p.actionTupleConform(t, n)
 	}
 	// node[T] takes a node whose value is of type T.
 	if kt == 118 {
@@ -636,13 +636,13 @@ func (p *Parser) actionValueConforms(t *program.FieldType, n *valueimpl.Node, sh
 		if !(shape == 2) {
 			return false
 		}
-		return p.actionElemsConform(t.Elem, p.nodeElems(n))
+		return p.actionElemsConform(t.Elem, n)
 	}
 	if kt == 116 {
 		if !(shape == 1) {
 			return false
 		}
-		return p.actionTupleConform(t, p.nodeElems(n))
+		return p.actionTupleConform(t, n)
 	}
 	if kt == 111 {
 		return p.actionValueConforms(t.Elem, n, shape)
@@ -659,38 +659,42 @@ func (p *Parser) actionValueConforms(t *program.FieldType, n *valueimpl.Node, sh
 	return false
 }
 
-// actionElemsConform returns whether every element of items, the elements of a list, is of the element type t
-// of the list, taking a step (seq.step) for each element it examines; the type _ takes every element, and takes none.
+// actionElemsConform returns whether every element of the list n is of the element type t of the list, taking a step
+// (seq.step) for each element it examines; the type _ takes every element, and takes none. It places the elements that
+// it examines and no other (node.reader).
 //
 // Printed from Exec IR function elemsConform of internal/ir/code/exec/compose.
-func (p *Parser) actionElemsConform(t *program.FieldType, items []*valueimpl.Node) bool {
+func (p *Parser) actionElemsConform(t *program.FieldType, n *valueimpl.Node) bool {
 	var j int
 	if int(t.Kind) == 95 {
 		return true
 	}
-	count := len(items)
+	r := readerOf(n)
+	count := r.size()
 	for j = 0; j < count; j++ {
 		p.countUnits(1)
-		if !p.actionConforms(t, nodes.UnboxNode(items[j])) {
+		if !p.actionConforms(t, nodes.UnboxNode(p.readElem(&r, j))) {
 			return false
 		}
 	}
 	return true
 }
 
-// actionTupleConform returns whether the elements items of a tuple are of the element types of the tuple type t:
-// as many, and each of its own type, taking a step (seq.step) for each element it examines.
+// actionTupleConform returns whether the elements of the tuple n are of the element types of the tuple type t:
+// as many, and each of its own type, taking a step (seq.step) for each element it examines. It places the elements that
+// it examines and no other (node.reader).
 //
 // Printed from Exec IR function tupleConform of internal/ir/code/exec/compose.
-func (p *Parser) actionTupleConform(t *program.FieldType, items []*valueimpl.Node) bool {
+func (p *Parser) actionTupleConform(t *program.FieldType, n *valueimpl.Node) bool {
 	var j int
-	count := len(items)
+	r := readerOf(n)
+	count := r.size()
 	if count != len(t.Alts) {
 		return false
 	}
 	for j = 0; j < count; j++ {
 		p.countUnits(1)
-		if !p.actionConforms(t.Alts[j], nodes.UnboxNode(items[j])) {
+		if !p.actionConforms(t.Alts[j], nodes.UnboxNode(p.readElem(&r, j))) {
 			return false
 		}
 	}

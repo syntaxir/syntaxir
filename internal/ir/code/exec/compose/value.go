@@ -367,30 +367,34 @@ returns the build range before, which act.setSpan restores after the body.`
 		})
 		b.Return(BoolC(false))
 	}
-	elems := m.AddFunc("elemsConform", []Param{P("t", ftype), P("items", seqT)}, []Type{TBool}, nil, func(b *Builder) {
+	elems := m.AddFunc("elemsConform", []Param{P("t", ftype), P("n", THandle(action.Obj))}, []Type{TBool}, nil, func(b *Builder) {
 		b.If(Eq(C("ftype.kind", t), k(action.FtTop)), func(b *Builder) { b.Return(BoolC(true)) })
-		b.Let("count", C("seq.len", L("items")))
+		b.Let("r", C("node.reader", n))
+		b.Let("count", C("reader.len", L("r")))
 		b.Var("j", TInt)
 		b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
 			b.Do("seq.step")
-			b.If(Not(C("conforms", t, C("seq.at", L("items"), L("j")))), func(b *Builder) { b.Return(BoolC(false)) })
+			b.If(Not(C("conforms", t, C("reader.at", L("r"), L("j")))), func(b *Builder) { b.Return(BoolC(false)) })
 		})
 		b.Return(BoolC(true))
 	})
-	elems.Doc = `elemsConform returns whether every element of items, the elements of a list, is of the element type t
-of the list, taking a step (seq.step) for each element it examines; the type _ takes every element, and takes none.`
-	tuple := m.AddFunc("tupleConform", []Param{P("t", ftype), P("items", seqT)}, []Type{TBool}, nil, func(b *Builder) {
-		b.Let("count", C("seq.len", L("items")))
+	elems.Doc = `elemsConform returns whether every element of the list n is of the element type t of the list, taking a step
+(seq.step) for each element it examines; the type _ takes every element, and takes none. It places the elements that
+it examines and no other (node.reader).`
+	tuple := m.AddFunc("tupleConform", []Param{P("t", ftype), P("n", THandle(action.Obj))}, []Type{TBool}, nil, func(b *Builder) {
+		b.Let("r", C("node.reader", n))
+		b.Let("count", C("reader.len", L("r")))
 		b.If(Bin("!=", L("count"), C("ftype.count", t)), func(b *Builder) { b.Return(BoolC(false)) })
 		b.Var("j", TInt)
 		b.For("elems", Assign("j", Int(0)), Lt(L("j"), L("count")), Assign("j", Add(L("j"), Int(1))), func(b *Builder) {
 			b.Do("seq.step")
-			b.If(Not(C("conforms", C("ftype.alt", t, L("j")), C("seq.at", L("items"), L("j")))), func(b *Builder) { b.Return(BoolC(false)) })
+			b.If(Not(C("conforms", C("ftype.alt", t, L("j")), C("reader.at", L("r"), L("j")))), func(b *Builder) { b.Return(BoolC(false)) })
 		})
 		b.Return(BoolC(true))
 	})
-	tuple.Doc = `tupleConform returns whether the elements items of a tuple are of the element types of the tuple type t:
-as many, and each of its own type, taking a step (seq.step) for each element it examines.`
+	tuple.Doc = `tupleConform returns whether the elements of the tuple n are of the element types of the tuple type t:
+as many, and each of its own type, taking a step (seq.step) for each element it examines. It places the elements that
+it examines and no other (node.reader).`
 	valueConforms := m.AddFunc("valueConforms", []Param{P("t", ftype), P("n", THandle(action.Obj)), P("shape", TInt)}, []Type{TBool}, nil, func(b *Builder) {
 		kt := b.Let("kt", C("ftype.kind", t))
 		isKind := func(c int) Expr { return Eq(kt, k(c)) }
@@ -401,11 +405,11 @@ as many, and each of its own type, taking a step (seq.step) for each element it 
 		b.If(isKind(action.FtString), func(b *Builder) { b.Return(shapeIs(action.ShapeString)) })
 		b.If(isKind(action.FtList), func(b *Builder) {
 			b.If(Not(shapeIs(action.ShapeList)), func(b *Builder) { b.Return(BoolC(false)) })
-			b.Return(C("elemsConform", C("ftype.elem", t), C("node.children", n)))
+			b.Return(C("elemsConform", C("ftype.elem", t), n))
 		})
 		b.If(isKind(action.FtTuple), func(b *Builder) {
 			b.If(Not(shapeIs(action.ShapeTuple)), func(b *Builder) { b.Return(BoolC(false)) })
-			b.Return(C("tupleConform", t, C("node.children", n)))
+			b.Return(C("tupleConform", t, n))
 		})
 		// A node always has a value.
 		b.If(isKind(action.FtOptional), func(b *Builder) { b.Return(C("valueConforms", C("ftype.elem", t), n, shape)) })
@@ -453,11 +457,11 @@ node has a string, and a tuple node or a list node its elements as value.`
 		b.Comment("A list type takes a list value, and a tuple type a tuple value, whose elements are of its types.")
 		b.If(isKind(action.FtList), func(b *Builder) {
 			b.If(Not(shapeIs(action.ShapeListValue)), func(b *Builder) { b.Return(BoolC(false)) })
-			b.Return(C("elemsConform", C("ftype.elem", t), C("node.children", n)))
+			b.Return(C("elemsConform", C("ftype.elem", t), n))
 		})
 		b.If(isKind(action.FtTuple), func(b *Builder) {
 			b.If(Not(shapeIs(action.ShapeTupleValue)), func(b *Builder) { b.Return(BoolC(false)) })
-			b.Return(C("tupleConform", t, C("node.children", n)))
+			b.Return(C("tupleConform", t, n))
 		})
 		b.Comment("node[T] takes a node whose value is of type T.")
 		b.If(isKind(action.FtNodeOf), func(b *Builder) { b.Return(C("valueConforms", C("ftype.elem", t), n, shape)) })

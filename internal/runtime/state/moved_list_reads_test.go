@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/runtime/nodes"
+	"syntaxir.dev/sxir/internal/runtime/program"
 	valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 )
 
@@ -31,15 +32,23 @@ func listHolding(elems []*valueimpl.Node, chunked bool) *valueimpl.Node {
 
 // TestReadsOfMovedListPlaceWhatTheyTake checks that an action that reads a list which a Document reused at
 // another position places the elements that the read takes and no other, whatever the length of the list
-// and however it holds its elements: one for an index and none for len. Two indexes of one element give
-// the same node: the same stored node at the same distance.
+// and however it holds its elements: one for an index, none for len, none for a cast that examines no
+// element (to []_, or to a tuple of another length), and one for a cast that stops at the first. Two
+// indexes of one element give the same node: the same stored node at the same distance.
 func TestReadsOfMovedListPlaceWhatTheyTake(t *testing.T) {
 	const dist = 7
+	list := func(elem byte) *program.FieldType {
+		return &program.FieldType{Kind: program.FtList, Elem: &program.FieldType{Kind: elem}}
+	}
 	for _, n := range []int{10, 100, 1000, 10000} {
 		for _, chunked := range []bool{false, true} {
 			p := &Parser{}
 			// A Document reuses a value that an edit moved under one shift.
 			l := p.shift(listHolding(textNodes(0, n), chunked), dist)
+			// Only a list is chunked.
+			d := valueimpl.NewData(valueimpl.TupleValueKind, 0, int32(n), 0)
+			d.SetElems(textNodes(0, n))
+			tuple := p.shift(nodes.Ptr(d), dist)
 			index := func(i int) func(*testing.T) {
 				return func(t *testing.T) {
 					v, err := p.actionIndex(l, i)
@@ -64,6 +73,22 @@ func TestReadsOfMovedListPlaceWhatTheyTake(t *testing.T) {
 				{"len", func(t *testing.T) {
 					if v, err := p.actionLength(l); err != nil || v != any(n) {
 						t.Errorf("len is %v, %v, want %d", v, err, n)
+					}
+				}, 0},
+				{"cast to []_", func(t *testing.T) {
+					if !p.actionConforms(list(program.FtTop), l) {
+						t.Error("the list is no []_")
+					}
+				}, 0},
+				{"cast to []int", func(t *testing.T) {
+					if p.actionConforms(list(program.FtInt), l) {
+						t.Error("a list of nodes is an []int")
+					}
+				}, 1},
+				{"cast to a tuple of another length", func(t *testing.T) {
+					one := &program.FieldType{Kind: program.FtTuple, Alts: []*program.FieldType{{Kind: program.FtTop}}}
+					if p.actionConforms(one, tuple) {
+						t.Errorf("a tuple of %d elements is a tuple of one", n)
 					}
 				}, 0},
 			} {

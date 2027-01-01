@@ -10,9 +10,9 @@ import (
 )
 
 // TestDocumentReadsMovedList checks that the parse after an edit before a list of lists builds as many
-// nodes whatever the lengths of the lists, where an action indexes the reused list once for each of a few
-// elements of another: a read places what it takes of the list, not the list. The result is that of a
-// parse from scratch.
+// nodes whatever the lengths of the lists, where an action indexes or casts the reused list once for each
+// of a few elements of another: a read places what it takes of the list, not the list. The result is that
+// of a parse from scratch.
 func TestDocumentReadsMovedList(t *testing.T) {
 	if !state.DocumentShifts {
 		t.Skip("this build copies the nodes of a value that an edit moved")
@@ -21,6 +21,7 @@ func TestDocumentReadsMovedList(t *testing.T) {
 	for _, c := range []struct{ name, read string }{
 		{"index", "$xs[0]"},
 		{"index inside", "$xs[1][1]"},
+		{"cast", "len($xs.(node[[]_]))"},
 	} {
 		prog := mustCompile(t, `rule main = "p"* ":" xs:items ":" ys:marks $$ => map($ys, (y) => `+c.read+`)
 rule items = item+
@@ -42,7 +43,8 @@ rule marks = "m"+`)
 				}
 				built := 0
 				got, err := d.ParseWithCapture(o, func(p *state.Parser, _ value.Node, err error) error {
-					built = p.NodeChunks*state.NodeChunk - len(p.NodeSlab)
+					// This parse gives each node storage of its own (state.Parser.OwnValues), a chunk each.
+					built = p.NodeChunks
 					return err
 				})
 				want, wantErr := prog.ParseWith("main", "p"+text, o)

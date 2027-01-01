@@ -743,7 +743,7 @@ var tsTarget = &Target{
 			exec.Dispatch: "OperatorsRuleTable | null", exec.Row: "Uint32Array | null",
 			exec.Line: "OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt | null",
 			exec.Carry: "OperatorsRuleCarry | null", action.Action: "Action", exec.Datum: "Value", action.Seq: "readonly (Node | null)[]",
-			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null", action.List: "readonly (Node | null)[]",
+			action.Obj: "Node", action.Name: "string", action.Str: "string", action.Act: "Actx", action.Fail: "Value", action.Elem: "Node | null", action.List: "readonly (Node | null)[]", action.Reader: "readonly (Node | null)[]",
 			action.NodeType: "string", action.FType: "FieldType",
 		}[name]
 	},
@@ -797,9 +797,9 @@ var tsTarget = &Target{
 			return "this.str" + strings.ToUpper(c.Callee[4:5]) + c.Callee[5:] + "(" + strings.Join(a, ", ") + ")"
 		case "seq.items", "list.open":
 			return "seqItems(" + a[0] + ")"
-		case "seq.len", "list.len":
+		case "seq.len", "list.len", "reader.len":
 			return a[0] + ".length"
-		case "seq.at", "list.at":
+		case "seq.at", "list.at", "reader.at":
 			return "unboxValue(" + a[0] + "[" + a[1] + "]!)"
 		case "val.name", "val.fromInt":
 			return a[0]
@@ -854,7 +854,7 @@ var tsTarget = &Target{
 			return "(" + a[0] + ".type === " + a[1] + ".name)"
 		case "node.isMissing":
 			return "(" + a[0] + `.type === "missing")`
-		case "node.children":
+		case "node.reader":
 			return a[0] + ".children"
 		case "seq.step":
 			// The visit of an element that a cast examines, counted and checked before the examination.

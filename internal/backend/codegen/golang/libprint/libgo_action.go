@@ -425,11 +425,21 @@ func goValueOp(callee string, a []string, typed bool) (string, bool) {
 			return "isTMissing(" + a[0] + ")", true
 		}
 		return a[0] + ".Type() == valueimpl.TypeMissing", true
-	case "node.children":
+	case "node.reader":
 		if typed {
 			return a[0] + ".TKids()", true
 		}
-		return "p.nodeElems(" + a[0] + ")", true
+		return "readerOf(" + a[0] + ")", true
+	case "reader.len":
+		if typed {
+			return "len(" + a[0] + ")", true
+		}
+		return a[0] + ".size()", true
+	case "reader.at":
+		if typed {
+			return fmt.Sprintf("%s[%s]", a[0], a[1]), true
+		}
+		return fmt.Sprintf("UnboxNode(p.readElem(&%s, %s))", a[0], a[1]), true
 	case "seq.step":
 		// The visit of an element that a cast examines, counted and checked before the examination.
 		return "p.unitsSized(1)", true
@@ -581,8 +591,8 @@ func engineValueOp(callee string, a []string) (string, bool) {
 		return fmt.Sprintf("%s.Type() == %s.Name", a[0], a[1]), true
 	case "node.isMissing":
 		return a[0] + ".Type() == valueimpl.TypeMissing", true
-	case "node.children":
-		return "p.nodeElems(" + a[0] + ")", true
+	case "reader.at":
+		return fmt.Sprintf("nodes.UnboxNode(p.readElem(&%s, %s))", a[0], a[1]), true
 	case "node.hasBase":
 		return "nodes.HasBase(" + a[0] + ")", true
 	case "node.convert":

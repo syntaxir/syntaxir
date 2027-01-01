@@ -262,7 +262,7 @@ func goTarget(s goSpec) *print.Target {
 		exec.Operator: "*OperatorsRuleOp", exec.Line: "*OperatorsRuleLine", exec.Attempt: "OperatorsRuleAttempt",
 		exec.Dispatch: "*OperatorsRuleTable", exec.Row: "uint64",
 		exec.Carry: "OperatorsRuleCarry", action.Action: "func(*ActCtx) (any, any)", exec.Datum: "any", action.Seq: "[]*valueimpl.Node",
-		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node", action.List: "openList",
+		action.Obj: "*valueimpl.Node", action.Name: "string", action.Str: "string", action.Act: "*ActCtx", action.Fail: "any", action.Elem: "*valueimpl.Node", action.List: "openList", action.Reader: "elemReader",
 		action.NodeType: "*nodeTypeKinds", action.FType: "*FieldType",
 	}
 	names := map[string]string{"streamEmit": "EmitStream", "streamCommit": "streamCommit", "streamsIn": "StreamsIn", "call": "Call", "firstCall": "FirstCall", "grow": "grow", "unmemoized": "callUnmemoized", "memoized": "callMemo",
@@ -293,7 +293,7 @@ func goTarget(s goSpec) *print.Target {
 		handles[exec.Frame], handles[exec.Operators], handles[exec.Operator] = "*TCaptureFrame", "[]*TOperatorsRuleOp", "*TOperatorsRuleOp"
 		handles[exec.Line], handles[exec.Attempt], handles[exec.Carry] = "*TOperatorsRuleLine", "TOperatorsRuleAttempt", "TOperatorsRuleCarry"
 		handles[action.Action] = "func(*TActCtx) (any, any)"
-		handles[action.List] = "[]any"
+		handles[action.List], handles[action.Reader] = "[]any", "[]any"
 		handles[action.Seq], handles[action.Obj], handles[action.Act], handles[action.Elem] = "[]any", "TVal", "*TActCtx", "any"
 		handles[action.NodeType] = "uint16"
 		names = map[string]string{"call": "callBody", "firstCall": "firstCall", "observed": "callObserved", "callMemo": "CallMemo", "memoBegin": "CallMemoBegin", "memoEnd": "CallMemoEnd", "grow": "grow", "keep": "Keep",

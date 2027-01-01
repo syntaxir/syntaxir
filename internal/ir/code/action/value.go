@@ -292,6 +292,9 @@ const Seq = "Seq"
 // returns it.
 const List = "List"
 
+// Reader is the handle type of a reader of the elements of a list or a tuple in order, as node.reader returns it.
+const Reader = "Reader"
+
 // Fail is the handle type of the failure of an action expression, as val.fail makes it: a value of the target that
 // the caller reports, and null where a composition does not fail.
 const Fail = "Fail"
@@ -353,6 +356,8 @@ func addValue(m *code.Module) {
 	datum := code.THandle(Datum)
 	items := m.AddHandle(Seq, Val, "The elements of a list or a tuple, as seq.items returns them.")
 	opened := m.AddHandle(List, Val, "An opened list or tuple, none of whose elements is placed, as list.open returns it.")
+	reader := m.AddHandle(Reader, Val, `A reader of the elements of a list or a tuple, as node.reader returns it. It may keep the place
+of its last read, which no result shows.`)
 	m.AddHandle(Fail, Val, "The failure of an action expression, as val.fail makes it: a value of the target that the caller reports.")
 	pure := func(o *code.Op) {
 		o.Component = Val
@@ -573,8 +578,18 @@ ShapeListValue or ShapeStruct, which a value of a node type has by its base.`,
 		Requires: `t is of kind FtNamed.`})
 	pure(&code.Op{Name: "node.isMissing", Params: []code.Param{n}, Results: []code.Type{code.TBool},
 		Contract: `Reports whether n is the error value of a missing token. A target that has no missing tokens reports false.`})
-	pure(&code.Op{Name: "node.children", Params: []code.Param{n}, Results: []code.Type{code.THandle(Seq)},
-		Contract: `Returns the elements of the list value or the tuple value n, and the children of any other node.`,
+	pure(&code.Op{Name: "node.reader", Params: []code.Param{n}, Results: []code.Type{code.THandle(Reader)},
+		Contract: `Returns a reader of the elements of the list value or the tuple value n, and of the children of any other
+node. It places no element, so it takes constant time whatever the number of the elements.`})
+	opens := code.P("r", reader)
+	pure(&code.Op{Name: "reader.len", Params: []code.Param{opens}, Results: []code.Type{code.TInt},
+		Contract: `Returns the number of the elements that r reads.`,
+		Laws:     []string{"pure: equal arguments give equal results"}})
+	pure(&code.Op{Name: "reader.at", Params: []code.Param{opens, code.P("i", code.TInt)}, Results: []code.Type{datum},
+		Contract: `Returns element i of the elements that r reads as a value: the value a box holds, and nil for a missing
+element. It places element i alone. Reads of the elements in order, from the first, take constant time each, amortized;
+any other read takes time logarithmic in their number.`,
+		Requires: `0 <= i < reader.len(r).`,
 		Laws:     []string{"pure: equal arguments give equal results"}})
 	pure(&code.Op{Name: "seq.step", Kind: code.OpHost, NoReturn: true, Cost: code.Cost{Const: 1},
 		Contract: `Visits one element of a list or a tuple: an element that map, filter or a fold takes, or that a cast
