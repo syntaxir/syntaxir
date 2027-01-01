@@ -75,7 +75,7 @@ func init() {
 			Witnesses: []string{"guards"}},
 		pass.Flag{Name: print.FastTier, Kind: pass.KindBackend, Experiment: true, Doc: "give Recognize and Parse a fast tier whose functions keep the position in a local and leave out the diagnostics, run first on a host parser, with the exact tier for a parse it does not complete (Go)",
 			Tradeoff:  "A second copy of the code of the recognizer and of the rules that build nodes against the call protocol, the expectations and the position in memory on every successful parse; a failing parse runs twice",
-			Mechanism: "G480", Record: 212, Backends: pass.On(pass.BackendGoRecognizer, pass.BackendGoNode),
+			Mechanism: "G480", Record: 212, Backends: pass.GeneratedGo,
 			Witnesses: []string{"class tables"}},
 	)
 }

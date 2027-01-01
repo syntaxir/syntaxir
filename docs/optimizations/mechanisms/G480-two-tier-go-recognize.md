@@ -3,11 +3,11 @@
 
 - **Classification**: optimization ([design record 080](../../design/records/080-optimization-management.md))
 - **Path scope**: Batch Recognize and Parse of a string by generated Go parsers, without diagnostics, traces or a finite Memory limit
-- **An eligible subset, named under Scope, of**: Go Node, Go recognizer
+- **An eligible subset, named under Scope, of**: Go Node, Go recognizer, typed Go
 
 | Control | Kind | Default | Profiles | State | Backends | Record |
 |:--|:--|:--|:--|:--|:--|:--|
-| `go-fast-tier` | setting (backend) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer | [212](../logs/212-the-go-fast-tier-setting.md) |
+| `go-fast-tier` | setting (backend) | off | speed off, memory off, size off | experiment | Go Node, Go recognizer, typed Go | [212](../logs/212-the-go-fast-tier-setting.md) |
 <!-- /generated:facts -->
 
 A generated Go recognizer evaluates every rule through the call protocol of the exact tier: the
@@ -85,6 +85,9 @@ A call
 that asks for missing-token insertion, expectations, a trace or a profile, or that sets a finite
 Memory limit, runs the exact tier only. So do ParseValue, the entry points that read a stream, Documents and
 the other backends.
+
+A package generated with typed values also holds Parse, unless it is generated with typed entry points
+only, and the setting prints the fast tier of that Parse too. ParseValue itself has none.
 
 ## Controls and Measurements
 

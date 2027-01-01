@@ -23,6 +23,8 @@ outcome ends the fast parse, and the exact tier parses the input again and repor
 The same setting gives Parse a fast tier, printed from the table that builds nodes. Its functions keep
 the number of continuation bytes before the position beside it and the captures in locals, and make the
 nodes that the exact tier makes.
+A package generated with typed values also holds Parse, unless it is generated with typed entry points
+only, so the setting changes that package too. ParseValue itself has no fast tier.
 A list or a capture that an action makes of values whose form the generator proves, and the struct that
 is the result of an action, take a direct form, which counts the same units.
 
