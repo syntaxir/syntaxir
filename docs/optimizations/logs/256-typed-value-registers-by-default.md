@@ -63,34 +63,50 @@ the two copies without the setting, and those two differ by at most 1.5%.
 - No claim is made for YAML, CEL, CUE, Go, Python, TypeScript, DuckDB and the streamed CSV. Their differences are small
   against the spread of the run, and none of them is slower beyond it.
 - **The time in the size profile has not been measured.** The setting is on there because the lowering is the same and
-  the programs stay within 0.9% of their size, not because a time shows a gain.
+  the programs grow by at most 1.1%, not because a time shows a gain.
 
 ### Costs
 
 **Counted `Memory` can rise for deeply nested lists.** The elements of a list wait on their stack until the action of
 the rule takes them, where the dynamic form may hold the first of them in a local that is not counted. The least
-`Memory` that a parse needs, counted on 2026-12-29 at `5dd7626d08`, the change that made the stacks count together,
-before it reached main, and not recounted since:
+`Memory` that a parse of string input needs, counted on 2027-01-02 at `def1762226`:
 
 | Input | Off | On | Change |
 |:--|--:|--:|--:|
 | JSON, `object.txt` | 61,682 | 2,266 | -59,416 |
-| CSV, `basic.txt` | 61,126 | 1,678 | -59,448 |
-| XML, `document.txt` | 110,348 | 110,364 | +16 |
-| Python, `strings.txt` | 145,848 | 145,864 | +16 |
+| CSV, `basic.txt` | 61,126 | 1,702 | -59,424 |
+| XML, `document.txt` | 71,948 | 71,964 | +16 |
+| CUE, 1,000 fields that each hold a struct with a list | 9,331,214 | 9,069,070 | -262,144 |
 | 5,000 nested rules that keep the first element of a `concat` and fail | 95,225 | 124,985 | +29,760 |
 | 5,000 nested rules that keep 64 tuples of two strings and fail | 41,472,123 | 46,171,243 | +4,699,120 |
 
-The two inputs with 16 bytes more are the only ones of the corpus that rise. Record 102, which counts another revision,
-has the XML document alone. Of Python's list targets nested up to 199 levels, 63 depths rise, by at most 2,160 bytes
-(0.14%) at 138 levels, and the others fall. Nothing bounds the rise where rules nest: it grows with the depth and with
-the size of the elements. A parse close to its `Memory` limit can therefore reach it with the setting on and not with it
-off.
+Of the 29 files of the corpus that parse, the XML document alone rises, also on reader input, by the same 16 bytes. Of
+Python's list targets nested up to 199 levels, 63 depths rise, by at most 2,160 bytes (0.13%) at 138 levels, and the
+others do not. XML elements with one attribute each, nested up to 300 levels, all fall. Nothing bounds the rise where
+rules nest: it grows with the depth and with the size of the elements. A parse close to its `Memory` limit can therefore
+reach it with the setting on and not with it off.
 
-**The code is larger.** The generated source grows by 1.3% to 6.6% on the ten grammars of the corpus. The machine code
-of the parser's own packages grows by 0.2% to 3.4% on nine of them and shrinks by 0.7% to 1.8% on CSV; on the
-calculator of the benchmarks it grows by 9%, about 5 KB. A linked program that calls only `ParseValue` changes by
--0.8% to +0.9%. These are the sizes of all three profiles on main at `3cfdb2c468`, 2026-12-30.
+**The code is larger.** Sizes at `def1762226`, 2027-01-02, for darwin/arm64: each form is generated with the library
+imported and a recognizer, and linked into a program that calls only `ParseValue`. The program is its machine code and
+the other sections that take space in the file, without debug information. The parser's part is the symbols of the
+parser's own packages: their machine code, and their data, which are tables and initialized variables. Type descriptors
+and line tables name no package, so they count in the program alone. The bytes are those of the speed profile, and the
+changes are the range over the three profiles:
+
+| Grammar | Program, off | On - off | Change | Parser's code, off | On - off | Change | Code and data, change |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| JSON | 2,599,625 | -6,519 | -0.3% | 63,776 | +2,992 | +4.1% to +5.1% | +3.9% to +4.6% |
+| XML | 3,190,962 | +34,845 | +1.0% to +1.1% | 348,800 | +8,464 | +2.1% to +2.5% | +1.9% to +2.3% |
+| CSV | 2,555,226 | -19,616 | -0.8% | 33,680 | +96 | -0.7% to +0.7% | -0.7% to +0.3% |
+| Calculator | 2,527,004 | +10,026 | +0.4% | 52,128 | +5,456 | +10.3% to +11.1% | +10.2% to +10.9% |
+| DuckDB | 13,901,875 | +77,717 | +0.6% | 6,999,776 | +41,760 | +0.5% to +0.6% | +0.5% to +0.6% |
+| TypeScript | 9,163,186 | +62,613 | +0.6% to +0.7% | 3,923,968 | +22,240 | +0.4% to +0.6% | +0.3% to +0.5% |
+
+CEL, CUE, Go, Python, YAML, Minilang and the calculator with left recursion stay within these ranges: their programs
+grow by 0.0% to 0.8% and the machine code of their parsers by 0.4% to 1.5%.
+
+The source text grows by more than the program. In the manifest of generated output, `parser.go` of the plain typed form
+is 0.3% (Outline) to 14.0% (the calculator) longer.
 
 **Each parse holds more state, up to 384 bytes.** The object that holds the chunks of the values also holds the stacks.
 Its largest step on the ten grammars is 2,304 to 2,688 bytes, of Go in the speed profile; in the memory profile it is 32
@@ -118,9 +134,9 @@ retained at most 0.4% more in the timed runs.
 Values, ranges, errors, compute units and the least compute limit of a parse do not change. The long tier compares them
 with the engine and with the parser without the setting, on the corpus, on sampled inputs, on reader input and in every
 form of the storage. [Typed Direct Route](../../../spec/proofs/typed-direct.md) proves that values held in these forms
-are the values of the specification. [Typed Lowering](../../../spec/proofs/lowering.md#typed-lowering) proves that the two
-steps hold them so and keep every event, given the contracts of their operations. Every build checks the calls and the
-scratch stacks of the lowered table, and the proof shows that the check suffices.
+are the values of the specification. [Typed Lowering](../../../spec/proofs/lowering.md#typed-lowering) proves that the
+two steps hold them so and keep every event, given the contracts of their operations. Every build checks the calls and
+the scratch stacks of the lowered table, and the proof shows that the check suffices.
 
 ## Decision and Limits
 
