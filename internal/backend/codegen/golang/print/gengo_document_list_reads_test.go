@@ -233,9 +233,11 @@ func check(err error) {
 			}
 			return rows[next-1]
 		})
-		// A cast to []_ reads no element. The other reads have to meet chunks where the library builds them; the library
-		// as it is may keep the list of a repetition in either form.
-		if opens := !strings.HasPrefix(x.name, "cast to []_/"); !opens && chunks != 0 || opens && chunked && chunks == 0 {
+		// A cast to []_ reads no element. The other reads have to meet chunks where the library builds them, and in every
+		// library where the rule that reads the list resumes the run that builds it. The list of another rule that an
+		// edit only moves keeps the form in which the first parse made it.
+		resumed := strings.HasSuffix(strings.Split(x.name, ", ")[0], "/own list")
+		if opens := !strings.HasPrefix(x.name, "cast to []_/"); !opens && chunks != 0 || opens && (chunked || resumed) && chunks == 0 {
 			p = append(p, fmt.Sprintf("%s: %d descents into a list built as chunks", x.name, chunks))
 		}
 		problems, report = append(problems, p...), append(report, r...)
