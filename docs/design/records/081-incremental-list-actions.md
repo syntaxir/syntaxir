@@ -712,9 +712,10 @@ train lands.
 
 1. **Chunked list in the Go value model** (separate landing). Every reader of lists goes through the accessors. The
    units, values, statistics and memory counts stay the same, and benchmarks of ordinary parses show no change.
-   Generated actions and the Exec IR operations `node.children` and `seq.items` still take the elements as a slice,
-   which they materialize from a chunked list. No parse builds a chunked list before stage 3, so this costs nothing
-   until then.
+   Generated actions and the Exec IR operation `seq.items`, which `map`, `filter`, the folds and the concatenation of
+   lists use, still take the elements as a slice, which they materialize from a chunked list. An index and a cast take
+   only the elements that they examine (`list.at`, `node.reader`). No parse builds a chunked list before stage 3, so
+   this costs nothing until then.
 2. **The analysis of element-wise occurrences** (separate landing). Its marks and their verifier, with tests of the
    rules on the grammars of the repository. No lowering reads the marks yet, so nothing that a parse observes changes.
 3. **Records as trees of parts, in the Go runtime** that the engine and generated Go share (separate landing). The
