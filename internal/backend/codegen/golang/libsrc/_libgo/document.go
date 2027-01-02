@@ -415,7 +415,7 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 			panic(x)
 		}
 		p.memo.endParse()
-		d.memo, d.runs, d.runGen = p.memo, p.runs, p.gen
+		d.memo, d.runs, d.runGen, d.runCharged = p.memo, p.runs, p.gen, p.runBytes
 		// Every pop clears what it takes off, so only what the parse left on the stack holds values.
 		clear(p.KidStack)
 		d.kids = p.KidStack[:0]
