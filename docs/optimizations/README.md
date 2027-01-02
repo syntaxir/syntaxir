@@ -439,6 +439,7 @@ An ID that is no longer a mechanism stays reserved and is never reused. An imple
 - [150. Compact memo entries of generated Go](logs/150-compact-memo-entries-of-generated-go.md)
 - [151. Documents without value-less lexical entries](logs/151-documents-without-value-less-lexical-entries.md)
 - [157. Resuming projected repetitions in Documents](logs/157-resuming-projected-repetitions-in-documents.md)
+- [257. Documents that store only far lexical twins](logs/257-documents-that-store-only-far-lexical-twins.md)
 
 ## Rejected Attempts
 
@@ -455,6 +456,7 @@ The records with status Rejected, with their result and the condition under whic
 | [158. The Projections Setting](logs/158-the-projections-setting.md) | none | Turning projections off changes compute units, because the elements then build their values and their calls evaluate the valued rules where they evaluated value-free twins, which the memo answers separately | The specification no longer gives a rule and its twin memo entries of their own, or no longer defines projected repetitions as places whose value is not used |
 | [173. The Text-Captures Setting](logs/173-the-text-captures-setting.md) | none | Which of a rule and its value-free twin a call evaluates is part of the units the specification defines, so it cannot depend on a backend setting; the specification now defines text captures, whose calls evaluate the twin on every backend | The specification no longer gives a rule and its twin memo entries of their own, or no longer defines text captures as places whose call's value is not used |
 | [197. First-Call Marks of Ordinary Skips](logs/197-first-call-marks-of-ordinary-skips.md) | none | Fewer evaluations on 9 of 105 parses of generated parsers without limit controls, by 9.2% on one input and under 0.4% on the others, and no change on any Go workload of the board, for a new pass, a Flow IR operation and two library functions | A workload without limit controls evaluates memoized rules again after skips often enough that a timed run shows the saved evaluations |
+| [257. Documents That Store Only Far Lexical Twins](logs/257-documents-that-store-only-far-lexical-twins.md) | none | A Document retains 3% to 31% less on 15 of 16 subjects, but an edit executes up to 16% more instructions in generated Go and 31% more on the closure engine on grammars with long chains of operators or lists, and no cost selects the length from which an evaluation is stored | Evaluating a value-less twin again costs no more than taking its entry, or a rule without a chosen length tells which entries an edit will not need |
 <!-- /generated:rejected -->
 
 ## Experiments That Did Not Pay Off
