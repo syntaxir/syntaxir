@@ -24,15 +24,15 @@ var memoEntryMutants = []goMutant{
 	{"a present set takes the place of an expectation", "memo_table.go", "packExps", "fits && n <= 1 &&", "fits &&"},
 	{"an entry packs a present set past its field", "memo_table.go", "packExps", "present>>memoSideBits", "present>>(memoSideBits+1)"},
 	{"a message takes the code of a present set", "memo_table.go", "packExp", "n < memoPresentExp", "true"},
-	{"a failed call has an end", "memo_table.go", "memoEnd", " * (data >> memoOKAt & 1)", ""},
-	{"a long look past the end loses its high bits", "memo_table.go", "memoEnd", "*memoLong(data)", "*0"},
-	{"a long look past the failure loses its high bits", "memo_table.go", "memoFar", "*memoLong(data)", "*0"},
+	{"a failed call has an end", "memo_table.go", "cellEnd", " * (data >> memoOKAt & 1)", ""},
+	{"a long look past the end loses its high bits", "memo_table.go", "cellEnd", "*cellLong(data)", "*0"},
+	{"a long look past the failure loses its high bits", "memo_table.go", "cellFar", "*cellLong(data)", "*0"},
 	{"the high bits of a long look read as an expectation", "memo_table.go", "exp", "n &= 1", "_ = n"},
 	{"the value stands beside another cell", "memo_table.go", "write", "t.cells.vals[r>>memoBlockLog][r&(memoBlockLen-1)] = d.v", "t.cells.vals[r>>memoBlockLog][(r+1)&(memoBlockLen-1)] = d.v"},
 	{"the errors of an entry are lost", "memo_table.go", "setRecs", "r.errp = unsafe.Pointer(rs.err)", "_ = rs.err"},
 	{"a list of errors reads as one", "memo_table.go", "setRecs", "r.expN |= sideErrList", ""},
-	{"a set of several expectations is lost", "memo_table.go", "setExpectedExt", "form = memoExpRare", ""},
-	{"an expectation past the packed ones is lost", "memo_table.go", "setExpectedExt", "form, x.exp = memoExpInline, exps[0]", "form = memoExpInline"},
+	{"a set of several expectations is lost", "memo_table.go", "writeRest", "form = memoExpRare", "_ = r"},
+	{"an expectation past the packed ones is lost", "memo_table.go", "writeRest", "form, x.exp = memoExpInline, d.exps[0]", "form = memoExpInline"},
 	{"a wide present set is lost", "memo_table.go", "setPresent", "e.extend().present = s", "e.extend()"},
 	{"a wide key is lost", "memo_table.go", "setKeyExt", "r.rule, r.min, r.missing = k.rule, k.min, k.missing", "_ = r"},
 	{"a retired entry leaves its rare part to the next", "memo_table.go", "dropExt", "*t.rareOf(x) = memoRare{}", ""},
@@ -73,7 +73,7 @@ var memoTableMutants = []struct {
 	{goMutant{"an expectation takes an extension", "memo_table.go", "packExp", "n < memoPresentExp", "false"}, "TestMemoTableBytesPerEntry"},
 	{goMutant{"a present set takes an extension", "memo_table.go", "packExps", "present>>memoSideBits == 0", "false"}, "TestMemoTableBytesPerEntry"},
 	{goMutant{"an entry without a value keeps its shift", "memo_table.go", "advance", "shift != 0 && e.valued()", "shift != 0"}, "TestMemoTableBytesPerEntry"},
-	{goMutant{"a long look takes an extension", "memo_table.go", "packRest", "(reach|tail|back)>>memoReachBits == 0", "false"}, "TestMemoTableBytesPerEntry"},
+	{goMutant{"a long look takes an extension", "memo_table.go", "packRest", "(reach|tail|back)>>memoReachBits == 0", "reach|tail|back == 1"}, "TestMemoTableBytesPerEntry"},
 	{goMutant{"the largest examined end takes an extension", "memo_table.go", "packDist", "reach>>memoReachBits|", "(reach+1)>>memoReachBits|"}, "TestMemoCellForms"},
 	{goMutant{"the largest look takes an extension", "memo_table.go", "packDist", "(tail|back)>>memoGapBits", "(tail+1|back)>>memoGapBits"}, "TestMemoCellForms"},
 	{goMutant{"the earliest failure takes an extension", "memo_table.go", "packDist", "(tail|back)>>memoGapBits", "(tail|back+1)>>memoGapBits"}, "TestMemoCellForms"},
@@ -117,7 +117,7 @@ var memoTableMutants = []struct {
 	{goMutant{"a short store leaves an entry out of reach in its chain", "memo_table.go", "put", " || t.reach != 0", ""}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store takes a position that a prune has passed", "memo_table.go", "put", "i < 0 || ", ""}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store does not count the slots that it takes", "memo_table.go", "put", "t.slotBytes += uint64(i+1-n) * memoSlotBytes", "_ = n"}, "TestMemoPutStoresAsStore"},
-	{goMutant{"a short store packs a distance past the field", "memo_table.go", "put", "if !near || ", "if "}, "TestMemoPutStoresAsStore"},
+	{goMutant{"a short store packs a distance past the field", "memo_table.go", "put", "if !near || ", "if !near && pos < 0 || "}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store drops all but one expectation", "memo_table.go", "put", " || len(exps) > 1", ""}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store drops the errors", "memo_table.go", "plain", " && d.recs.None()", ""}, "TestMemoPutStoresAsStore"},
 	{goMutant{"a short store drops the present set", "memo_table.go", "plain", "d.present == 0 && ", ""}, "TestMemoPutStoresAsStore"},
@@ -157,9 +157,9 @@ func (m goMutant) memoLib(t *testing.T) string {
 	t.Helper()
 	head, fn := "func (e memoHit[V]) ", m.fn
 	switch fn {
-	case "memoGaps", "packDist", "packRest", "packExps", "packExp", "memoEnd", "memoFar":
+	case "memoGaps", "packDist", "packRest", "packExps", "packExp", "cellEnd", "cellFar":
 		head = "func "
-	case "write", "store", "put", "retire", "heldSlot", "vacant", "get", "splice", "outOfReach", "dropIndexes", "endParse", "joinCopies", "hash", "update", "prune":
+	case "write", "store", "put", "retire", "heldSlot", "vacant", "get", "splice", "outOfReach", "dropIndexes", "endParse", "joinCopies", "hash", "update", "prune", "writeRest":
 		head = "func (t *memoTable[V]) "
 	case "memoCells.reset", "memoCells.directory":
 		head, fn = "func (s *memoCells[V]) ", strings.TrimPrefix(fn, "memoCells.")
