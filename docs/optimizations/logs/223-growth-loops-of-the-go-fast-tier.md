@@ -24,7 +24,7 @@ again, because the memo and the records of sites can answer them at other units 
 ```sh
 go test -run 'TestGrowthShapes' ./internal/ir/core
 go test -run 'TestFastTierCases|TestLeaders' ./internal/middleend/fastsubset
-go test -run 'TestFastTierGrowth$|TestFastTierMutants|TestFastTierCasesMatchEngine' ./internal/backend/codegen/golang/print
+go test -tags sxir_long -run 'TestFastTierGrowth$|TestFastTierMutants|TestFastTierCasesMatchEngine' ./internal/backend/codegen/golang/print
 go test -tags sxir_long -run 'TestFastTierGrowthRandom|TestFastTierParityCases' ./internal/backend/codegen/golang/print
 ```
 

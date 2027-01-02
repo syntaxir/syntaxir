@@ -36,7 +36,7 @@ record's later steps are not part of it.
 
 ```sh
 go test -run 'TestStartFast|TestFast' ./pkg/runtime/libgo
-go test -run 'TestFastTierParity$|TestFastTierMutants|TestFastNodes' ./internal/backend/codegen/golang/print
+go test -tags sxir_long -run 'TestFastTierParity$|TestFastTierMutants|TestFastNodes' ./internal/backend/codegen/golang/print
 go test -tags sxir_long -run 'TestFastTierParityCases' ./internal/backend/codegen/golang/print
 go test -tags sxir_long -run 'TestBackendClaims$/go-fast-tier' ./internal/testing/opttest
 ```

@@ -165,7 +165,9 @@ rule plain = x:"b" "c" / x:"c" "b"
 // TestFastNodesMutants checks that the comparison of TestFastNodes detects each lowering of the fast tier of Parse left
 // out (print.FastNodeLowerings): the parser of one of the grammars, printed without it, fails the checks.
 func TestFastNodesMutants(t *testing.T) {
-	// The lowerings are switched for the whole package while a mutant is printed, as in TestFastTierMutants.
+	// The lowerings are switched for the whole package while a mutant is printed, so the parsers are
+	// generated before t.Parallel, while no other test runs. Their build and run are in parallel with
+	// the other tests.
 	codegentest.NeedsBudgetControls(t)
 	if testing.Short() {
 		t.Skip("builds and runs generated parsers")
@@ -177,7 +179,9 @@ func TestFastNodesMutants(t *testing.T) {
 		sites.mutant, captures.mutant, runs.mutant, actions.mutant = name, name, name, name
 		cases = append(cases, sites, captures, runs, actions)
 	}
-	failed := runFastNodes(t, cases)
+	dir := writeFastNodes(t, cases)
+	t.Parallel()
+	failed := testFastNodes(t, dir, cases)
 	for _, name := range print.FastNodeLowerings() {
 		if !slices.Contains(failed, name) {
 			t.Errorf("the parser without the lowering %s passes the checks", name)
@@ -233,6 +237,12 @@ func checkFastNodesText(t *testing.T, name, code string) {
 // runFastNodes generates a parser with a fast tier of Parse for each case and runs fixtureFastNodes on its inputs. It
 // returns the names of the cases whose checks failed, and fails the test if a parser does not build.
 func runFastNodes(t *testing.T, cases []fastTierCase) []string {
+	t.Helper()
+	return testFastNodes(t, writeFastNodes(t, cases), cases)
+}
+
+// writeFastNodes writes the module of runFastNodes to a temporary directory and returns it.
+func writeFastNodes(t *testing.T, cases []fastTierCase) string {
 	t.Helper()
 	dir := t.TempDir()
 	write := func(name, source string) {
@@ -290,6 +300,13 @@ func runFastNodes(t *testing.T, cases []fastTierCase) []string {
 		write(pkg+"/fast_test.go", strings.NewReplacer("MOST", most, "CONTROLS", fmt.Sprint(!c.noLimits), "PKG", pkg, "START", string(m[1]), "RUN", string(m[2]), "INPUTS", inputs.String()).Replace(fixtureFastNodes))
 	}
 	write("go.mod", codegentest.GoMod("fixture"))
+	return dir
+}
+
+// testFastNodes runs the module that writeFastNodes wrote for cases to dir, and returns what
+// runFastNodes does.
+func testFastNodes(t *testing.T, dir string, cases []fastTierCase) []string {
+	t.Helper()
 	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)

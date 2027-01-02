@@ -364,6 +364,14 @@ func runFastTierFixture(t *testing.T, cases []fastTierCase) []string {
 // runFastTierFixtureAt is runFastTierFixture with the library in the module copy lib.
 func runFastTierFixtureAt(t *testing.T, cases []fastTierCase, lib string) []string {
 	t.Helper()
+	dir := writeFastTierFixture(t, cases, lib)
+	return testFastTierFixture(t, dir, cases, lib)
+}
+
+// writeFastTierFixture writes the module of runFastTierFixtureAt to a temporary directory and returns
+// it.
+func writeFastTierFixture(t *testing.T, cases []fastTierCase, lib string) string {
+	t.Helper()
 	dir := t.TempDir()
 	write := func(name, source string) {
 		path := filepath.Join(dir, filepath.FromSlash(name))
@@ -452,6 +460,13 @@ func runFastTierFixtureAt(t *testing.T, cases []fastTierCase, lib string) []stri
 		}
 	}
 	write("go.mod", codegentest.GoModAt("fixture", lib))
+	return dir
+}
+
+// testFastTierFixture runs the module that writeFastTierFixture wrote for cases to dir, and returns
+// what runFastTierFixture does.
+func testFastTierFixture(t *testing.T, dir string, cases []fastTierCase, lib string) []string {
+	t.Helper()
 	cmd := childexec.Command("go", "test", "-count=1", "./...")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", codegentest.GoFlagsEnv)
@@ -523,23 +538,30 @@ var fastTierMutantCases = map[string]string{
 	"skipMemo":             "skipped calls of memoized rules",
 }
 
-// TestFastTierMutants checks that TestFastTierParity, TestFastTierPredicates and TestFastTierGrowth
-// detect each lowering of the fast tier's printer left out (print.FastLowerings): the recognizer of
-// the grammar of sites, or of the case of fastTierMutantCases, printed without it fails the checks
-// of fixtureFastTier.
-func TestFastTierMutants(t *testing.T) {
-	// The lowerings are switched for the whole package while a mutant is printed, so this test does
-	// not run in parallel with the others, which run after it.
+// TestFastTierMutantSample checks that the parity checks detect a lowering left out, for a lowering of
+// the calls, one of the captures and one of the growth. TestFastTierMutants, in the long tier, checks
+// every lowering.
+func TestFastTierMutantSample(t *testing.T) {
 	codegentest.NeedsBudgetControls(t)
 	if testing.Short() {
 		t.Skip("builds and runs generated parsers")
 	}
+	checkFastTierMutants(t, []string{"units", "setFlag", "growUnit"})
+}
+
+// checkFastTierMutants checks that the recognizer of the grammar of sites, or of the case of
+// fastTierMutantCases, printed without the lowering fails the checks of fixtureFastTier, for each
+// lowering of names. The lowerings are switched for the whole package while a mutant is printed, so the
+// caller must not have called t.Parallel: the parsers are generated while no other test runs, and
+// checkFastTierMutants calls t.Parallel for their build and run, which take far longer.
+func checkFastTierMutants(t *testing.T, names []string) {
+	t.Helper()
 	byName := map[string]codegentest.FastTierCase{}
 	for _, c := range slices.Concat(codegentest.FastTierCases(), codegentest.FastGrowthCases()) {
 		byName[c.Name] = c
 	}
 	var cases []fastTierCase
-	for _, name := range print.FastLowerings() {
+	for _, name := range names {
 		c := fastTierCase{name: name, src: fastTierGrammar, inputs: fastTierInputs(), fast: true, mutant: name}
 		if n, ok := fastTierMutantCases[name]; ok {
 			f, ok := byName[n]
@@ -550,7 +572,9 @@ func TestFastTierMutants(t *testing.T) {
 		}
 		cases = append(cases, c)
 	}
-	failed := runFastTierFixture(t, cases)
+	dir := writeFastTierFixture(t, cases, codegentest.LibCopy())
+	t.Parallel()
+	failed := testFastTierFixture(t, dir, cases, codegentest.LibCopy())
 	for _, c := range cases {
 		if !slices.Contains(failed, c.name) {
 			t.Errorf("the recognizer without the lowering %s passes the parity checks", c.name)
