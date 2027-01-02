@@ -251,18 +251,11 @@ recovered error that they hold.
 What the start rule built before its `#stream` repetition stays counted for the
 whole stream. The count keeps the input buffer, the memo entries and the working
 stacks the stream holds. A finite `Memory` therefore bounds the largest window, not the length of
-the stream, with two exceptions.
-
-- Recovered errors. Without a diagnostic limit they are retained for the
-  result, so the count grows with every recovered error of the stream, whether
-  or not a diagnostic callback receives them. With a diagnostic limit of `n`, an
-  element's recovered errors are returned when it is delivered, and the count
-  holds only the `n` errors of the retained tail.
-- In the engine, a left-recursive cycle with more than one leader that inserts
-  [missing tokens](#missing-tokens) or recovers errors, in its own rules or in
-  rules that they call. The count of such a parse grows with the length of the
-  stream, with or without a diagnostic limit. Generated Go and TypeScript
-  parsers do not share this exception.
+the stream, with one exception: recovered errors. Without a diagnostic limit
+they are retained for the result, so the count grows with every recovered error
+of the stream, whether or not a diagnostic callback receives them. With a
+diagnostic limit of `n`, an element's recovered errors are returned when it is
+delivered, and the count holds only the `n` errors of the retained tail.
 
 ## Compatibility and Support
 

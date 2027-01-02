@@ -62,6 +62,34 @@ rule main = line* #stream !.
 rule line = e [\n]*
 rule e = e "+" [a-z] / [a-z] ";" #missing
 `, "a+b+c\n", 2048, 1, 2, 1 << 20},
+	// The cycle of e, f and g has two leaders, whose growths run in contexts. Its rules insert, so no
+	// context and no memo keeps a result of theirs.
+	{"missing two leaders", `@start
+rule main = line* #stream !.
+rule line = e [\n]*
+rule e = f "+" [a-z] / [a-z] ";" #missing
+rule f = g / e
+rule g = f "-" [a-z] / e
+`, "a-c+b\n", 2048, 1, 2, 1 << 20},
+	{"recover two leaders", `@start
+rule main = line* #stream !.
+rule line = e [\n]*
+rule e = f "+" [a-z] / r
+rule f = g / e
+rule g = f "-" [a-z] / e
+rule r = ([a-z] ";") #recover(skip=[a-z]*)
+`, "a-c+b\n", 2048, 1, 2, 0},
+	// The growth of the second leader of the cycle reads no seed of the first where g matches "q", so
+	// the memo stores a leader's result from a context, in a parse that inserts elsewhere. The largest
+	// count settles after more than 512 lines and fewer than 2,048.
+	{"two leaders stored in a context", `@start
+rule main = line* #stream !.
+rule line = (e / z) [\n]*
+rule z = "z" ";" #missing
+rule e = f "+" [a-z] / "x"
+rule f = g / e
+rule g = "q" / f "-" [a-z] / e
+`, "q+b\nz\nx-c+b\n", 2048, 3, 2, 1 << 20},
 }
 
 // StreamCountSlack is how far the largest memory count of a stream of StreamWindowCases may rise

@@ -540,7 +540,8 @@ func (p *Parser) result(inCtx bool) *CtxResult {
 }
 
 // releaseGrown gives back the result of the growth that ended last (Parser.grown), once its call has
-// stored it in the memo; inCtx reports a call in a context, whose table may hold the result.
+// stored it in the memo; inCtx reports a call in a context, whose table may hold the result. Such a
+// call stores its result only for a rule that inserts nothing (inserts), so the result has no record.
 func (p *Parser) releaseGrown(inCtx bool) {
 	r := p.grown
 	p.grown = nil

@@ -78,7 +78,7 @@ func streamCommitStates(t *testing.T, prog *Program, r io.Reader, o ParseOptions
 // window: the largest count at the commits of a stream of a repeated line rises by at most
 // StreamCountSlack for a stream four times as long, apart from the recovered errors, which a stream
 // without a diagnostic limit retains, and the number of seeds whose insertions it holds follows the
-// window too, also in the case of the cycle with two leaders, whose count grows. Each case whose
+// window too. Each case whose
 // sites keep records (skip-run, run or scan sites) counts otherwise without them (Tuning.SkipOff), so
 // the records it checks are held: more with a record than without, or less where a scan record stands
 // for memo entries of its rule. The generators' tests check the window on generated streams
@@ -145,16 +145,31 @@ rule e = e "+" [a-z] ";" #missing / [a-z]
 rule line = e [\n]*
 rule e = e "+" [a-z] / [a-z] ";" #missing
 `, "a+b+c\n", 4096, 1, 2, false, false, 1 << 20},
-		// The cycle of e, f and g has two leaders, whose growths run in contexts. The count of the
-		// engine grows with such a stream (Streaming, Memory), but the seeds it holds do not: a step
-		// drops the insertions of the seed it replaces, and a call whose result is stored nowhere
-		// drops those of its result.
+		// The cycle of e, f and g has two leaders, whose growths run in contexts. Its rules insert, so no
+		// context and no memo keeps a result of theirs.
 		{"missing two leaders", `rule main = line* #stream !.
 rule line = e [\n]*
 rule e = f "+" [a-z] / [a-z] ";" #missing
 rule f = g / e
 rule g = f "-" [a-z] / e
-`, "a-c+b\n", 1024, 1, 2, true, false, 1 << 20},
+`, "a-c+b\n", 1024, 1, 2, false, false, 1 << 20},
+		{"recover two leaders", `rule main = line* #stream !.
+rule line = e [\n]*
+rule e = f "+" [a-z] / r
+rule f = g / e
+rule g = f "-" [a-z] / e
+rule r = ([a-z] ";") #recover(skip=[a-z]*)
+`, "a-c+b\n", 1024, 1, 2, false, true, 0},
+		// The growth of the second leader of the cycle reads no seed of the first where g matches "q", so
+		// the memo stores a leader's result from a context, in a parse that inserts elsewhere. The largest
+		// count settles after more than 512 lines and fewer than 2,048.
+		{"two leaders stored in a context", `rule main = line* #stream !.
+rule line = (e / z) [\n]*
+rule z = "z" ";" #missing
+rule e = f "+" [a-z] / "x"
+rule f = g / e
+rule g = "q" / f "-" [a-z] / e
+`, "q+b\nz\nx-c+b\n", 2048, 3, 2, false, false, 1 << 20},
 	}
 	for _, c := range cases {
 		prog := mustCompile(t, c.src)
