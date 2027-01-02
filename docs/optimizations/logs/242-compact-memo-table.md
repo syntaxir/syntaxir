@@ -229,11 +229,25 @@ store tried the wider forms of the expectation. The functions now find the exten
 store tries the plain form first.
 
 **The worst case of the cell** is a call that looked 64 characters or more past its match, or failed that far before the
-end of what it looked at, and has a recorded expectation. It takes an extension: 72 bytes with its value, where it took
-32. Only a parse whose caller asks for expectations records one; in every other parse such a call stays in its cell. A
-grammar whose every item matches one word and then fails 25 words later has three in four such entries
-(`TestLongLooksMemoBytes`). A smaller extension for these calls would make each read of an extension ask which kind it
-is, and up to 62% of the entries of a text have one for the variables of their key.
+end of what it looked at, and has a recorded expectation or a present set. It takes an extension: 72 bytes with its value,
+where it took 32. Only a parse whose caller asks for expectations records them, but a call of a rule in a left-recursion
+cycle can have a present set in any parse. A call with neither stays in its cell.
+
+A grammar whose every item matches one word and then fails 25 words later has such an expectation in three of four entries
+(`TestLongLooksMemoBytes`). With a left-recursion cycle around the same item, a quarter of the entries have a present
+set and look that far:
+
+    rule main = (e+ ";")* $$
+    rule e = q "-"?
+    rule q = &"z" e "-" / t
+    rule t = w ("abc " … 25 times … "!")?
+    rule w = [a-z]+ " "
+
+On 20 times 400 words and a semicolon the engine's memo of 32,085 entries, without its slots, takes 1,181,696 bytes where it
+took 1,048,576 (+12.7%), with no expectations asked for. With them it takes 1,970,176 where it took 1,053,696 (+87%).
+
+A smaller extension for these calls would make each read of an extension ask which kind it is, and up to 62% of the
+entries of a text have one for the variables of their key.
 
 ## Correctness and Tradeoffs
 

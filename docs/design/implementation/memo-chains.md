@@ -41,9 +41,10 @@ The last four take 40 bits. An extension holds these fields in full and takes th
 its expectations. A call that looked 64 characters or more past its match, or failed that far before the end of
 what it looked at, has no room for an expectation in its cell: if it has neither a recorded one nor a present set,
 the 12 bits of a present set hold the high bits of the two gaps instead. Then every gap fits that the examined end
-allows. A parse records expectations only when its caller asks for them, so a call in any other parse needs an
-extension for its distances only when it examined 4,096 characters or more. The code of the expectation tells the two
-readings apart without a branch.
+allows. So two things send such a call to an extension: a recorded expectation, which only a parse has whose caller
+asks for expectations, and a present set, which a rule of a left-recursion cycle can have in any parse. Every other call
+needs an extension for its distances only when it examined 4,096 characters or more. The code of the expectation tells
+the two readings apart without a branch.
 
 Because the distances count from the position, an edit that moves an entry changes none of them.
 
