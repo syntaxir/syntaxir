@@ -549,6 +549,9 @@ value.
   operations of streams and Documents are outside. The generated `Parse` states the first construct outside.
   `#missing` is inside: it has no effect in a parse that inserts no missing tokens, and one that inserts them runs the
   exact tier. The fast tier of `Recognize` leaves a rule with `#missing` outside.
+- **Rule ends.** The function of a rule is made from the rule's end as the setting `rule-ends` of
+  [record 101](101-per-rule-printed-node-constructors.md) prints it. With `rule-ends` off, `Parse` has no fast tier, and the
+  generated `Parse` states why.
 - **Entry.** `StartFast` applies the selection above, and `FinishFastNode` runs the parse. The entry points that read a
   stream, `ParseRule` and Documents run the exact tier.
 

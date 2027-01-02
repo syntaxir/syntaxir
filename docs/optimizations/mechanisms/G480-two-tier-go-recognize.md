@@ -99,7 +99,8 @@ the constructs that [design record 092](../../design/records/092-two-tier-genera
 lists as outside. Every predicate and action is within its subset. Its functions keep the captures in
 locals, and the number of continuation bytes before the position beside it, so that a range in code
 points is not converted. The generated Parse names the first construct outside the subset in its
-comment.
+comment. This tier needs the setting `rule-ends` ([G670](G670-rule-ends.md)): with it off, Parse has no
+fast tier, and its comment says why.
 
 The ParseValue entry point, for grammars whose rules reachable from the start rule have bodies without
 a frame. Actions, line anchors and every predicate are within its subset. Operators Rules, left
