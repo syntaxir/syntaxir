@@ -57,7 +57,7 @@ func TestSpliceReleasesTheEntriesItDrops(t *testing.T) {
 	}
 	spliceMemo(m, []documentEdit{newDocumentEdit(1, 2, 0, 0)})
 	for i, e := range all {
-		held := *m.vals.at(memoRef(e.c.ref & memoRefMask)) != nil
+		held := e.value() != nil
 		if dropped := i == 1 || i == 4; held == dropped {
 			t.Errorf("entry %d: holds a value: %t, dropped %t", i, held, dropped)
 		}

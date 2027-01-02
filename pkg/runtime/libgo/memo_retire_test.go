@@ -58,7 +58,8 @@ func replaceEntry[V comparable](t *testing.T, m *memoTable[V], before, after V, 
 		put(i, draftAt(pos, before, true, pos+1, false))
 	}
 	old := get(at)
-	value := m.vals.at(old.valRef())
+	place := func(e memoHit[V]) *V { return &m.cells.vals[e.r>>memoBlockLog][e.r&(memoBlockLen-1)] }
+	value := place(old)
 	check := func(retired int, v V, end int) memoHit[V] {
 		got := get(at)
 		if !got.found() || got.value() != v || got.end() != end {
@@ -79,7 +80,7 @@ func replaceEntry[V comparable](t *testing.T, m *memoTable[V], before, after V, 
 	}
 	// The next result with a value takes the retired cell and the place of the value.
 	put(keys, draftAt(pos, before, true, pos, false))
-	if next := get(keys); next.c != old.c || m.vals.at(next.valRef()) != value {
+	if next := get(keys); next.c != old.c || place(next) != value {
 		t.Fatal("the store after a replacement does not reuse the retired entry")
 	}
 }

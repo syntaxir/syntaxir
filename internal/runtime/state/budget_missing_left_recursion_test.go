@@ -61,14 +61,14 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 	}
 	type usage struct{ compute, memory uint64 }
 	want := map[run]usage{
-		{engine.Closure, false, 10, false}:           {43, 28396},
-		{engine.Closure, true, 10, false}:            {43, 11460},
-		{engine.Closure, false, 0, true}:             {43, 29844},
-		{engine.Bytecode, false, 0, true}:            {43, 30452},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 32708},
-		{engine.Bytecode, false, 10, false}:          {43, 29004},
-		{engine.BytecodeIterative, false, 10, false}: {43, 30628},
-		{engine.Bytecode, true, 10, false}:           {43, 11788},
+		{engine.Closure, false, 10, false}:           {43, 27884},
+		{engine.Closure, true, 10, false}:            {43, 10948},
+		{engine.Closure, false, 0, true}:             {43, 29332},
+		{engine.Bytecode, false, 0, true}:            {43, 29940},
+		{engine.BytecodeIterative, false, 0, true}:   {43, 32196},
+		{engine.Bytecode, false, 10, false}:          {43, 28492},
+		{engine.BytecodeIterative, false, 10, false}: {43, 30116},
+		{engine.Bytecode, true, 10, false}:           {43, 11276},
 	}
 	const source = "abb+a-a+a"
 	for r, w := range want {

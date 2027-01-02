@@ -15,8 +15,8 @@ func fixedSecret(point uint64) *hashSecret {
 func passed(s *hashSecret, keys [][]any) (n int) {
 	ix := make(memoIndex[int])
 	for _, k := range keys {
-		slot, _ := ix.probe(s.key(1, 0, false, k), func(*int) bool { n++; return false })
-		ix[slot] = new(int)
+		slot, _ := ix.probe(s.key(1, 0, false, k), func(int) bool { n++; return false })
+		ix[slot] = 1
 	}
 	return n
 }

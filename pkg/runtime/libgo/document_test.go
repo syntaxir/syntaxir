@@ -442,7 +442,7 @@ func TestDocumentMovePlacesAShiftOnce(t *testing.T) {
 		t.Skip("the reference build copies reused values, whose transcripts the reference tests compare")
 	}
 	e := movedEntry(nodeOfData(new(valueimpl.NewData(valueimpl.MatchKind, 5, 6, 0))), 2)
-	e.setPresent(memoPresentMax + 1)
+	e.setPresent(1 << memoSideBits)
 	p := &Parser{Document: &documentState{}, edits: []documentEdit{{start: 0, end: 0, delta: 2, shift: 2}}, gen: 1}
 	p.documentMove(e)
 	placed := e.value()
@@ -897,8 +897,8 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 		}
 		parses++
 		m := d.memo
-		held := m.doc.bytes() + slabBytes(&m.cells) + slabBytes(&m.vals) + slabBytes(&m.exts) + slabBytes(&m.rares)
-		if m.cells.next == 0 || m.tableBytes() != held {
+		held := m.doc.bytes() + cellBytes(&m.cells) + slabBytes(&m.exts) + slabBytes(&m.rares)
+		if len(m.cells.blocks) == 0 || m.tableBytes() != held {
 			t.Fatalf("parse %d: the memo counts %d bytes, its records take %d", i, m.tableBytes(), held)
 		}
 		if want := uint64(cap(d.kids)) * uint64(unsafe.Sizeof((*valueimpl.Node)(nil))); d.kidsBytes() != want || want == 0 {
@@ -917,6 +917,20 @@ func TestDocumentCountsTheTrueSizes(t *testing.T) {
 func slabBytes[T any](s *memoSlab[T]) (n uint64) {
 	for _, c := range s.chunks[:s.inUse] {
 		n += uint64(cap(c)) * uint64(unsafe.Sizeof(c[0]))
+	}
+	return n
+}
+
+// cellBytes is slabBytes for the cells and the values beside them.
+func cellBytes[V any](s *memoCells[V]) (n uint64) {
+	for i := range s.kinds {
+		k := &s.kinds[i]
+		for j, c := range k.cells[:k.inUse] {
+			n += uint64(cap(c)) * uint64(unsafe.Sizeof(c[0]))
+			if i == 1 {
+				n += uint64(cap(k.vals[j])) * uint64(unsafe.Sizeof(*new(V)))
+			}
+		}
 	}
 	return n
 }

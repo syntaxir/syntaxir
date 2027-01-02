@@ -27,7 +27,7 @@ const memoScan = 32
 // addressing over a Go map: the entry for a key lives at its hash or at the next
 // free hash above, and entries are never removed (a position is dropped as a
 // whole). It only accelerates lookups; the chain stays the list of entries.
-type memoIndex[E any] map[uint32]*E
+type memoIndex[E comparable] map[uint32]E
 
 // hashPrime is the modulus of the hash of a key, the prime 2^61-1.
 const hashPrime = 1<<61 - 1
@@ -155,10 +155,11 @@ func (s *hashSecret) spread(h uint64) uint32 {
 
 // probe returns the slot where an entry with hash h is or would be stored, and
 // the entry that match accepts there, if any.
-func (ix memoIndex[E]) probe(h uint32, match func(*E) bool) (slot uint32, e *E) {
+func (ix memoIndex[E]) probe(h uint32, match func(E) bool) (slot uint32, e E) {
+	var none E
 	for slot = h; ; slot++ {
 		e = ix[slot]
-		if e == nil || match(e) {
+		if e == none || match(e) {
 			return slot, e
 		}
 	}
@@ -166,13 +167,14 @@ func (ix memoIndex[E]) probe(h uint32, match func(*E) bool) (slot uint32, e *E) 
 
 // indexAt returns the index of the chain at pos that starts at head, building it
 // when the position has none yet. hash returns the hash of the key of an entry.
-func indexAt[E any](all *map[int]memoIndex[E], bytes *uint64, pos int, head *E, next func(*E) *E, hash func(*E) uint32) memoIndex[E] {
+func indexAt[E comparable](all *map[int]memoIndex[E], bytes *uint64, pos int, head E, next func(E) E, hash func(E) uint32) memoIndex[E] {
 	if ix := (*all)[pos]; ix != nil {
 		return ix
 	}
 	ix := make(memoIndex[E])
-	for e := head; e != nil; e = next(e) {
-		slot, _ := ix.probe(hash(e), func(*E) bool { return false })
+	var none E
+	for e := head; e != none; e = next(e) {
+		slot, _ := ix.probe(hash(e), func(E) bool { return false })
 		ix[slot] = e
 	}
 	if *all == nil {
@@ -203,7 +205,7 @@ func roomAtPrune(room, held int) (int, bool) {
 
 // pruneIndexes drops the indexes in all of the positions from floor to before pos, the new floor of the memo, for
 // a prune of the memo; there are none before floor. room is that of prunePositions, whose steps it returns.
-func pruneIndexes[E any](all *map[int]memoIndex[E], bytes *uint64, room *int, floor, pos int) (steps int) {
+func pruneIndexes[E comparable](all *map[int]memoIndex[E], bytes *uint64, room *int, floor, pos int) (steps int) {
 	return prunePositions(all, room, floor, pos, func(ix memoIndex[E]) { *bytes -= min(*bytes, indexBytes(ix)) })
 }
 
@@ -247,6 +249,6 @@ func prunePositions[E any](all *map[int]E, room *int, floor, pos int, drop func(
 }
 
 // indexBytes returns the bytes that the index ix and its place in the map of a table's indexes take.
-func indexBytes[E any](ix memoIndex[E]) uint64 {
+func indexBytes[E comparable](ix memoIndex[E]) uint64 {
 	return uint64(len(ix)+1) * memoIndexEntryBytes
 }

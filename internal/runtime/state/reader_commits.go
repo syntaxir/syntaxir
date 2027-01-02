@@ -474,8 +474,8 @@ func (p *Parser) memoStoreBelow(k MemoKey, d *memoDraft[*valueimpl.Node]) bool {
 	key := k.key()
 	packed := key.packed()
 	// The chain of an anchor has no index, as no slot below the base does.
-	if _, c := p.Memo.findIn(&a.memo, &key); c != nil {
-		p.Memo.update(i, &a.memo, c, d, &key, packed, p.Gen, p.memoCurrent)
+	if link, c := p.Memo.findIn(&a.memo, &key); c != nil {
+		p.Memo.update(i, &a.memo, memoRef(*link&memoRefMask), d, &key, packed, p.Gen, p.memoCurrent)
 		return true
 	}
 	setLink(&a.memo, p.Memo.write(nil, a.memo, d, &key, packed, p.Gen))
