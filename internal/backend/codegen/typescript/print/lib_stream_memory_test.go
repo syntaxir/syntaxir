@@ -52,7 +52,8 @@ func runStreamLib(t *testing.T, node, script string, mutate func(string) string)
 // repetition stay counted for the whole stream; a commit returns the values of its elements only at a
 // memo prune that discards every memo entry and skip record stored by then, since those may reference
 // them; and the recovered errors that memo entries, skip records or the record hold stay counted until
-// a prune recounts what the holders that remain reach, whatever the diagnostic tail retains.
+// a prune recounts what the holders that remain reach, whatever the diagnostic tail retains. It also counts the
+// steps of the prunes over the entries and indexes that stay.
 func TestStreamMemoryHeld(t *testing.T) {
 	node := tooltest.RequireNode(t)
 	if out, failed := runStreamMemoryLib(t, node, nil); failed {
@@ -76,6 +77,12 @@ func TestStreamMemoryHeldMutants(t *testing.T) {
 			"if (c !== null && dropped !== null) c.mem -= syntaxErrorBytes(dropped);", "tail:"},
 		{"record over a record", "return made + (old === undefined ? skipRecordBytes() : 0);", "return made + skipRecordBytes();", "skip:"},
 		{"record beside one with values", "values records it, and never after.\n      return made;", "values records it, and never after.\n      return made + skipRecordBytes();", "skip:"},
+		{"places of threshold entries", "      few.delete(at);\n", "", "few:"},
+		{"count of the places of threshold entries", "      bytes += mapEntryBytes;\n", "", "few:"},
+		{"errors of threshold entries", "this.memoFew === null ? this.slots : this.memoFew.values()", "this.slots", "few:"},
+		{"entries that stay", "k < few.size", "false", "ahead:"},
+		{"window over a few entries", "k < few.size", "true", "ahead:"},
+		{"indexes of threshold entries", "      if (this.memoIndex !== null) this.memoIndex.delete(at);\n", "", "ahead:"},
 		{"table of a key", "    if (t.at.size === 0) {\n      free(mapBytes);\n", "    if (t.at.size === 0) {\n", "skip:"},
 		{"tables by hash", "      made = mapBytes;\n", "      made = t.next === null ? mapBytes : 0;\n", "shared:"},
 		{"empty table kept", "    if (t.prev !== null) t.prev.next = t.next;\n", "    if (t.prev !== null) void 0;\n", "shared:"},
@@ -183,6 +190,26 @@ for (const holder of ["memo", "skip"]) {
   if (holder === "memo" && returned !== 640) fail("retire", holder + ": a prune past every holder returns " + returned + " bytes of values, want 640");
   if (holder === "skip" && returned < 640) fail("retire", holder + ": a prune past every holder returns " + returned + " bytes of values, want at least 640");
   void recBefore;
+}
+
+// few: a prune of a memo that holds threshold entries only drops those before the floor with their places
+// in the map, and keeps the others where a lookup finds them; the errors that they hold stay counted.
+{
+  const p = stream(0);
+  const c = p.control!;
+  p.streamStart();
+  const errs = new ErrList([]);
+  p.chargeHeld(errListBytes(errs));
+  const kept = entry(errs, null);
+  p.memoStore(0, 1500, 0, null, kept, true);
+  p.memoStore(0, 10, 0, null, entry(null, null), true);
+  p.memoStore(1, 10, 0, null, entry(null, null), true);
+  const before = c.mem;
+  commit(p, 1100, true);
+  if (before - c.mem !== 2 * entryBytes + mapEntryBytes) fail("few", "a prune returns " + (before - c.mem) + " bytes, want the " + (2 * entryBytes + mapEntryBytes) + " of two entries at a position");
+  if (p.memoFew?.size !== 1 || p.memoEntries !== 1) fail("few", p.memoFew?.size + " positions and " + p.memoEntries + " entries stay, want 1 and 1");
+  if (p.memoGet(0, 1500, 0, null) !== kept) fail("few", "the entry past the floor is not found");
+  if (p.memoGet(0, 10, 0, null) !== null) fail("few", "the entry before the floor is found");
 }
 
 // held: the lists and keys of the memo entries, the skip records and the record, and under a
@@ -330,6 +357,41 @@ for (const limit of [0, 4]) {
     put(p, pos - 1000, null, 0);
     commit(p, pos, true);
     if (c.mem !== before) fail("slots", "after the prune at " + pos + " that empties the slots, " + (c.mem - before) + " bytes stay counted");
+  }
+}
+
+// ahead: a prune looks at the positions that it discards or at the entries that the memo holds, whichever are
+// fewer, so its steps do not grow with the entries that a lookahead stored past it, nor with their indexes. An
+// entry stands at every eighth position.
+class Steps<V> extends Map<number, V> {
+  steps = 0;
+  override get(k: number): V | undefined { this.steps++; return super.get(k); }
+  override delete(k: number): boolean { this.steps++; return super.delete(k); }
+  override *keys(): MapIterator<number> { for (const k of super.keys()) { this.steps++; yield k; } }
+  override *[Symbol.iterator](): MapIterator<[number, V]> { for (const e of super.entries()) { this.steps++; yield e; } }
+}
+for (const n of [100, 1000, 20_000]) {
+  const p = stream(0);
+  const few = new Steps<MemoEntry>(), index = new Steps<Map<number, MemoEntry>>();
+  p.memoFew = few;
+  p.memoIndex = index;
+  for (let i = 0; i < n; i++) {
+    const e = entry(null, null);
+    few.set(8 * i, e);
+    index.set(8 * i, new Map([[0, e]]));
+  }
+  p.memoEntries = n;
+  let floor = 0;
+  for (let prune = 0; prune < 5; prune++) {
+    const held = few.size;
+    few.steps = index.steps = 0;
+    floor += 1024;
+    p.memoPrune(floor);
+    const left = Math.max(0, n - floor / 8);
+    const most = 2 * Math.min(1024, held);
+    if (few.steps > most || index.steps > most) fail("ahead", "with " + held + " positions a prune takes " + few.steps + " steps over the entries and " + index.steps + " over the indexes, want at most " + most);
+    if (few.size !== left || index.size !== left || p.memoEntries !== left) fail("ahead", few.size + " positions, " + index.size + " indexes and " + p.memoEntries + " entries stay, want " + left);
+    if (left > 0 && (!few.has(floor) || !index.has(floor))) fail("ahead", "the entry at the floor " + floor + " is gone");
   }
 }
 `

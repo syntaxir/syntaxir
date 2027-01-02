@@ -331,6 +331,8 @@ func (p *tsPrimPrinter) call(r *common.Rule, min int) string {
 	g := p.g
 	g.checkCall(r)
 	resumable := p.callsResumable(r)
+	// Only the calls of threshold rules test the threshold policy.
+	threshold := g.Core().Rules[r.ID].Policy.Threshold
 	if !p.gen && resumable {
 		// A function that calls a rule whose body suspends is resumable itself (prim.Attrs.Resumable).
 		admitted("a call of the resumable rule " + r.Name + " outside a resumable function")
@@ -345,7 +347,11 @@ func (p *tsPrimPrinter) call(r *common.Rule, min int) string {
 		// A plain Operators Rule too, which the batch code calls with invokePlain: for a rule that is
 		// neither memoized nor a leader and has no captures, the call protocol counts the unit of the
 		// call as invokePlain does and runs invokePlainBody.
-		return fmt.Sprintf("(yield* p.callBodyGen(%s, %d))", g.ruleVar(r), min)
+		name := "callBodyGen"
+		if threshold {
+			name = "thresholdCallGen"
+		}
+		return fmt.Sprintf("(yield* p.%s(%s, %d))", name, g.ruleVar(r), min)
 	}
 	switch {
 	case callsPlain(r, g.Plain(r), g.Document):
@@ -353,6 +359,9 @@ func (p *tsPrimPrinter) call(r *common.Rule, min int) string {
 		return fmt.Sprintf("%s%d(p)", g.plainPrefix(), r.ID)
 	case g.Plain(r) && !g.Document:
 		return fmt.Sprintf("p.invokePlain(%s, %d)", g.ruleVar(r), min)
+	}
+	if threshold {
+		return fmt.Sprintf("p.thresholdCall(%s, %d)", g.ruleVar(r), min)
 	}
 	return fmt.Sprintf("p.call(%s, %d)", g.ruleVar(r), min)
 }

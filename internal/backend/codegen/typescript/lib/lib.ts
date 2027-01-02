@@ -1290,6 +1290,12 @@ export const emptyFrame: Frame = [];
 // A closed frame is kept (Parser.closedFrames) only if it has at most maxClosedSlots slots, and at most
 // maxClosedFrames are kept of a size: the frames of a deep recursion do not stay after it.
 const maxClosedSlots = 16;
+
+// thresholdUnits is the number of position units past its start at which the end of a repetition
+// without an upper bound or of the skip of a #recover, where they consumed input, or of an operand or
+// an operator application makes the evaluation of a threshold rule long, so that it stores a threshold
+// entry. It decides the counted units, so every backend uses the same value and no option changes it.
+const thresholdUnits = 16;
 const maxClosedFrames = 256;
 
 export interface Rule {
@@ -1341,6 +1347,12 @@ export interface Rule {
   // docMemo means Document parses memoize the rule, transient or not, as they do for a leader and
   // for a rule marked for memoization.
   docMemo: boolean;
+  // threshold means the rule is a threshold rule: it calls no rule, and a parse that reads no Document
+  // and inserts no missing token stores the result of an evaluation of it exactly when the evaluation
+  // is long (Parser.thresholdRule). storeAll makes every evaluation of it long, as the experiment
+  // control of the policy does.
+  threshold: boolean;
+  storeAll: boolean;
   // positional means the rule's results may depend on positions (.start, .end), not only on the
   // input they examine: an edit of a Document before them removes them instead of moving them.
   positional: boolean;
@@ -1415,6 +1427,8 @@ export function mkRule(
     nodeType: "",
     opNodeType: "",
     docMemo: false,
+    threshold: false,
+    storeAll: false,
     positional: false,
     gen: null,
   };
@@ -1851,7 +1865,7 @@ export function run(g: Grammar, r: Rule, seen: number, input: string | Uint8Arra
       document.resumed = d.resumed;
       return res;
     }
-    return result(p, p.call(r, 0));
+    return result(p, p.thresholdCall(r, 0));
   } catch (x) {
     // A parse that ends with an exception leaves no memo for the next one.
     document?.clear();
@@ -4199,6 +4213,12 @@ export class Parser {
   // position from slotBase on, up to the last position that a store reached at least; a Document parse
   // keeps them in the slots of its Document (DocumentParser.docSlots) and leaves these empty.
   slots: MemoSlots = [];
+  // memoFew holds the first entry of each chain by its position instead of slots while the memo holds
+  // threshold entries only, which stand at few positions: the slots would take storage in proportion to
+  // the input. The first store of a rule that the parse memoizes at every call moves the chains to the
+  // slots (memoSetHead). It is null while it is not in use, and a lookup asks for it only at a position
+  // without an entry in the slots.
+  memoFew: Map<number, MemoEntry> | null = null;
   // memoFloor is the floor of the memo (memo.floor): the memo keeps nothing before it. Only a stream raises it
   // (StreamParser.memoPrune). slotBase is the position of slots[0]; the slots from it to memoFloor are empty.
   memoFloor = 0;
@@ -4399,7 +4419,7 @@ export class Parser {
     const slots = k.kids + k.saved + k.created + k.trail + this.exp.length + k.iso + k.recovered + k.gamma + k.depFrames + k.deps + k.popped +
       k.ctxs + k.looks + k.lookExamined + k.lookFrom + k.obsGuard + this.scanCold.length + this.runCold.length;
     k.frames = Math.max(k.frames, this.frameTop);
-    let n = 8 * (slots + this.skips.length) + this.noteWalks() + k.frames + k.gamma * growHeldBytes + k.depFrames * objectBytes(4);
+    let n = 8 * (slots + this.skips.length) + this.noteWalks() + k.frames + k.gamma * growHeldBytes + k.depFrames * objectBytes(4) + this.startsBytes();
     for (const t of this.ctxs) n += t.bytes;
     const m = this.missing;
     if (m !== null) {
@@ -4629,23 +4649,50 @@ export class Parser {
 
   // memoHead returns the first entry of the chain at pos, or null.
   memoHead(pos: number): MemoEntry | null {
-    return this.slots[pos - this.slotBase] || null;
+    return this.slots[pos - this.slotBase] || (this.memoFew !== null && this.memoFew.get(pos)) || null;
   }
 
   // memoSetHead makes e the first entry of the chain at pos, making the slots up to it. Making them
-  // counts no units: the memo is no event of the parse.
-  memoSetHead(pos: number, e: MemoEntry | null): void {
+  // counts no units: the memo is no event of the parse. threshold is set for a threshold entry, which a
+  // memo without other entries keeps in memoFew.
+  memoSetHead(pos: number, e: MemoEntry | null, threshold = false): void {
     const i = pos - this.slotBase;
     const slots = this.slots;
     const had = slots.length;
     if (i >= had) {
-      const size = this.memoSlotCount(i, had);
+      if (threshold && had === 0) {
+        this.memoSetFew(pos, e!);
+        return;
+      }
+      let last = i;
+      if (this.memoFew !== null) for (const at of this.memoFew.keys()) last = Math.max(last, at - this.slotBase);
+      const size = this.memoSlotCount(last, had);
       if (this.memControl !== null) this.alloc(had === 0 ? arrayBytes(size) : arrayBytes(size) - arrayBytes(had));
       // Writes far beyond the end of an array would make it a slow dictionary.
       if (had === 0) this.slots = emptySlots(size);
       else while (slots.length < size) slots.push(null);
+      if (this.memoFew !== null) {
+        for (const [at, head] of this.memoFew) this.slots[at - this.slotBase] = head;
+        if (this.memControl !== null) this.memControl.mem -= this.memoFewBytes();
+        this.memoFew = null;
+      }
     }
     this.slots[i] = e;
+  }
+
+  // memoSetFew makes the threshold entry e the first entry of the chain at pos in memoFew.
+  memoSetFew(pos: number, e: MemoEntry): void {
+    if (this.memoFew === null) {
+      this.memoFew = new Map();
+      this.alloc(mapBytes);
+    }
+    if (!this.memoFew.has(pos)) this.alloc(mapEntryBytes);
+    this.memoFew.set(pos, e);
+  }
+
+  // memoFewBytes returns the bytes that the memory limit counts for memoFew.
+  memoFewBytes(): number {
+    return this.memoFew === null ? 0 : mapBytes + this.memoFew.size * mapEntryBytes;
   }
 
   // memoSlotCount returns the number of slots to make for a store at slot i, when there are had. The
@@ -4731,8 +4778,9 @@ export class Parser {
 
   // memoStore stores e, which its call filled (newEntry), under the key, replacing an entry with the same key
   // unless the join of the two keeps that entry (joinStored). The store counts no units: it follows the
-  // evaluation of a body that counted, and its walk costs what memoGet's does.
-  memoStore(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): void {
+  // evaluation of a body that counted, and its walk costs what memoGet's does. threshold is set for the
+  // entry of a threshold rule (memoSetHead).
+  memoStore(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry, threshold = false): void {
     this.alloc(entryBytes);
     const same = (x: MemoEntry): boolean => x.rule === rule && x.min === min && sameValues(x.env, env);
     let prev: MemoEntry | null = null;
@@ -4780,14 +4828,14 @@ export class Parser {
     if (replaced !== null) {
       e.next = replaced.next;
       if (prev === null) {
-        this.memoSetHead(pos, e);
+        this.memoSetHead(pos, e, threshold);
       } else {
         prev.next = e;
       }
       return;
     }
     e.next = this.memoHead(pos);
-    this.memoSetHead(pos, e);
+    this.memoSetHead(pos, e, threshold);
     this.memoEntries++;
   }
 
@@ -5982,6 +6030,14 @@ export class Parser {
     throw new Error("the printed method replaces this one");
   }
 
+  *callThresholdGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  *thresholdCallGen(_r: Rule, _min: number): Generator<number, R, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
   *growGen(_r: Rule, _min: number): Generator<number, R, void> {
     throw new Error("the printed method replaces this one");
   }
@@ -6015,6 +6071,105 @@ export class Parser {
   }
 
   *skipTriviaGen(r: Rule): Generator<number, void, void> {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // --- Threshold entries ---
+
+  // The threshold policy of the rules that call no rule (spec/runtime/parsing.md, Evaluations of
+  // Rules): a parse that reads no Document and inserts no missing token stores the result of an
+  // evaluation of a threshold rule exactly when the evaluation is long, and looks an entry up only at
+  // a start that the start table marks. The calls are the printed methods thresholdCall, which only the
+  // calls of threshold rules and the entry of a parse make, and callThreshold.
+
+  // thrStart is the start of the evaluation of a threshold rule in progress and thrLong whether it is
+  // long. A threshold rule calls no rule, so no evaluation of one encloses another.
+  thrStart = 0;
+  thrLong = false;
+  // starts is the start table: one bit for each position of the input that the parse holds, from
+  // startsBase, a multiple of 32, set where a threshold entry was stored; null until the first store.
+  starts: Uint32Array | null = null;
+  startsBase = 0;
+
+  // thresholdRule is rule.threshold: whether the parse keeps threshold entries of r. A threshold rule
+  // calls no rule, so the start rule of a stream that is one is called once, at the top call of the
+  // stream, which stores nothing.
+  thresholdRule(r: Rule): boolean {
+    return r.threshold && this.missing === null && !this.inDocument && r.id !== this.streamStartRule;
+  }
+
+  // thrEnter is thr.enter: the evaluation of the threshold rule r begins at start.
+  thrEnter(r: Rule, start: number): void {
+    this.thrStart = start;
+    this.thrLong = r.storeAll;
+  }
+
+  // thrReach is thr.reach: a repetition without an upper bound stopped at the position after it
+  // consumed n units of the input, or with n = 1 the skip of a #recover that consumed input, an operand
+  // or the application of an operator part ended there. The evaluation of the threshold rule in
+  // progress is long if n > 0 and the position is the threshold or more past its start.
+  thrReach(n: number): void {
+    if (n > 0 && this.pos - this.thrStart >= thresholdUnits) this.thrLong = true;
+  }
+
+  // thrMarked is thr.marked: whether the start table marks pos.
+  thrMarked(pos: number): boolean {
+    const t = this.starts;
+    if (t === null) return false;
+    const i = pos - this.startsBase;
+    return i >= 0 && (i >>> 5) < t.length && (t[i >>> 5]! & (1 << (i & 31))) !== 0;
+  }
+
+  // thrMark is thr.mark: it marks pos in the start table, which the first mark takes into use. A
+  // position before the first unit that the input holds is one that the parse dropped, where it makes
+  // no later call, so its mark is not kept.
+  thrMark(pos: number): void {
+    let t = this.starts;
+    if (t === null) {
+      this.startsBase = this.base & ~31;
+      t = this.starts = new Uint32Array(((this.n - this.startsBase) >>> 5) + 1);
+    }
+    if (pos < this.base) return;
+    const i = pos - this.startsBase;
+    if ((i >>> 5) >= t.length) {
+      const grown = new Uint32Array(Math.max(2 * t.length, (i >>> 5) + 1));
+      grown.set(t);
+      t = this.starts = grown;
+    }
+    t[i >>> 5] = t[i >>> 5]! | (1 << (i & 31));
+  }
+
+  // startsDrop drops the bits of the start table for the positions before floor, the first unit that
+  // the input still holds.
+  startsDrop(floor: number): void {
+    const t = this.starts;
+    if (t === null) return;
+    const k = (floor - this.startsBase) >> 5;
+    if (k <= 0) return;
+    t.copyWithin(0, Math.min(k, t.length));
+    t.fill(0, Math.max(0, t.length - k));
+    this.startsBase += k << 5;
+  }
+
+  // startsBytes returns the bytes that Memory counts for the start table: one for each eight units of
+  // the input that the parse holds, rounded up, from the first store of a threshold entry on,
+  // whatever the words in use.
+  startsBytes(): number {
+    return this.starts === null ? 0 : (this.n - this.base + 7) >>> 3;
+  }
+
+  // callThreshold calls the threshold rule r at binding level min in a parse that keeps threshold
+  // entries of it (thresholdRule): it reuses the entry stored for the call if the start table marks
+  // the position, and otherwise evaluates the body with the expectations of the call isolated and
+  // stores the result only if the evaluation was long.
+  callThreshold(_r: Rule, _min: number): R {
+    throw new Error("the printed method replaces this one");
+  }
+
+  // thresholdCall is call where r is a threshold rule or the caller does not know that it is none:
+  // callThreshold if the parse keeps threshold entries of r, and callBody otherwise. The parsers of
+  // Document and observed parses (trackedLayer) call.
+  thresholdCall(_r: Rule, _min: number): R {
     throw new Error("the printed method replaces this one");
   }
 
@@ -8702,7 +8857,7 @@ export class StreamParser extends Parser {
   // A store that adds no entry to the memo replaced the entry under its key or kept it, so the memo
   // holds one entry for the key: the count returns the bytes of the one it no longer holds, which
   // memoPrune would never find (spec/runtime/streaming.md, Memory).
-  override memoStore(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry): void {
+  override memoStore(rule: number, pos: number, min: number, env: Binding[] | null, e: MemoEntry, threshold = false): void {
     if (pos < this.memoFloor) return;
     if (pos > this.memoHigh) this.memoHigh = pos;
     const entries = this.memoEntries;
@@ -8710,7 +8865,7 @@ export class StreamParser extends Parser {
       e.env = env;
       this.holds.holdEntry(e);
     }
-    super.memoStore(rule, pos, min, env, e);
+    super.memoStore(rule, pos, min, env, e, threshold);
     if (this.memoEntries === entries && this.memControl !== null) this.memControl.mem -= entryBytes;
   }
 
@@ -8752,6 +8907,7 @@ export class StreamParser extends Parser {
       this.slotBase = pos;
       steps += stay;
     }
+    if (this.memoFew !== null) steps += this.memoPruneFew(this.memoFew, pos);
     this.memoFloor = pos;
     if (c !== null) steps += this.releaseRetired(pos) + this.recountMemoHeld();
     return steps;
@@ -8762,6 +8918,37 @@ export class StreamParser extends Parser {
     const replaces = super.joinStored(pos, x, e);
     if (this.holds !== null) this.holds.dropEntry(replaces ? x : e);
     return replaces;
+  }
+
+  // memoPruneFew drops the entries of few, the memoFew of the parser, before pos, and returns its steps. It
+  // gives their bytes and those of their places in the map back to the memory count. It looks at the
+  // positions from the floor to pos one by one, or at every position of few if those are fewer, so its steps
+  // are at most the input committed since the last prune and the entries it drops, however many entries stay.
+  memoPruneFew(few: Map<number, MemoEntry>, pos: number): number {
+    const k = pos - this.memoFloor;
+    let steps = Math.min(k, few.size);
+    let bytes = 0;
+    const drop = (at: number, head: MemoEntry): void => {
+      for (let e: MemoEntry | null = head; e; e = e.next) {
+        this.memoEntries--;
+        steps++;
+        bytes += entryBytes;
+        if (this.holds !== null) this.holds.dropEntry(e);
+      }
+      few.delete(at);
+      if (this.memoIndex !== null) this.memoIndex.delete(at);
+      bytes += mapEntryBytes;
+    };
+    if (k < few.size) {
+      for (let at = this.memoFloor; at < pos; at++) {
+        const head = few.get(at);
+        if (head !== undefined) drop(at, head);
+      }
+    } else {
+      for (const [at, head] of few) if (at < pos) drop(at, head);
+    }
+    if (this.memControl !== null) this.memControl.mem -= bytes;
+    return steps;
   }
 
   // skipSlot records the position of a skip record for the values it may reference (memoHigh).
@@ -8811,7 +8998,7 @@ export class StreamParser extends Parser {
     let holds = this.holds;
     if (holds === null) {
       holds = this.holds = new Holdings(this.tail !== null);
-      for (const head of this.slots) {
+      for (const head of this.memoFew === null ? this.slots : this.memoFew.values()) {
         for (let e = head || null; e; e = e.next) steps += holds.holdEntry(e);
       }
       for (const s of this.skipTables) {
@@ -8941,6 +9128,7 @@ export class StreamParser extends Parser {
     if (this.unit === Bytes) this.bs.copyWithin(0, k, have);
     else this.cps.copyWithin(0, k, have);
     this.base = keep;
+    this.startsDrop(keep);
   }
 
   // streamRelease is stream.release: the calls of the committed elements have returned, and no later
@@ -9307,7 +9495,16 @@ export function trackedLayer<B extends ParserClass>(Base: B) {
   class Tracked extends Base {
     override track = true;
 
-    // Document and observed parses make every call through call (Parser.stepCall).
+    // Document and observed parses make every call through call (Parser.stepCall), whose observed form
+    // tests for a threshold rule itself.
+    override thresholdCall(r: Rule, min: number): R {
+      return this.call(r, min);
+    }
+
+    override *thresholdCallGen(r: Rule, min: number): Generator<number, R, void> {
+      return yield* this.callBodyGen(r, min);
+    }
+
     override stepCall(r: Rule): R {
       return this.call(r, 0);
     }
@@ -9452,7 +9649,8 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       o.enter(r.name, this.pos, min);
       const enclosing = this.docExaminedBegin();
       this.enterCall(r);
-      const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? this.callUnmemoized(r, min) : this.callTracked(r, min);
+      const v = this.thresholdRule(r) ? this.callThresholdTracked(r, min) :
+        !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? this.callUnmemoized(r, min) : this.callTracked(r, min);
       const examined = this.docExaminedEnd(enclosing);
       o.exit(v !== undefined, this.pos, examined);
       return v;
@@ -9499,7 +9697,8 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
       o.enter(r.name, this.pos, min);
       const enclosing = this.docExaminedBegin();
       this.enterCall(r);
-      const v = !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min) : yield* this.callTrackedGen(r, min);
+      const v = this.thresholdRule(r) ? yield* this.callThresholdTrackedGen(r, min) :
+        !(r.memo && !this.insertsRule(r)) && !r.leader || this.firstCall(r) ? yield* this.callUnmemoizedGen(r, min) : yield* this.callTrackedGen(r, min);
       const examined = this.docExaminedEnd(enclosing);
       o.exit(v !== undefined, this.pos, examined);
       return v;
@@ -9539,6 +9738,18 @@ export function observedLayer<B extends TrackedClass>(Base: B) {
     // memoization is no longer deferred, with the observation of a reuse and, in a Document parse, the
     // bookkeeping of how far each call examined the input.
     callTracked(r: Rule, min: number): R {
+      throw new Error("the printed method replaces this one");
+    }
+
+    // The resumable form of callThresholdTracked, printed from Exec IR (internal/ir/code/exec/compose).
+
+    *callThresholdTrackedGen(_r: Rule, _min: number): Generator<number, R, void> {
+      throw new Error("the printed method replaces this one");
+    }
+
+    // callThresholdTracked is callThreshold in an observed parse: with the observation of a reuse and
+    // the examined end of each call, which an entry keeps and a reuse reports.
+    callThresholdTracked(r: Rule, min: number): R {
       throw new Error("the printed method replaces this one");
     }
   }

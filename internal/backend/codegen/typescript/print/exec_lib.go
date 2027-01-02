@@ -43,6 +43,9 @@ var tsSpecs = []struct {
 }{
 	{fn: "call", on: []string{exec.Missing, exec.Units}, name: "callBody"},
 	{fn: "firstCall", name: "firstCall"},
+	{fn: "threshold", on: []string{exec.Units}, name: "callThreshold"},
+	{fn: "thresholdCall", on: []string{exec.Units}, name: "thresholdCall"},
+	{fn: "threshold", on: []string{exec.Document, exec.Observe, exec.Units}, name: "callThresholdTracked", target: tsObsClass},
 	{fn: "document", on: []string{exec.Document}, name: "callDocument", target: tsDocClass},
 	{fn: "unmemoized", on: []string{exec.Missing}, name: "callUnmemoized", target: tsDocClass},
 	{fn: "memoized", on: []string{exec.Document, exec.Observe, exec.Missing, exec.Units}, name: "callMemo", target: tsDocClass},
@@ -592,7 +595,7 @@ func tsGenMethods(lib *library.Library, refs libRef) ([]tsMethod, error) {
 // tsObservedGens are the methods of the parsers of observed parses whose resumable forms the parser
 // of an observed stream (ObservedStreamParser) takes: the unmemoized call of TrackedParser and the
 // memoized call of ObservedParser (callTracked), which ObservedStreamParser.callBodyGen runs.
-var tsObservedGens = map[string]bool{"callUnmemoized": true, "callTracked": true, "callDocument": true, "callMemo": true}
+var tsObservedGens = map[string]bool{"callUnmemoized": true, "callTracked": true, "callThresholdTracked": true, "callDocument": true, "callMemo": true}
 
 // tsGenTarget returns the target that prints the resumable form of a method that base prints: the
 // compositions of res and the operations that run a body (tsResumeOps) are the resumable forms, which
@@ -1038,6 +1041,18 @@ var tsTarget = &Target{
 			return "this.recovered.length - " + a[0]
 		case "seen.defers":
 			return "this.deferMemo"
+		case "rule.threshold":
+			return "this.thresholdRule(" + a[0] + ")"
+		case "thr.enter":
+			return "this.thrEnter(" + a[0] + ", " + a[1] + ")"
+		case "thr.reach":
+			return "this.thrReach(" + a[0] + ")"
+		case "thr.long":
+			return "this.thrLong"
+		case "thr.marked":
+			return "this.thrMarked(" + a[0] + ")"
+		case "thr.mark":
+			return "this.thrMark(" + a[0] + ")"
 		case "seen.first":
 			return "this.seenFirst(" + a[0] + ", " + a[1] + ")"
 		case "rule.slots":
@@ -1283,6 +1298,8 @@ var tsTarget = &Target{
 			return s, true
 		case "memo.store":
 			return fmt.Sprintf("this.memoStore(%s, %s);", key(), a[4]), true
+		case "memo.storeThreshold":
+			return fmt.Sprintf("this.memoStore(%s, %s, true);", key(), a[4]), true
 		case "ctx.enter":
 			// The context of a call of a rule of no cycle, or outside every growth, is empty.
 			c, seed := dst[0], dst[1]
@@ -1296,6 +1313,18 @@ var tsTarget = &Target{
 			m := dst[0]
 			return fmt.Sprintf("const %s%s = this.farthest;\nconst %s%s = this.expBase;\nthis.expBase = this.expTop;\nthis.farthest = %s;",
 				m, tsIsolationParts[0].Suffix, m, tsIsolationParts[1].Suffix, a[0]), true
+		case "exp.isolateFrom":
+			// A mark that shares the record has the base -1 and the position of the call as its
+			// farthest position.
+			m, far, base := dst[0], tsIsolationParts[0].Suffix, tsIsolationParts[1].Suffix
+			return fmt.Sprintf("const %[1]s%[3]s = this.farthest < %[4]s ? -1 : this.expBase;\nconst %[1]s%[2]s = %[1]s%[3]s < 0 ? %[4]s : this.farthest;\n"+
+				"if (%[1]s%[3]s >= 0) {\n  this.expBase = this.expTop;\n  this.farthest = %[4]s;\n}", m, far, base, a[0]), true
+		case "exp.unisolateFrom":
+			far, set, m := dst[0], dst[1], a[0]
+			mFar, mBase := m+tsIsolationParts[0].Suffix, m+tsIsolationParts[1].Suffix
+			return fmt.Sprintf("const %[1]s = %[4]s < 0 && this.farthest < %[3]s ? %[3]s : this.farthest;\n"+
+				"const %[2]sFrom = %[4]s < 0 && this.farthest < %[3]s ? this.expTop : this.expBase;\nconst %[2]sTo = this.expTop;\n"+
+				"if (%[4]s >= 0) {\n  this.expTop = this.expBase;\n  this.expBase = %[4]s;\n  this.farthest = %[3]s;\n}", far, set, mFar, mBase), true
 		case "exp.unisolate":
 			far, set, m := dst[0], dst[1], a[0]
 			return fmt.Sprintf("const %s = this.farthest;\nconst %sFrom = this.expBase;\nconst %sTo = this.expTop;\n"+
