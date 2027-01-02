@@ -200,12 +200,13 @@ nodes, the summaries and the chunked lists of the runs: 61.4 MB in place of 59.6
 Settings on closures, and in generated Go 89.0 in place of 87.2 for CSV and
 175.1 in place of 175.0 for Minilang.
 
-Time of one edit with its parse, before (`3fc2e6097e`) and after (`3fbe33587a`), in a
-Document of 100,000 lines, with the collector on (`GOGC=100`): 20 rounds of 1,024 edits,
-each round with another layout of the binaries, beside a second copy of the build before
-as the control. Times are in microseconds, the medians over the rounds. Each change is the
-median of the ratios within the rounds, with its interval of 95%, so it can differ from the
-ratio of the two times:
+Time of one edit with its parse, before (`3fc2e6097e`) and after (the change of
+`b56bac65ed` and those before it, applied to `3fc2e6097e`), in a Document of 100,000
+lines, with the collector on (`GOGC=100`): 20 rounds of 1,024 edits, each round with
+another layout of the binaries, beside a second copy of the build before as the control.
+Times are in microseconds, the medians over the rounds. Each change is the median of the
+ratios within the rounds, with its interval of 95%, so it can differ from the ratio of
+the two times:
 
 | Document | Edits | Parser | Mean | Change | Control | 99th percentile | Change | Control |
 |:--|:--|:--|--:|--:|--:|--:|--:|--:|
