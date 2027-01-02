@@ -488,6 +488,8 @@ func (e fastTierEntry) writeFastTierFixture(t *testing.T, cases []fastTierCase, 
 				// GenerateRaw, not GenerateCode: a parser that asks for expectations runs the exact tier only.
 				opts := e.opts
 				opts.Package, opts.Start, opts.Lib, opts.KeepComments, opts.NoLimitControls = pkg, startRule, common.LibImport, true, ordinary
+				// A typed parser imports its types from the package under its own path.
+				opts.Module = "fixture/" + pkg
 				opts.Opt = maps.Clone(e.opts.Opt)
 				if opts.Opt == nil {
 					opts.Opt = map[string]int{}
@@ -525,7 +527,13 @@ func (e fastTierEntry) writeFastTierFixture(t *testing.T, cases []fastTierCase, 
 				case len(c.off) > 0 && !slices.ContainsFunc(c.off, func(o string) bool { return strings.Contains(string(code), e.off+o) }):
 					t.Fatalf("%s: the parser with go-fast-tier has no fast tier and names none of %q", c.name, c.off)
 				}
-				write(pkg+"/parser.go", string(code))
+				// The files are written as the packages that the generator emits: a grammar may declare a type,
+				// such as Node or Span, whose name the parser's package takes from the library.
+				for _, f := range files {
+					if strings.HasSuffix(f.Path, ".go") {
+						write(pkg+"/"+f.Path, string(f.Content))
+					}
+				}
 			}
 			fixture := fixtureFastTier
 			switch {
