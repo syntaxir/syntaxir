@@ -170,7 +170,7 @@ func tsConformRunCases(r tsconformtest.Runner, f tsconformtest.Family, s conform
 // tsExecSuites are the suites of the operations of the memo, the variable environment and the
 // recovered errors that the library implements.
 func tsExecSuites(controlled, sparse bool) []conform.Suite {
-	memoOps := []string{"memo.lookup", "memo.draft", "memo.store", "memo.ok", "memo.end", "memo.silent", "seen.first"}
+	memoOps := []string{"memo.lookup", "memo.draft", "memo.store", "memo.storeThreshold", "memo.ok", "memo.end", "memo.silent", "seen.first"}
 	envOps := []string{"env.lookup", "env.bind", "env.scope", "env.restore", "env.key", "memo.lookup", "memo.draft", "memo.store"}
 	recOps := []string{"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none"}
 	with := func(ops []string) []string {

@@ -244,6 +244,8 @@ func (p *tsPrimPrinter) stmtOp(c *code.Call, args func() []string) {
 		p.write(fmt.Sprintf("p.skipValue(%s);\n", args()[0]))
 	case prim.OpSkipEnd:
 		p.write("p.skipEnd();\n")
+	case prim.OpReach:
+		p.write(fmt.Sprintf("p.thrReach(%s);\n", args()[0]))
 	case prim.OpRunWalked:
 		p.write(fmt.Sprintf("p.runWalked(%d, %s);\n", c.Imm.(prim.Site), args()[0]))
 	case prim.OpScanEnd:
