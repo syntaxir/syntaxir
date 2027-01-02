@@ -80,8 +80,9 @@ rule g = f "-" [a-z] / e
 rule r = ([a-z] ";") #recover(skip=[a-z]*)
 `, "a-c+b\n", 2048, 1, 2, 0},
 	// The growth of the second leader of the cycle reads no seed of the first where g matches "q", so
-	// the memo stores a leader's result from a context, in a parse that inserts elsewhere. The largest
-	// count settles after more than 512 lines and fewer than 2,048.
+	// the memo stores a leader's result from a context, in a parse that inserts elsewhere. From 2,048
+	// lines on, the largest count changes by less than StreamCountSlack: the engine's still rises by 92
+	// bytes from 2,048 to 4,096 lines.
 	{"two leaders stored in a context", `@start
 rule main = line* #stream !.
 rule line = (e / z) [\n]*

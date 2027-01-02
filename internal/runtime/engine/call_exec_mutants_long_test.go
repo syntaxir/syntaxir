@@ -568,6 +568,14 @@ func TestStreamCommitMutantsFail(t *testing.T) {
 			[]printedEdit{{"\ti := mark - s.dropped\n\tif i < 0 {\n", "\ti := mark - s.dropped\n\tif i < 0 && mark < 0 {\n"}},
 			"^TestStreamFailsAfterDroppedInsertions$", here},
 	})
+	// A stream holds the insertions of no seed that no later step reads: those of the seeds that a
+	// growth in a context replaces, and of a result that a call stores nowhere.
+	runPrintedMutants(t, "internal/runtime/state/runtime.go", []printedMutant{
+		{"a replaced seed keeps its insertions", []printedEdit{{"\tp.DropMissingSeed(g.Best)\n", ""}}, held, here},
+	})
+	runPrintedMutants(t, "internal/runtime/state/call_ops.go", []printedMutant{
+		{"a result stored nowhere keeps its insertions", []printedEdit{{"\t\t\tp.DropMissingSeed(p.grown)\n", ""}}, held, here},
+	})
 	runPrintedMutants(t, "internal/runtime/state/skip_records.go", []printedMutant{
 		{"dropped records stay counted", []printedEdit{{"\ts.expBytes -= r.countedBytes()\n", ""}}, held, here},
 		{"an overwritten record stays counted", []printedEdit{{"\t\t\ts.expBytes -= old.countedBytes()\n", ""}}, "^TestSkipRecordOverwriteCountsTheNewRecord$", inCore},
