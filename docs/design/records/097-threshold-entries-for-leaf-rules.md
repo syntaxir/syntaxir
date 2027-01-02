@@ -50,11 +50,11 @@ of one of them at one position, measured on the two grammars, is 19 for Go and 2
 
 ### Memoizing Them at Every Call
 
-Memoizing these rules as any other rule closes the gap: the calls of `R` at a position are the same with and without
-the memo, since `R` calls nothing, so the memo answers all but a constant number of them. Measured on the two
-grammars, it costs about one more lookup for every five calls and 0.16 to 0.18 entries for each byte of input.
-Nearly all of those entries hold a walk of one or two characters, which costs less to evaluate again than to store
-and find.
+Memoizing these rules as any other rule closes the gap: the calls of `R` at a position are the same with and without the
+memo, since `R` calls nothing, so the memo answers all but a constant number of them. Measured on the two grammars, it
+costs about one more lookup for every five calls and 0.16 to 0.18 entries for each byte of input. Nearly all of those
+entries hold a walk of one or two characters. To evaluate such a walk once more costs less than to store its entry and
+find it once, and each entry takes memory ([The Value of `T`](#the-value-of-t)).
 
 ## Goals
 
@@ -126,13 +126,72 @@ A backend finds whether an evaluation is long with one comparison where a repeti
 in the bodies of threshold rules only. It needs neither the examined range nor the compute units, which an ordinary
 parse does not keep on every backend.
 
-`T` is in position units, bytes or code points as the parse counts positions, because the test compares two
-positions. The `T` of scan sites is 16 characters, counted by the walk as it matches them; counting characters
-between two positions of a parse whose unit is the byte would need a pass over the input. The two thresholds have
-the same number and different units, and they are two constants of the specification. A walk shorter than 16 units
-costs about what a store and a lookup cost, and the estimate below shows that 32 or 64 would save little, because
-the long walks of source text are comments and deep indentation, which are far longer. The proof holds for any
-constant (Decision 1).
+`T` is in position units, bytes or code points as the parse counts positions, because the test compares two positions.
+The `T` of scan sites is 16 characters, counted by the walk as it matches them; counting characters between two
+positions of a parse whose unit is the byte would need a pass over the input. The two thresholds have the same number
+and different units, and they are two constants of the specification. [The Value of `T`](#the-value-of-t) says what
+depends on the number.
+
+### The Value of `T`
+
+The linear bound holds for every fixed `T`, 1 included, which stores every evaluation with a repetition that consumed
+input. It needs a `T` that does not grow with the input. `T` enters only the constant of an evaluation that is not long,
+the `C` of [Proof](#proof). Each of its repetitions without an upper bound makes fewer than `T + 2` iterations, so `C`
+is at most a constant of the grammar times `(T + 2)^d`, where `d` is the depth at which the repetitions of the body
+nest, lookaheads included and an Operators Rule counted as one level. The bound has `C` times `L + 1` for each call of a
+threshold rule. The other part of the bound, the first evaluation from each start, does not depend on `T`. So no part of
+the guarantee selects 16.
+
+What `T` balances is the cost of an entry against the cost of evaluating again:
+
+- *A larger `T`* makes the worst case dearer: every further call at a start evaluates up to `T` units again.
+- *A smaller `T`* stores more entries. Each one costs a store, whether or not a call comes back for it, and about 44
+  bytes: a cell of 24 and 20 for its slot and its place in the map. Evaluations that follow each other therefore take at
+  most `44 / T` bytes for each unit of input, 2.75 at 16, for each combination of variables and states at a start.
+
+The costs of one call, in instructions, for three synthetic threshold rules, `("  " @error("b"))*`, a trivia rule of
+blanks and comments with an attribute, and `("a" / "-")+` with its list. Ten alternatives of one rule call them at one
+start:
+
+| Backend | Store | Take an entry | Evaluate 2 units | 8 units | 14 units |
+|:--|--:|--:|--:|--:|--:|
+| Generated Go | 1,330 | 650 | 1,050 to 1,520 | 1,650 to 3,160 | 2,240 to 4,780 |
+| Closure engine | 1,250 | 1,030 | 2,160 to 3,450 | 3,540 to 7,480 | 4,910 to 11,500 |
+
+Taking an entry costs less than evaluating again at every length in the table, so the time of repeated calls alone asks
+for no threshold. The store does: where no call comes back it is lost. The table gives a general reason for a range:
+
+- *From below.* From about 5 units on in generated Go, and from the shortest walks on in the closure engine, the store
+  costs no more than the evaluation before it, so an entry that no call takes at most doubles the cost of its
+  evaluation. One call that comes back pays for the store from 4 to 11 units on in generated Go, and from 3 or fewer in
+  the engine.
+- *From above.* Just below 16 units a further call costs 3 to 7 times what taking an entry costs in generated Go and 5
+  to 11 times in the engine. The factor grows nearly in proportion to `T`: in generated Go a further call costs 11 to 28
+  times as much at 64 units.
+
+Above the lower end no cost names a value, only a price of entries against repeated work, and **16 is a choice**. It was
+taken over from scan sites, so that the language has one number. Their `T` of 16 characters was a choice too: [log
+134](../../optimizations/logs/134-records-of-single-character-scans.md) records no comparison with other values. It was
+not fitted to a grammar: no parser was run for it, and the [Estimate](#estimate) of the runs in Go and Python source
+came with the proposal as a check on the number of entries.
+
+The corpus does not single it out either. Of eight corpus grammars, Go, Python, YAML, DuckDB, TypeScript, Minilang, CEL
+and CUE, only the parse of Go source changes its units with `T`. On three files of the Go standard library
+(`net/http/server.go`, `go/parser/parser.go`, `go/types/expr.go`), against `T = 16`:
+
+| `T` | Instructions, generated Go | Instructions, closure engine | Least `Memory`, generated Go |
+|:--|--:|--:|--:|
+| 1, every evaluation that consumed input | -2.5% to -2.1% | -4.2% to -3.5% | +1.7% to +3.9% |
+| 2 | 0.0% to +0.3% | -0.1% to +0.1% | -0.8% to +2.0% |
+| 4 | 0.0% to +0.1% | -0.1% to 0.0% | -0.1% to 0.0% |
+| 8 | -0.1% to 0.0% | 0.0% | 0.0% |
+| 32 | +0.1% to +0.3% | 0.0% to +0.4% | 0.0% to +0.2% |
+| 64 | +0.2% to +0.8% | +0.2% to +0.9% | +0.1% to +1.2% |
+
+So from 2 to 32 the value hardly matters there. Storing the runs of one unit too, the single blanks, executes 2% to 4%
+fewer instructions on Go source than `T = 16` and takes up to 4% more memory: in that grammar enough calls come back to
+one blank to pay for its entry. Where they do not, each such entry is lost, so the threshold is kept. These counts are
+instructions and not times.
 
 ### The Threshold Policy
 
@@ -501,9 +560,11 @@ adds an eighth of a byte for each position unit. The figures of a landing come f
 
 The owner decided the questions of the proposal as recommended:
 
-1. **The threshold.** `T = 16` position units. Rejected: 32 or 64, which save at most a third of the entries on the
-   estimate for most rules and leave walks of up to 63 units repeated; and 16 characters, the unit of scan sites,
-   which needs a count of the characters between two positions in a parse whose unit is the byte.
+1. **The threshold.** `T = 16` position units, a choice within a range and not a derived value ([The Value of
+   `T`](#the-value-of-t)). Rejected: 32 or 64, which leave walks of up to 63 units repeated and save, on the estimate,
+   16% to 19% of the entries of Go source with 32 and 50% to 64% with 64, and most of the few of Python source; and 16
+   characters, the unit of scan sites, which needs a count of the characters between two positions in a parse whose unit
+   is the byte.
 2. **The units of the key.** For a threshold rule that reads variables, the key counts at each call at a marked
    start and at each store. It is exact on every backend, since the start table is normative, and it charges the key
    where a backend compares it. Rejected: counting the key at every call, as for a rule that an ordinary parse
@@ -570,8 +631,10 @@ The owner decided the cases that the proof of linear cost raised afterwards:
 - If Documents stop memoizing the twins of lexical rules that build no value, those twins have no bound on their
   evaluations from one start in a Document, unless the Document keeps the entries of their long evaluations, as an
   ordinary parse does. The threshold is exact, unlike a threshold on the examined length, which was rejected for
-  Documents because it is hard to keep normative. This record changes nothing for Documents: the change that takes
-  these twins out of the memo has to specify those entries, or another bound.
+  Documents because it is hard to keep normative. This record changes nothing for Documents: the change that takes these
+  twins out of the memo has to specify those entries, or another bound. [Log
+  257](../../optimizations/logs/257-documents-that-store-only-far-lexical-twins.md) measured such a change and rejects
+  it.
 - With the classifier change, the bound on the starts that reach one position has to be read again for the nests
   that the change admits, as it was for scan-only rules.
 - A threshold rule that reads variables keeps one entry for each combination of values at a start. The class
