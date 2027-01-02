@@ -28,7 +28,7 @@ on:
       shards:
         description: "long, engine, all: the number of jobs that the long tier is split into (hack/test-shards.sh)"
         type: number
-        default: 12
+        default: 18
 
 permissions:
   contents: read

@@ -423,7 +423,7 @@ for it after the local gate, so that its long tier does not hold the machine's q
 the long tier nor every reference tag within its memory (16 GB) and its job's time, so the run splits them into matrix
 jobs: a plan job lists the shards and the tags, each reference tag runs in a job of its own, and each shard of the long
 tier runs the units that `hack/test-shards.sh` assigns it, packages and parts of the heavy packages (every K-th of their
-top-level tests), weighted by `hack/test-shards.txt` (the input `shards`, default 12, sets the number of shards); a shard runs at most two go or node children of its
+top-level tests), weighted by `hack/test-shards.txt` (the input `shards`, default 18, sets the number of shards); a shard runs at most two go or node children of its
 tests at once (`SXIR_TEST_CHILD_BUILDS`). That run differs from a local `engine` gate in three ways: it runs on Linux, not darwin; it checks the alpha-parsers at their default branch head, not a pinned checkout, so a change there fails
 the train closed until the two agree, unless the input `alpha_ref` names the commit to test (`train.sh gate <name>
 --alpha-ref <ref>`), as a train that changes the protocol needs; and it does not run the vet of every build tag, which the local `code` gate

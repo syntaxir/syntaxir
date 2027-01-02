@@ -2,23 +2,26 @@
 # Minutes are the expected run time of the whole package in the long tier on a CI runner (4 threads), parts the number of
 # shard units its top-level tests split into. Every package not named here weighs one minute and stays whole. Correct a
 # weight from the per-package times of a CI run (go test prints them) when a shard runs much longer than the others.
-./internal/backend/codegen/golang/print 243 11
-./internal/backend/codegen/typescript/print 138 6
-./internal/backend/codegen/common 97 7
-./internal/runtime/engine 31 1
-./internal/frontend/parser 30 1
-./internal/analysis/complexity 27 1
-./internal/testing/examinedref 27 1
-./pkg/runtime/libgo 20 1
-./internal/testing/opttest 19 1
-./spec/language 18 1
-./internal/testing/archtest 9 1
-./internal/runtime/state 8 1
+# The minutes are the larger of two runs (a package that is split: the sum of its parts). The whole packages of a
+# shard run in one go test, beside one another, so their minutes include the contention and their sum overstates the
+# time of the shard.
+./internal/backend/codegen/golang/print 482 12
+./internal/backend/codegen/typescript/print 131 6
+./internal/backend/codegen/common 130 7
+./pkg/runtime/libgo 80 1
+./internal/testing/examinedref 73 1
+./internal/frontend/parser 40 1
+./internal/runtime/engine 36 1
+./internal/testing/opttest 33 1
+./internal/analysis/complexity 32 1
+./spec/language 22 1
+./bench 21 1
+./internal/runtime/state 20 1
+./internal/testing/archtest 11 1
+./pkg/grammar 9 1
 ./internal/testing/complexitytest 7 1
-./bench 5 1
 ./internal/driver/generate 5 1
-./pkg/grammar 5 1
 ./internal/middleend/corepass 3 1
+./internal/runtime/document 3 1
 ./cmd/playground 2 1
-./internal/runtime/document 2 1
 ./internal/testing/reftest 2 1
