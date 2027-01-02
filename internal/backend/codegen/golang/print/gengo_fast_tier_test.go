@@ -521,6 +521,11 @@ var fastTierMutantCases = map[string]string{
 	"skipPoll":             "rules called once",
 	"skipFirst":            "skipped calls of memoized rules",
 	"skipMemo":             "skipped calls of memoized rules",
+	"thrDoor":              "threshold entries",
+	"thrStore":             "threshold entries",
+	"thrReach":             "threshold entries",
+	"thrUnits":             "threshold entries",
+	"thrSpan":              "threshold entries",
 }
 
 // TestFastTierMutants checks that TestFastTierParity, TestFastTierPredicates and TestFastTierGrowth

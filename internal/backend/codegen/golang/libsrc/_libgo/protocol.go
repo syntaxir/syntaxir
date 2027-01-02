@@ -30,7 +30,20 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol135 is declared because the library implements protocol version 135. Version 135 takes the elements that a
+// Protocol136 is declared because the library implements protocol version 136. Version 136 adds
+// the threshold policy of the rules that call no rule: the flags RuleThreshold and RuleStoreAll of a
+// RuleSpec, Parser.ThresholdRule, ThresholdCall, which calls a threshold rule in place of Call, and
+// the parts of that call that a generated call runs around its own evaluation of the rule
+// (ThresholdMarked, ThresholdHit, ThresholdEnter, ThresholdLong, ThresholdStore and
+// ThresholdLeave), and Parser.ThrReach, which the bodies of threshold rules call where a repetition
+// without an upper bound ends and where the skip of a #recover that consumed input does. The fast tier stores the
+// result of such a call with FastThreshold, and with FastThresholdNode one that has a value, and its Recognize asks
+// FastFar whether an evaluation is long. Generated code
+// of version 136 uses them, so it does not build against the library of an earlier version, and a
+// parser of an earlier version would keep no threshold entries.
+// It also adds TParser.NewMatchSizedV, which makes the match cell of a parser with spanless-values whose len an
+// action reads: the cell keeps the width of its range.
+// Version 135 takes the elements that a
 // resumed repetition of a Document parse reuses by spans: generated code calls ResumeTake, which returns how many
 // elements the run took, in place of ResumeNext, which handed out their values one at a time, and builds the list of
 // a resumed repetition with ResumeList, whose list shares the spans with the record of the run (record 081).
@@ -252,7 +265,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol135 = 135
+const Protocol136 = 136
 
 // The node representation of protocol version 135, which value/impl must serve.
 const _ = valueimpl.Protocol135

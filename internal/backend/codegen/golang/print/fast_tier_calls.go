@@ -127,6 +127,7 @@ func (fp *fastPrinter) inlineCall(c *code.Call, label func(string) string) (text
 	g.Cur = r
 	defer func() { g.Cur = cur }()
 	x := &fastExits{r: r, begin: freshLocal(fn.l.Func, "begin"), inline: true, done: label("matched")}
+	g.fastThreshold(r, fn, x)
 	body := g.fastPrinter(fn, fp.steps, fp.scans).function(fn, x, label)
 	enter := ""
 	if fastLowerings["nesting"] {

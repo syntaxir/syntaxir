@@ -28,6 +28,10 @@ type memoTable[V comparable] struct {
 	// front holds the empty slots of the same array before those of slots, which the prunes of a stream left
 	// there (prune). Its capacity is the whole array.
 	front []uint64
+	// few holds the slots instead of slots while the table holds entries of threshold rules only
+	// (needThreshold). While it is in use, slots is nil and front keeps the array, so that a store which
+	// finds its position or room in slots never asks for it.
+	few entrySlots[uint64]
 	// base is the position of the first slot: the floor of a stream's memo (prune), below which lookups
 	// find nothing and stores keep nothing, and 0 otherwise.
 	base int
@@ -156,11 +160,13 @@ const sideErrList = 1 << 31
 
 // memoKey is the key of an entry besides its position. missing is the part that the engine's
 // missing-token mode adds; the library passes false. ident selects the comparison of the values of a
-// rule that only a Document memoizes (keysIdentical).
+// rule that only a Document memoizes (keysIdentical). threshold says that a store is that of the entry of a
+// threshold rule (needThreshold); a lookup ignores it.
 type memoKey struct {
 	rule, min int32
 	missing   bool
 	ident     bool
+	threshold bool
 	env       []any
 }
 
@@ -343,6 +349,7 @@ func (t *memoTable[V]) reset(b *keepBudget) {
 		t.front = nil
 	}
 	t.slots = t.front
+	t.few = t.few.emptied(b.keep(t.few.storage()))
 	t.cells.reset(b, false) // a new entry writes all of its cell, and a cell refers to nothing
 	t.vals.reset(b, true)
 	t.exts.reset(b, true)
@@ -355,15 +362,15 @@ func (t *memoTable[V]) reset(b *keepBudget) {
 
 const memoSlotBytes = uint64(unsafe.Sizeof(uint64(0)))
 
-// tableBytes returns the memory count of the table: the slots it has taken, its chunks in use, and the
+// tableBytes returns the memory count of the table: the slots it has taken, whichever part holds them, its chunks in use, and the
 // hash indexes of long chains.
 func (t *memoTable[V]) tableBytes() uint64 {
-	return t.slotBytes + t.doc.bytes() + t.indexBytes + t.cells.bytes() + t.vals.bytes() + t.exts.bytes() + t.rares.bytes()
+	return t.slotBytes + t.few.bytes() + t.doc.bytes() + t.indexBytes + t.cells.bytes() + t.vals.bytes() + t.exts.bytes() + t.rares.bytes()
 }
 
 // reserved returns the bytes of the storage of the table, in use or not (Document.CacheStats).
 func (t *memoTable[V]) reserved() uint64 {
-	return uint64(cap(t.front))*memoSlotBytes + t.doc.bytes() + t.indexBytes +
+	return uint64(cap(t.front))*memoSlotBytes + t.few.storage() + t.doc.bytes() + t.indexBytes +
 		t.cells.reserved() + t.vals.reserved() + t.exts.reserved() + t.rares.reserved()
 }
 
@@ -847,10 +854,13 @@ func (t *memoTable[V]) cellOf(link uint64) *memoCell {
 // stores no entry through it (needSlot).
 func (t *memoTable[V]) slot(i int) *uint64 {
 	head := t.plainSlot(i)
-	if head == nil && t.doc != nil {
-		head = t.doc.at(i)
+	if head != nil {
+		return head
 	}
-	return head
+	if t.doc != nil {
+		return t.doc.at(i)
+	}
+	return t.few.at(i)
 }
 
 // plainSlot is slot for a table without chunks, and nil in a Document. It is inlined, and comes first in a
@@ -869,7 +879,7 @@ func (t *memoTable[V]) vacant(pos int) bool {
 	if i := pos - t.base; uint(i) < uint(len(t.slots)) {
 		return t.slots[i] == 0
 	}
-	return t.doc == nil
+	return t.doc == nil && !t.few.used()
 }
 
 // heldSlot is needSlot for a slot in the plain chunk found last, and nil for any other.
@@ -900,11 +910,28 @@ func (t *memoTable[V]) needSlot(i, positions int) *uint64 {
 		}
 		return &t.slots[i]
 	}
+	last := i
+	if t.few.used() {
+		t.slots, last = t.front, max(i, t.few.last())
+	}
 	var added int
-	t.slots, added = growSlots(t.slots, i, positions)
+	t.slots, added = growSlots(t.slots, last, positions)
 	t.front = t.slots[:0]
 	t.slotBytes += uint64(added) * memoSlotBytes
+	if t.few.used() {
+		t.few.move(t.slots)
+	}
 	return &t.slots[i]
+}
+
+// needThreshold is needSlot for the store of the entry of a threshold rule, which a table without other
+// entries keeps in few. The store of any other rule makes the table dense, also at a position that few holds.
+func (t *memoTable[V]) needThreshold(i, positions int) *uint64 {
+	if t.doc != nil || len(t.slots) != 0 {
+		return t.needSlot(i, positions)
+	}
+	t.slots = nil
+	return t.few.need(i)
 }
 
 // dropSlot lets go of the slot i, whose chain a lookup has emptied, in the table of a Document, which holds
@@ -916,7 +943,9 @@ func (t *memoTable[V]) dropSlot(i int) {
 }
 
 // empty reports whether the table has no slots.
-func (t *memoTable[V]) empty() bool { return len(t.slots) == 0 && (t.doc == nil || t.doc.n == 0) }
+func (t *memoTable[V]) empty() bool {
+	return len(t.slots) == 0 && !t.few.used() && (t.doc == nil || t.doc.n == 0)
+}
 
 // unlink removes from its chain the stale entry c that link names, and retires it. No index holds a stale
 // entry (indexed).
@@ -1020,6 +1049,8 @@ func (t *memoTable[V]) get(pos int, k *memoKey, gen uint32) memoHit[V] {
 		if head = d.near(i); head == nil {
 			head = d.find(i)
 		}
+	} else if head == nil {
+		head = t.few.at(i)
 	}
 	if head == nil || *head == 0 {
 		return memoHit[V]{}
@@ -1136,7 +1167,11 @@ func (t *memoTable[V]) store(d *memoDraft[V], k *memoKey, gen uint32, positions 
 	head := t.plainSlot(i)
 	if head == nil {
 		if head = t.heldSlot(i); head == nil {
-			head = t.needSlot(i, positions)
+			if k.threshold {
+				head = t.needThreshold(i, positions)
+			} else {
+				head = t.needSlot(i, positions)
+			}
 		}
 	}
 	packed := k.packed()
@@ -1409,6 +1444,9 @@ func growSlots(slots []uint64, i, positions int) ([]uint64, int) {
 // times the positions and the entries that they drop. prune returns its steps, the slots and entries that it
 // went over, for the tests of that bound.
 func (t *memoTable[V]) prune(k int) (steps int) {
+	if t.few.used() {
+		return t.pruneFew(k)
+	}
 	n := min(k, len(t.slots))
 	for i, link := range t.slots[:n] {
 		steps++
@@ -1432,6 +1470,21 @@ func (t *memoTable[V]) prune(k int) (steps int) {
 		t.front, t.slots = t.front[:front], rest
 	}
 	steps += pruneIndexes(&t.index, &t.indexBytes, &t.indexRoom, t.base, t.base+k)
+	t.base += k
+	return steps
+}
+
+// pruneFew is prune for a table that holds its slots in few.
+func (t *memoTable[V]) pruneFew(k int) (steps int) {
+	n := t.few.prune(k, func(link uint64) {
+		for c := t.cellOf(link); c != nil; c = t.cellOf(link) {
+			r := memoRef(link & memoRefMask)
+			link = c.key
+			t.retire(c, r)
+			steps++
+		}
+	})
+	steps += n + pruneIndexes(&t.index, &t.indexBytes, &t.indexRoom, t.base, t.base+k)
 	t.base += k
 	return steps
 }
@@ -1520,13 +1573,15 @@ func (t *memoTable[V]) joinCopies(stay, moved []*memoCell) {
 
 // each passes every entry to f in the order of the positions.
 func (t *memoTable[V]) each(f func(e memoHit[V])) {
-	eachSlot(t.slots, t.doc, func(i int, link uint64) {
+	chain := func(i int, link uint64) {
 		for link&memoRefMask != 0 {
 			e := memoHit[V]{t, t.cellOf(link), memoRef(link & memoRefMask), t.base + i}
 			link = e.c.key
 			f(e)
 		}
-	})
+	}
+	eachSlot(t.slots, t.doc, chain)
+	t.few.each(chain)
 }
 
 // counts returns the numbers of the entries of the table and of its retired cells.

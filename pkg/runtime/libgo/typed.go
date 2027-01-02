@@ -126,13 +126,16 @@ func (m *TMatch) span() sxirinput.Span { return sxirinput.Span{Start: m.start, E
 // TMatchV is TMatch without a range: the match cell of a parser whose values have none and whose
 // actions never read the range of a string node (spanless-values). Its range reads as empty. Its
 // published node is a TValue[string], or, for a parser with Ranged hooks, the view of a TNode[string]
-// with an empty range.
+// with an empty range. A cell that an action takes the len of (NewMatchSizedV) keeps the width of its range,
+// so that the len does not count the characters of the text.
 //
 // TMatchV is for generated parsers; not a stable API.
 type TMatchV struct {
 	TValue[string]
-	fresh bool
+	width int32 // the width of the range in the position unit, if sized
 	Nt    uint16
+	fresh bool
+	sized bool // the cell knows its width (NewMatchSizedV)
 	pub   *TValue[string]
 }
 
@@ -845,6 +848,8 @@ const (
 	RulePositional
 	RuleMissing
 	RuleFreshFrame
+	RuleThreshold
+	RuleStoreAll
 )
 
 // RuleExtra holds the fields of the Rule with the Id that are rarely set.
@@ -891,6 +896,7 @@ func NewRules[S ~struct {
 		r.Memo, r.Leader, r.Novalue = s.Flags&RuleMemo != 0, s.Flags&RuleLeader != 0, s.Flags&RuleNovalue != 0
 		r.DocMemo, r.Splice, r.Rec = s.Flags&RuleDocMemo != 0, s.Flags&RuleSplice != 0, s.Flags&RuleRec != 0
 		r.Positional, r.Missing, r.FreshFrame = s.Flags&RulePositional != 0, s.Flags&RuleMissing != 0, s.Flags&RuleFreshFrame != 0
+		r.Threshold, r.StoreAll = s.Flags&RuleThreshold != 0, s.Flags&RuleStoreAll != 0
 		r.Scope, r.Vars = strs[s.Scope], strs[s.Vars]
 	}
 	for _, extra := range extras {
@@ -1291,7 +1297,7 @@ func (p *TParser) runSource(r *TRule, input string, src *ReaderSource, o parseOp
 	if r.Entry != nil {
 		v, ok = r.Entry(p)
 	} else {
-		v, ok = p.Call(r, 0)
+		v, ok = p.ThresholdCall(r, 0)
 	}
 	atEnd := ok && p.AtEndOrdinary()
 	p.endUnits(!atEnd)
@@ -1567,6 +1573,14 @@ func (p *TParser) NewMatchV(start, end int, text string, own bool) *TMatchV {
 	return m
 }
 
+// NewMatchSizedV is NewMatchV for a match whose len an action reads: the cell keeps the width of its range.
+func (p *TParser) NewMatchSizedV(start, end int, text string, own bool) *TMatchV {
+	s, e := p.position(start), p.position(end)
+	m := p.matchesV.one()
+	*m = TMatchV{TValue: TValue[string]{text}, width: int32(e - s), sized: true, fresh: own}
+	return m
+}
+
 // NewNodeOrdinary is NewNode in an ordinary parse.
 func (p *TParser) NewNodeOrdinary(typ string, start, end int, kids []any, own bool) *TSeq {
 	n := p.nodes.one()
@@ -1669,6 +1683,11 @@ func (p *TParser) memoStore(rule, min int, key []any, ident bool, d *memoDraft[a
 	p.tmemo.store(d, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.memoCurrent)
 }
 
+// thrStore is Parser.thrStore for the memo of typed results.
+func (p *TParser) thrStore(rule, min int, key []any, d *memoDraft[any]) {
+	p.tmemo.store(d, &memoKey{rule: int32(rule), min: int32(min), env: key, threshold: true}, p.gen, p.memoPositions(), p.memoCurrent)
+}
+
 // memoCurrent is Parser.memoCurrent for a typed parse, whose entries no edit moves.
 func (p *TParser) memoCurrent(memoHit[any]) bool { return true }
 
@@ -1679,6 +1698,16 @@ func (p *TParser) Call(r *TRule, min int) (any, bool) {
 		return p.callObserved(r, min)
 	}
 	return p.callBody(r, min)
+}
+
+// ThresholdCall is Call where r is a threshold rule or the caller does not know that it is none.
+//
+// ThresholdCall is for generated parsers; not a stable API.
+func (p *TParser) ThresholdCall(r *TRule, min int) (any, bool) {
+	if usedFeatures&featureObserve != 0 && p.Observation != nil {
+		return p.callObserved(r, min)
+	}
+	return p.thresholdCallBody(r, min)
 }
 
 func (p *TParser) invoke(r *TRule, min int) (any, bool) {
@@ -1850,7 +1879,7 @@ func (p *TParser) tretype(n TVal, nt uint16) any {
 		if x.Nt == nt {
 			return x
 		}
-		return &TMatchV{TValue: x.TValue, Nt: nt}
+		return &TMatchV{TValue: x.TValue, width: x.width, sized: x.sized, Nt: nt}
 	}
 	x := n.(*TSeq)
 	if x.nt == nt {

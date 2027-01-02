@@ -1,4 +1,4 @@
-protocol 135
+protocol 136
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const FastFailed untyped int = 2
@@ -42,6 +42,8 @@ const RuleNovalue uint16 = 4
 const RulePositional uint16 = 64
 const RuleRec uint16 = 32
 const RuleSplice uint16 = 16
+const RuleStoreAll uint16 = 1024
+const RuleThreshold uint16 = 512
 const RunHotSpan untyped int = 64
 const TerminalChoice uint16 = 3
 const TerminalClass uint16 = 0
@@ -206,6 +208,7 @@ method (*Parser) ExaminedBegin() int
 method (*Parser) ExaminedEnd(int) int
 method (*Parser) Expect(int, ExpID)
 method (*Parser) FastAttach(*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, []string, int32, int32, bool, ...*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FastFar(int, int) bool
 method (*Parser) FastFirst(int, int) bool
 method (*Parser) FastHasChar(int, rune, bool) bool
 method (*Parser) FastList(int32, int32, []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
@@ -221,6 +224,8 @@ method (*Parser) FastSkip(*Rule, int, func(*Parser, int))
 method (*Parser) FastStore(*Rule, int, bool)
 method (*Parser) FastStoreNode(*Rule, int, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) FastStruct(*syntaxir.dev/sxir/pkg/runtime/value/impl.Kind, int32, int32, ...any) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
+method (*Parser) FastThreshold(*Rule, int, bool)
+method (*Parser) FastThresholdNode(*Rule, int, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) Finish(*Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FinishBox(any, int32, int32) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
 method (*Parser) FinishConvert(*Rule, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node
@@ -241,6 +246,7 @@ method (*Parser) InsertMissingLogical(int, int, []ExpID) (*syntaxir.dev/sxir/pkg
 method (*Parser) Inserting() bool
 method (*Parser) InvokePlain(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) Isolate(int) ExpMark
+method (*Parser) IsolateFrom(int) ExpMark
 method (*Parser) Keep([]ExpID) []ExpID
 method (*Parser) KeepCarry(Mark, OperatorsRuleAttempt, int)
 method (*Parser) KeyUnits(*Rule)
@@ -352,9 +358,20 @@ method (*Parser) TakeCarry(int) (OperatorsRuleAttempt, bool)
 method (*Parser) Text(int, int) string
 method (*Parser) TextEqual(string, string) bool
 method (*Parser) TextEqualLogical(string, string) bool
+method (*Parser) ThrReach(int)
+method (*Parser) ThresholdCall(*Rule, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
+method (*Parser) ThresholdEnter(*Rule, int) ExpMark
+method (*Parser) ThresholdHit(*Rule) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool, bool)
+method (*Parser) ThresholdKeeps() bool
+method (*Parser) ThresholdLeave(int, int, ExpMark, bool)
+method (*Parser) ThresholdLong() bool
+method (*Parser) ThresholdMarked(int) bool
+method (*Parser) ThresholdRule(*Rule) bool
+method (*Parser) ThresholdStore(*Rule, int, int, ExpMark, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool)
 method (*Parser) TooDeep()
 method (*Parser) UndoCaptures(int)
 method (*Parser) Unisolate(ExpMark) (int, []ExpID)
+method (*Parser) UnisolateFrom(ExpMark) (int, []ExpID)
 method (*Parser) UnitsOfItems(any, int)
 method (*Parser) UnitsSized(int)
 method (*Stack) Cut(int)
@@ -476,6 +493,7 @@ method (*TParser) NewFrame(int) *TCaptureFrame
 method (*TParser) NewMatch(int, int, string, bool) *TMatch
 method (*TParser) NewMatchOrdinary(int, int, string, bool) *TMatch
 method (*TParser) NewMatchOrdinaryV(int, int, string, bool) *TMatchV
+method (*TParser) NewMatchSizedV(int, int, string, bool) *TMatchV
 method (*TParser) NewMatchV(int, int, string, bool) *TMatchV
 method (*TParser) NewNode(string, int, int, []any, bool) *TSeq
 method (*TParser) NewNodeOrdinary(string, int, int, []any, bool) *TSeq
@@ -508,6 +526,9 @@ method (*TParser) SkipValue(any)
 method (*TParser) TConvertResult(*TRule, any) any
 method (*TParser) TConvertResultOwned(*TRule, any, any) any
 method (*TParser) TakeCarry(int) (TOperatorsRuleAttempt, bool)
+method (*TParser) ThresholdCall(*TRule, int) (any, bool)
+method (*TParser) ThresholdHit(*TRule) (any, bool, bool)
+method (*TParser) ThresholdStore(*TRule, int, int, ExpMark, any, bool)
 method (*TParser) UndoCaptures(int)
 method (*TParser) UnitsOfItems(any, int)
 method (*TParser) UseCtx(TActCtx) *TActCtx
@@ -616,6 +637,7 @@ method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Text() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Type() string
 method (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node) Value() any
 method (ElemReader) Size() int
+method (ExpMark) Shared() bool
 method (StackRange) Len() int
 method (TNest) Enter() (TNest, bool)
 method (TNest) Later(func(TNest))
@@ -651,7 +673,7 @@ type OperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *
 type OperatorsRuleTable struct{}
 type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Observation *observation; UntrackedInPlace bool; Document *documentState; Src string; WideMask int; Pos int; MaxDepth int; Depth int; Env *Env; Frame *CaptureFrame; Trail []undo; Cut bool; CutFailed bool; AfterEmpty bool; NudBound int; Carry OperatorsRuleCarry; Settled OperatorsRuleAttempt; Silent int; Expectations bool; Recovered []recEntry; KidStack []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Saved []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Stream *streamInput}
 type ReaderSource struct{}
-type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool); Action func(*ActCtx) (any, any); End func(*Parser, *Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
+type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool); Action func(*ActCtx) (any, any); End func(*Parser, *Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Threshold bool; StoreAll bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
 type RuleExtra struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}
 type RuleSpec struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope uint16; Vars uint16}
 type RunState struct{Min int; Max int; Shiftable bool; Seeded bool; Done bool; Moved bool; Prefixed bool; Count int; EditStart int; EditEnd int; EditDelta int; EditShift int; K int; J int; T int; Seek int; Barred int; ElemStart int; OuterExamined int; OuterLow int; Mark ExpMark}

@@ -974,6 +974,12 @@ func (g *Generator) rules() {
 			if g.FreshFrame(r) {
 				flags = append(flags, "RuleFreshFrame")
 			}
+			if pol := g.Core().Rules[r.ID].Policy; pol.Threshold {
+				flags = append(flags, "RuleThreshold")
+				if pol.StoreAll {
+					flags = append(flags, "RuleStoreAll")
+				}
+			}
 			flagsLit := "0"
 			if len(flags) > 0 {
 				flagsLit = strings.Join(flags, " | ")
@@ -1064,10 +1070,16 @@ func (g *Generator) rules() {
 		}
 		if g.typed() {
 			g.typedCall(r, bodies[r], scopes[r], nil)
-		} else if g.Plain(r) {
+		} else if g.Plain(r) || g.Direct(r) {
+			// The method of the call of a direct threshold rule is that of a plain rule, with the
+			// threshold policy folded around its evaluation (thresholdFolded).
 			start := g.Methods.Len()
 			if d := flats[r]; d != nil {
-				g.flatMethod(r, d, g.ruleFunc(g.plainPrefix(), r.ID), "called as by invokePlain", true, true)
+				var fold *thresholdFold
+				if g.foldsThreshold(r) {
+					fold = g.thresholdFolded(r, d, g.Observability)
+				}
+				g.flatMethod(r, d, g.ruleFunc(g.plainPrefix(), r.ID), "called as by invokePlain", true, true, fold)
 			} else {
 				g.plainCall(r, bodies[r])
 			}
@@ -1226,6 +1238,20 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 	return boxed
 }
 
+// heldValue returns how the lowered rule r whose value d describes stores its value in an entry, of the memo
+// or of a threshold: the value of a failure, the expression of the value that the entry's v gives a hit, and
+// the expression that an entry takes for the value v of a match (splitDoor).
+func (g *Generator) heldValue(r *common.Rule, d *flatRule) (zero, hit, stored string) {
+	switch {
+	case g.joinStr(d):
+		g.typedGen.joins[d.static].memo = true
+		return d.static + "{}", joinHelper("Hit", d.static) + "(v)", joinHelper("Memo", d.static) + "(p, &v)"
+	case d.str != "":
+		return strType + "{}", strType + "{c: v.(*" + libAlias + ".TMatch)}", "v.c"
+	}
+	return "nil", "v.(" + g.resultType(d) + ")", "v"
+}
+
 // splitDoor writes the memo door of the lowered rule r, whose body the method name runs: the split door of the
 // library (CallMemoBegin and CallMemoEnd), between which the method runs the body directly, as CallMemo runs
 // it through a function value. A hit asserts the entry's value to the rule's representation, and only a hit
@@ -1237,25 +1263,26 @@ func (g *Generator) boxedCall(r *common.Rule, d *flatRule, name string) string {
 // to its path.
 func (g *Generator) splitDoor(r *common.Rule, d *flatRule, name string) {
 	m := &g.Methods
-	zero, hit, stored := "nil", "v.("+g.resultType(d)+")", "v"
-	switch {
-	case g.joinStr(d):
-		g.typedGen.joins[d.static].memo = true
-		zero, hit, stored = d.static+"{}", joinHelper("Hit", d.static)+"(v)", joinHelper("Memo", d.static)+"(p, &v)"
-	case d.str != "":
-		zero, hit, stored = strType+"{}", strType+"{c: v.(*"+libAlias+".TMatch)}", "v.c"
-	}
+	zero, hit, stored := g.heldValue(r, d)
 	fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\tvar st TCallState\n", g.nodeRows(), r.ID)
 	fmt.Fprintf(m, "\t\tif v, ok, hit := p.CallMemoBegin(%s[%d], &st); hit {\n\t\t\tif !ok {\n\t\t\t\treturn %s, false\n\t\t\t}\n\t\t\treturn %s, true\n\t\t}\n", g.Table, r.ID, zero, hit)
 	fmt.Fprintf(m, "\t\tv, ok := %s(p)\n\t\tif !ok {\n\t\t\tp.CallMemoEnd(%s[%d], &st, nil, false)\n\t\t\treturn %s, false\n\t\t}\n", name, g.Table, r.ID, zero)
-	if d.str != "" && !g.joinStr(d) {
-		typ := ""
-		if c := g.typedGen.cellType("v.c", d.str); c != "" {
-			typ = "\t\t\t" + c + "\n"
-		}
-		fmt.Fprintf(m, "\t\tif v.c == nil {\n\t\t\tv.c = p.%s(v.start, v.end, p.Text(v.start, v.end), false)\n%s\t\t}\n", g.offsetsCellMethod(), typ)
-	}
+	m.WriteString(g.heldCell(d))
 	fmt.Fprintf(m, "\t\tp.CallMemoEnd(%s[%d], &st, %s, true)\n\t\treturn v, true\n\t}\n", g.Table, r.ID, stored)
+}
+
+// heldCell returns the statement before the store of the value v of the lowered rule whose value d describes
+// (heldValue): the offsets of a string node get their match cell, which the entry and the value then share.
+// It is empty for any other value.
+func (g *Generator) heldCell(d *flatRule) string {
+	if d.str == "" || g.joinStr(d) {
+		return ""
+	}
+	typ := ""
+	if c := g.typedGen.cellType("v.c", d.str); c != "" {
+		typ = "\t\t\t" + c + "\n"
+	}
+	return fmt.Sprintf("\t\tif v.c == nil {\n\t\t\tv.c = p.%s(v.start, v.end, p.Text(v.start, v.end), false)\n%s\t\t}\n", g.offsetsCellMethod(), typ)
 }
 
 // joinStr reports whether the flat rule d returns a value of a join that holds string node types, in the
@@ -1320,12 +1347,16 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	}
 	// plain writes the method name that runs the body as invokePlain does; with call it also
 	// counts the unit of the call, which a call site that calls it directly counts through it.
-	plain := func(name string, call bool) {
+	// With fold the method is that of the call of a threshold rule and keeps the threshold policy
+	// around the body (thresholdFolded).
+	plain := func(name string, call bool, fold *thresholdFold) {
 		if d != nil {
-			g.flatMethod(r, d, name, "called as by invokePlain", true, call)
+			g.flatMethod(r, d, name, "called as by invokePlain", true, call, fold)
 			return
 		}
-		if g.Observability && g.Plain(r) {
+		if g.Observability && fold != nil {
+			name = g.traceCallWrapper(r, name, g.valType(), false)
+		} else if g.Observability && g.Plain(r) {
 			name = g.tracePlainWrapper(r, name, g.valType())
 		}
 		top, rewind := g.frameMarks(r)
@@ -1333,24 +1364,25 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 		if call {
 			m.WriteString(g.callUnit("\tp", r))
 		}
+		if fold != nil {
+			m.WriteString(fold.pre)
+		}
 		m.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n\t" + top + "prevEnv, prevCut := p.Env, p.Cut\n\tp.Cut = false\n" + enterRec(r))
-		if g.Observability && !g.Plain(r) {
+		if g.Observability && !g.Plain(r) && fold == nil {
 			m.WriteString("p.Observation.Evaluated()\n")
 		}
 		fmt.Fprintf(m, "\tv, ok := %s(p, 0)\n%s\tp.Cut = prevCut\n\tp.DropTrail(trail)\n\tif ok {\n", body, leaveRec(r))
 		finish("EmptyTFrame")
-		m.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n\tp.Env = prevEnv\n" + rewind + "\treturn v, ok\n}\n\n")
+		m.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n\tp.Env = prevEnv\n" + rewind)
+		if fold != nil {
+			m.WriteString(fold.post("ok"))
+		}
+		m.WriteString("\treturn v, ok\n}\n\n")
 	}
 	if g.Plain(r) {
-		plain(g.ruleFunc("s", r.ID), true)
+		plain(g.ruleFunc("s", r.ID), true, nil)
 		return
 	}
-	// u<id>: the call. An unmemoized call of a rule without captures is plain.
-	name := g.ruleFunc("u", r.ID)
-	if g.Observability {
-		name = g.traceCallWrapper(r, name, g.resultType(d), false)
-	}
-	fmt.Fprintf(m, "// rule %s\nfunc %s(p *TParser) (%s, bool) {\n", r.Name, name, g.resultType(d))
 	// The invocation of a flat rule without captures is its plain method: the two bodies differ
 	// only in the rollback to the start on failure, which the callers of the invocation repeat
 	// harmlessly, so one body serves both. A Document records the exact end of the input the body
@@ -1369,27 +1401,56 @@ func (g *Generator) typedCall(r *common.Rule, body string, s *check.Scope, d *fl
 	// missing-token mode run the typed table of the insertion program, and they memoize no rule that
 	// can insert a missing token (rule.memo).
 	memo := r.Memo && !r.Transient && !(g.inserts() && r.Missing)
-	m.WriteString(g.callUnit("\tp", r))
-	if memo && g.Logical && len(r.Vars) > 0 {
-		fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
+	// A threshold rule keeps the threshold policy in the method of its call, around the evaluation
+	// (thresholdFolded). An entry holds the value as the runtime holds it, as the memo does below, so
+	// only a store converts a value of a static type.
+	var fold *thresholdFold
+	if g.Core().Rules[r.ID].Policy.Threshold {
+		if memo {
+			panic("gogen: the threshold rule " + r.Name + " is memoized")
+		}
+		// The method of an invocation with captures reports its evaluation itself.
+		fold = g.thresholdFolded(r, d, g.Observability && ncaps == 0)
 	}
-	if memo && d != nil && (d.str != "" || d.static != "") {
-		g.splitDoor(r, d, iname)
-	} else if memo {
-		fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\treturn p.CallMemo(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)
-	}
-	if ncaps == 0 {
-		fmt.Fprintf(m, "\treturn %s(p)\n}\n\n", g.ruleFunc(invokeFuncs, r.ID))
-		plain(g.ruleFunc(invokeFuncs, r.ID), false)
+	// u<id>: the call. An unmemoized call of a rule without captures is plain.
+	if fold != nil && ncaps == 0 {
+		// The method of the call evaluates the rule itself.
+		plain(g.ruleFunc("u", r.ID), true, fold)
+		if merged {
+			return
+		}
 	} else {
-		fmt.Fprintf(m, "\t%s := %s\n\tv, ok := %s(p)\n\tif !ok {\n\t\t%s\n\t}\n\treturn v, ok\n}\n\n", g.saveRec(""), g.saveRecValues(""), g.ruleFunc("i", r.ID), g.restoreRec("start", "rec"))
+		name := g.ruleFunc("u", r.ID)
+		if g.Observability {
+			name = g.traceCallWrapper(r, name, g.resultType(d), false)
+		}
+		fmt.Fprintf(m, "// rule %s\nfunc %s(p *TParser) (%s, bool) {\n", r.Name, name, g.resultType(d))
+		m.WriteString(g.callUnit("\tp", r))
+		if memo && g.Logical && len(r.Vars) > 0 {
+			fmt.Fprintf(m, "\tp.KeyUnits(%s[%d])\n", g.nodeRows(), r.ID)
+		}
+		if memo && d != nil && (d.str != "" || d.static != "") {
+			g.splitDoor(r, d, iname)
+		} else if memo {
+			fmt.Fprintf(m, "\tif !p.FirstCall(%s[%d]) {\n\t\treturn p.CallMemo(%s[%d], %s)\n\t}\n", g.nodeRows(), r.ID, g.Table, r.ID, iname)
+		}
+		if ncaps == 0 {
+			fmt.Fprintf(m, "\treturn %s(p)\n}\n\n", g.ruleFunc(invokeFuncs, r.ID))
+			plain(g.ruleFunc(invokeFuncs, r.ID), false, nil)
+		} else {
+			pre, post := "", ""
+			if fold != nil {
+				pre, post = fold.pre, fold.post("ok")
+			}
+			fmt.Fprintf(m, "%s\t%s := %s\n\tv, ok := %s(p)\n\tif !ok {\n\t\t%s\n\t}\n%s\treturn v, ok\n}\n\n", pre, g.saveRec(""), g.saveRecValues(""), g.ruleFunc("i", r.ID), g.restoreRec("start", "rec"), post)
+		}
 	}
 	// i<id>: the invocation (also used by the memo).
 	if merged {
 		return // inv<id>
 	}
 	if d != nil {
-		g.flatMethod(r, d, g.ruleFunc("i", r.ID), "invoked as by invoke", false, false)
+		g.flatMethod(r, d, g.ruleFunc("i", r.ID), "invoked as by invoke", false, false, nil)
 		return
 	}
 	fmt.Fprintf(m, "// %s, invoked as by invoke\nfunc %s(p *TParser) (any, bool) {\n", r.Name, g.ruleFunc("i", r.ID))
@@ -1667,14 +1728,25 @@ func ruleShaperLit(s check.RuleShape, own bool) string {
 	return fmt.Sprintf("Shaper{Elems: %v, K: %d, Mode: %d, Tuple: %v, Shared: %v, Own: %v}", s.Elems, s.K, s.Mode, s.Tuple, s.Shared, own)
 }
 
-// plainCall writes the method r<id>, which does what invokePlain does for the rule r (a rule never
-// memoized and without captures) with a direct call of its body.
+// plainCall writes the method r<id>, which does what invokePlain does for the rule r (a rule without
+// captures that this parse does not memoize) with a direct call of its body. For a direct threshold
+// rule the method keeps the threshold policy around that (thresholdFolded).
 func (g *Generator) plainCall(r *common.Rule, body string) {
 	name := g.ruleFunc(g.plainPrefix(), r.ID)
-	if g.Observability {
+	var fold *thresholdFold
+	if g.foldsThreshold(r) {
+		// An observed parse reports the evaluation after a lookup found nothing.
+		fold = g.thresholdFolded(r, nil, g.Observability)
+		if g.Observability {
+			name = g.traceCallWrapper(r, name, g.valType(), false)
+		}
+	} else if g.Observability {
 		name = g.tracePlainWrapper(r, name, g.valType())
 	}
 	fmt.Fprintf(&g.Methods, "// %s, called as by invokePlain\nfunc %s(p *%s) (%s, bool) {\n%s", r.Name, name, g.recv(), g.valType(), g.callUnit("p", r))
+	if fold != nil {
+		g.Methods.WriteString(fold.pre)
+	}
 	g.Methods.WriteString("\t" + g.saveRec(", trail") + " := " + g.saveRecValues(", len(p.Trail)") + "\n")
 	top, rewind := g.frameMarks(r)
 	g.Methods.WriteString("\t" + top + "prevEnv, prevCut := p.Env, p.Cut\n\tp.Cut = false\n" + enterRec(r))
@@ -1686,7 +1758,11 @@ func (g *Generator) plainCall(r *common.Rule, body string) {
 		g.Methods.WriteString("\t\tv = " + g.finishCall(r, "v") + "\n")
 	}
 	g.Methods.WriteString("\t} else {\n\t\t" + g.restoreRec("start", "rec") + "\n\t}\n")
-	g.Methods.WriteString("\tp.Env = prevEnv\n" + rewind + "\treturn v, ok\n}\n\n")
+	g.Methods.WriteString("\tp.Env = prevEnv\n" + rewind)
+	if fold != nil {
+		g.Methods.WriteString(fold.post("ok"))
+	}
+	g.Methods.WriteString("\treturn v, ok\n}\n\n")
 }
 
 // finishCall returns the call that makes the value of the plain rule r of the Node library, whose body
@@ -1721,6 +1797,95 @@ func (g *Generator) ruleEnd(r *common.Rule) string {
 // (Parser.Finish): r is the start rule of ParseStream.
 func (g *Generator) streamed(r *common.Rule) bool {
 	return g.streamStart != nil && g.streamStart.Name == r.Name
+}
+
+// thresholdFold is the threshold policy folded into the method of the call of a threshold rule that
+// evaluates the rule itself: pre are the statements before the evaluation, and post returns those
+// before a return of the value v, if the success ok of the evaluation is not false.
+type thresholdFold struct {
+	pre  string
+	post func(ok string) string
+}
+
+// thresholdTest returns the test of whether the parse keeps threshold entries of the threshold rule r.
+// Only a parser that parses streams can run r as the start rule of a stream, which keeps none at its
+// top call; any other tests the kind of the parse alone.
+func (g *Generator) thresholdTest(r *common.Rule) string {
+	if g.streamStart == nil {
+		return "p.ThresholdKeeps()"
+	}
+	rows := g.tableVar()
+	if g.typed() {
+		rows = g.nodeRows()
+	}
+	return fmt.Sprintf("p.ThresholdRule(%s[%d])", rows, r.ID)
+}
+
+// foldsThreshold reports whether the method of the call of the rule r of the table being generated
+// folds the threshold policy around its evaluation: r is a direct threshold rule
+// (core.Policy.Direct).
+func (g *Generator) foldsThreshold(r *common.Rule) bool { return g.Direct(r) }
+
+// thresholdFolded returns the threshold policy of the method of the call of the direct threshold rule r,
+// which the method writes around its evaluation of the rule: the parts of the printed composition
+// threshold of the library with the evaluation in place, so the lookups, the stores and the units are
+// those of the library's call. A call at a start that the start table marks looks an entry up. The
+// expectations of the evaluation are isolated from the start (ThresholdEnter); an evaluation that was
+// long stores its result (ThresholdStore), and one that was not ends the isolation (ThresholdLeave),
+// which changes nothing where the mark shares the record: the method itself restores what a failure
+// left. A parse that keeps no threshold entries runs past both parts, as the call of a rule that is
+// not memoized. d describes the value of a rule whose body is inlined, and is nil for any other: a value
+// that is not in the type of the runtime is converted at a hit and at a store as the memo door does it
+// (heldValue, heldCell), so only a store makes the match cell of offsets; with evaluated the statements
+// report the evaluation to an observed parse.
+func (g *Generator) thresholdFolded(r *common.Rule, d *flatRule, evaluated bool) *thresholdFold {
+	row := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
+	rule := row
+	if g.typed() {
+		rule = fmt.Sprintf("%s[%d]", g.nodeRows(), r.ID)
+	}
+	hit, held, cell := "return v, ok", "v", ""
+	static := d != nil && (d.static != "" || d.str != "")
+	if static {
+		var zero, value string
+		zero, value, held = g.heldValue(r, d)
+		hit, cell = "if !ok {\nreturn "+zero+", false\n}\nreturn "+value+", true", g.heldCell(d)
+	}
+	observe := ""
+	if evaluated {
+		observe = "p.Observation.Evaluated()\n"
+	}
+	pre := fmt.Sprintf(`	var thrMark ExpMark
+	thrStart, thrRec := p.Pos, len(p.Recovered)
+	thr := %[1]s
+	if thr {
+		if p.ThresholdMarked(thrStart) {
+			if v, ok, hit := p.ThresholdHit(%[2]s); hit {
+				%[3]s
+			}
+		}
+		thrMark = p.ThresholdEnter(%[4]s, thrStart)
+	}
+%[5]s`, g.thresholdTest(r), row, hit, rule, observe)
+	post := func(ok string) string {
+		// The value of a failed evaluation is nil in an entry, not a nil pointer in an interface.
+		store := func(v, ok string) string {
+			return fmt.Sprintf("p.ThresholdStore(%s, thrStart, thrRec, thrMark, %s, %s)\n", row, v, ok)
+		}
+		stored := ""
+		switch {
+		case ok == "false":
+			stored = store("nil", "false")
+		case !static:
+			stored = store("v", ok)
+		case ok == "true":
+			stored = cell + store(held, "true")
+		default:
+			stored = "if ok {\n" + cell + store(held, "true") + "} else {\n" + store("nil", "false") + "}\n"
+		}
+		return fmt.Sprintf("\tif thr {\n\t\tif p.ThresholdLong() {\n%s\t\t} else if !thrMark.Shared() {\n\t\t\tp.ThresholdLeave(thrStart, thrRec, thrMark, %s)\n\t\t}\n\t}\n", stored, ok)
+	}
+	return &thresholdFold{pre: pre, post: post}
 }
 
 // enterRec returns the statement that counts the entry of the rule r against the nesting limit: only
@@ -1998,7 +2163,9 @@ func (g *Generator) ruleCall(r *common.Rule, min int) string {
 	wrapper := g.callWrapper(g.Table, r)
 	g.checkCall(r, wrapper)
 	switch {
-	case wrapper && g.Plain(r):
+	case wrapper && (g.Plain(r) || g.Direct(r) && !g.typed()):
+		// The method of a direct threshold rule keeps the threshold policy around what the
+		// method of a plain rule does (thresholdFolded).
 		// Never memoized and without captures: call does nothing but invokePlain, which a
 		// method of its own does with a direct call of the body (see plainCalls).
 		if g.plainCalled == nil {
@@ -2015,7 +2182,12 @@ func (g *Generator) ruleCall(r *common.Rule, min int) string {
 	case g.Plain(r):
 		return fmt.Sprintf("p.InvokePlain(%s[%d], %d)", g.tableVar(), r.ID, min)
 	}
-	return fmt.Sprintf("p.Call(%s[%d], %d)", g.tableVar(), r.ID, min)
+	name := "Call"
+	if g.Core().Rules[r.ID].Policy.Threshold {
+		// Only the calls of threshold rules test the threshold policy.
+		name = "ThresholdCall"
+	}
+	return fmt.Sprintf("p.%s(%s[%d], %d)", name, g.tableVar(), r.ID, min)
 }
 
 // atEnd and atLineStart name the library methods that test the anchors.

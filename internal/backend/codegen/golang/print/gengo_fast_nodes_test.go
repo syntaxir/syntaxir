@@ -41,7 +41,7 @@ func fastNodesCases(t *testing.T) []fastTierCase {
 	}
 	cases := []fastTierCase{fastNodesCaptures("captures"), fastNodesSites("sites"), {name: "sites with a literal U+FFFD", src: fastTierGrammar}}
 	cases = append(cases, fastNodesNested()...)
-	cases = append(cases, fastNodesRuns("runs"), fastNodesActions("actions"), fastNodesFailed("failed calls"))
+	cases = append(cases, fastNodesRuns("runs"), fastNodesActions("actions"), fastNodesFailed("failed calls"), fastNodesThreshold("thresholds"))
 	for _, c := range codegentest.FastTierCases() {
 		cases = append(cases, fastTierCase{name: c.Name, src: c.Src, inputs: c.Inputs})
 	}
@@ -141,6 +141,12 @@ rule p = "a" "b"
 `, inputs: []string{"", "éax", "ax", "éab1", "ab2éab3", "éab4", "éaxéab2éay", "abc", "é"}}
 }
 
+// fastNodesThreshold returns the case name of the grammar of threshold rules of the fast tier of Recognize.
+func fastNodesThreshold(name string) fastTierCase {
+	c := codegentest.ThresholdFastCase()
+	return fastTierCase{name: name, fast: true, src: c.Src, inputs: c.Inputs}
+}
+
 // fastNodesNested returns the grammars whose captures lie in a captured choice or optional operand, which an action of
 // the rule or a caller reads through the node of the capture.
 func fastNodesNested() []fastTierCase {
@@ -173,9 +179,9 @@ func TestFastNodesMutants(t *testing.T) {
 	var cases []fastTierCase
 	for _, name := range print.FastNodeLowerings() {
 		sites, captures := fastNodesSites(name), fastNodesCaptures(name)
-		runs, actions := fastNodesRuns(name), fastNodesActions(name)
-		sites.mutant, captures.mutant, runs.mutant, actions.mutant = name, name, name, name
-		cases = append(cases, sites, captures, runs, actions)
+		runs, actions, thresholds := fastNodesRuns(name), fastNodesActions(name), fastNodesThreshold(name)
+		sites.mutant, captures.mutant, runs.mutant, actions.mutant, thresholds.mutant = name, name, name, name, name
+		cases = append(cases, sites, captures, runs, actions, thresholds)
 	}
 	failed := runFastNodes(t, cases)
 	for _, name := range print.FastNodeLowerings() {
