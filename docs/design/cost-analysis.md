@@ -54,34 +54,43 @@ it has premises, and the steps before and after it have a different standing.
 | The conditions and the premises on records give the two bounds on the cost | Proved |
 | The compute units of the parse have a bound of the same form | Proved for a parse that is not a stream; for a stream the total length of the texts it takes is added |
 | The parsers keep the records that the proof needs of repetitions | Proved from the rules of the specification, for parses without missing-token insertion; that each backend follows the rules is checked by conformance tests |
-| The parsers store the results of long evaluations of **threshold rules** | An assumption that no parser meets yet |
+| The parsers store the results of long evaluations of **threshold rules** | Required by the specification of every parser, outside a Document and missing-token insertion, and checked by conformance tests; a Document is an exception, described below |
 | The classifier reports the two classes only when the conditions hold | Checked by tests, which measure random grammars and controls; not proved |
 | The time of a parse is in proportion to its cost, and its memory to its cost plus the input | Required by the specification of every backend, outside a Document and missing-token insertion, the time in expectation, times the [search factor](../../spec/runtime/parsing.md#searches-by-hash) and apart from the walks to [replaced entries](../../spec/runtime/parsing.md#replaced-entries); the proof that the lowering meets the requirement is pending |
 
 **Threshold rules.** These are rules that call no rule, have a scan without an upper bound, and are not covered by the
-records of repetitions, for example because of an action, a predicate or a variable; an Operators Rule without calls is
-one. When the start rule reaches no such rule, other than the scan-only rules that the specification exempts, the
-promises hold in full. When it reaches one, they hold for the cost apart from the evaluations of these rules, and no
-bound of those evaluations together is promised. The classification does not tell the two cases apart.
-[Classification](../../spec/runtime/parsing.md#classification) has the definition.
+records of repetitions, for example because of an action or a predicate on the text of a capture; an Operators Rule
+without calls is one. A parser stores the result of an evaluation of such a rule that goes far, 16 position units or
+more, as a [threshold entry](../../spec/runtime/parsing.md#threshold-entries), and a later call at the same position,
+with the same values of the variables that the rule reads, takes it. With these entries the promises cover the rules
+too.
+
+A Document keeps no such entries. It stores every result of these rules, but it can miss one, for example when two
+bindings gave a variable equal strings. When the start rule reaches no threshold rule, other than the scan-only rules
+that the specification exempts, and no covered rule that reads a variable, the promises hold for a Document in full.
+When it reaches one, they hold for the cost apart from the evaluations of these rules, and no bound of those evaluations
+together is promised. The classification does not tell the two cases apart.
+[Classification](../../spec/runtime/parsing.md#classification) has the details.
 
 **Compute units.** The bound is about logical events that the specification lists, so it is the same number on every
 backend, and a [compute limit](../../spec/runtime/parsing.md#cancellation-and-compute-limits) counts the same events. A
 grammar of the class linear also gets a **budget**, the bound with constants that the classifier derives from the
 grammar. The proof gives the form of the bound; the constants themselves are checked by tests, and
-[record 079](records/079-derived-compute-budget.md) has their derivation. The budget is reported and never applied.
+[record 079](records/079-derived-compute-budget.md) has their derivation. The constants are too small for one kind of
+parse: they do not count the walks below the hot span that later calls of a leaf rule at one position repeat. The bound
+on the class holds there, and the budget does not. The budget is reported and never applied.
 
 **Kinds of parses.**
 
 - *Whole input*: the bounds hold as stated.
 - *Streams*: a text costs its length there, so the total length of the texts is added to both bounds.
-- *Documents*: after any sequence of edits, the compute units of a parse have the same bound. A Document also does work
-  that no unit counts, such as applying edits to stored results, searching the results that earlier parses left and
-  moving values. The proof bounds that work only in terms of what the Document retains, and only for the engine and
-  generated Go parsers and for grammars whose start rule reaches no threshold rule other than the scan-only rules. A
-  generated TypeScript parser also copies every value that it reuses at another position, and its `parseValue`
-  converts the whole result after each parse. That a parse after edits costs
-  at most a constant factor more than a fresh parse is a
+- *Documents*: after any sequence of edits, the compute units of a parse have the same bound, with the exception for
+  the rules above. A Document also does work that no unit counts, such as applying edits to stored results, searching
+  the results that earlier parses left and moving values. The proof bounds that work only for the engine and generated
+  Go parsers, and only in terms of what the Document retains and, where the start rule reaches a threshold rule other
+  than the scan-only rules or a covered rule that reads a variable, of the steps that the parse makes. A generated
+  TypeScript parser also copies every value that it reuses at another position, and its `parseValue` converts the whole
+  result after each parse. That a parse after edits costs at most a constant factor more than a fresh parse is a
   [target](../../spec/runtime/documents.md#bound-of-a-document-parse), not a result: [Document Reparse
   Cost](../../spec/proofs/document-reparse.md) derives it, for the engine and generated Go parsers, from assumptions
   that are still open, and shows by a counterexample that one of them fails where another does not hold.
@@ -316,10 +325,10 @@ Cost](../cookbook/linear-rewrites.md) has a grammar for each cause, its rewrite,
   The slow input that a witness describes may not exist.
 - **Unknown grammars.** Large grammars often are unknown: of the ready-made parsers, only JSON is classified linear. A
   grammar of the class unknown can be linear.
-- **Two linear cases in one class.** The report does not say whether a grammar reaches a threshold rule, on which the
-  promise depends.
-- **Predicted, not measured.** The constants are not part of the class. A budget is an upper bound that a parse usually
-  stays far below.
+- **Two linear cases in one class.** The report does not say whether a grammar reaches a threshold rule, or a covered
+  rule that reads a variable, on which the promise for a Document depends.
+- **Predicted, not measured.** The constants are not part of the class. A parse usually stays far below its budget,
+  but one that repeats short walks of a leaf rule can pass it (see [Compute units](#what-is-proved)).
 
 The [compute limit](../../spec/runtime/parsing.md#default-limits), on by default, bounds a parse whatever its class.
 

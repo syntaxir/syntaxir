@@ -18,10 +18,21 @@ before `rec.since`), with a check. It makes none of the charges of `budget`: kee
 Document's own work count nothing. The loops of an Operators Rule check the counter at each back-edge, and
 `streamEmit` checks it before it delivers an element and before it commits.
 
+A call of a threshold rule, in a parse that keeps threshold entries (`rule.threshold`), follows the
+[threshold policy](../runtime/parsing.md#evaluations-of-rules) instead: it looks its key up only where the start
+table marks the position (`thr.marked`), isolates its expectations at every call, and stores its result only if the
+evaluation was long (`thr.long`), marking its start (`thr.mark`). It counts the key of the rule where it looks it up
+and where it stores, and nowhere else.
+
+A call tests `rule.threshold` only where its rule can be a threshold rule: `thresholdCall` and `engineThresholdCall`
+are the calls of the threshold rules, and of the callers that do not know their rule, such as the entry of a parse.
+`call` and `engineCall`, the calls of every other rule, test nothing of the policy.
+
 | Declaration | Meaning |
 |:--|:--|
 | `func firstCall(r Rule) bool` | Records a call of the memoized rule r at the position and reports whether its memoization is deferred, so that the call is not memoized: in a parse that defers memoization (seen.defers), for a rule with a seen index (rule.seen), as seen.first decides. A result is reused only when a rule is called again at a position, which is rare, so deferring memoization to the second call saves a memo entry for each position where the rule is called once, and evaluates the body of a rule at most twice per position, binding level and combination of variable values. |
 | `func call(r Rule, min int) (Value, bool) [document, observe, missing, typed, budget, units]` | Calls rule r at binding level min: unmemoized while its memoization is deferred, and otherwise through the memo and the dependency memo of left-recursion contexts, growing the seed of a left-recursion leader. A node call that is also the entry of Document parses first hands a Document parse and an observed parse to its tracked path (tracked). |
+| `func thresholdCall(r Rule, min int) (Value, bool) [document, observe, typed, budget, units]` | Calls rule r at binding level min where r is a threshold rule or the caller does not know that it is none: under the threshold policy if the parse keeps threshold entries of r (rule.threshold), and as call does otherwise. |
 | `func callMemo(r Rule, inv Body) (Value, bool) [document, observe, missing, typed, units]` | The memoized part of a rule call, for the rule r at binding level 0 invoked by inv: the rule is called at the position again, or its memoization is no longer deferred. |
 | `func memoBegin(r Rule, st CallState) (Value, bool, bool) [document, observe, missing, typed, units]` | Begins the memoized part of a call of rule r at binding level 0, which is not a leader, in a parse that reads no Document: it returns hit set with a result that the call reuses, and otherwise saves in st what memoEnd needs. Together with memoEnd it is callMemo split around the body, which a generated call of a lowered rule runs between them. |
 | `func memoEnd(r Rule, st CallState, v Value, ok bool) (Value, bool) [document, observe, missing, typed, units]` | Ends the memoized part of the call of rule r whose state memoBegin saved in st, with the value v and success ok of its body: it records the result where its dependencies send it, and restores the state from before the call, as callMemo does after it runs the body. |
@@ -29,6 +40,8 @@ Document's own work count nothing. The loops of an Operators Rule check the coun
 | `func fastStore(r Rule, start int, ok bool) [units]` | Stores the outcome ok of the evaluation of the body of rule r from start, for which fastLookup asked a store, as call stores it. The position is the end of a match. For a failure it may be any position from start on, which the entry does not keep (`memo.end`). |
 | `func fastLookupValue(r Rule) (Value, int) [units]` | fastLookup for a table that builds values: a call that the memo answers with a match also returns the value that the memo holds for it. |
 | `func fastStoreValue(r Rule, start int, v Value, ok bool) [units]` | fastStore for a call that made the value v, which it stores with the outcome. |
+| `func fastThreshold(r Rule, start int, ok bool) [units]` | fastStore for a long evaluation of the threshold rule r, whose result it stores as a threshold entry, as threshold does, and marks its start in the start table. The generated code asks fastLookup for such an entry only at a start that the start table marks. |
+| `func fastThresholdValue(r Rule, start int, v Value, ok bool) [units]` | fastThreshold for a call that made the value v, which it stores with the outcome. |
 | `func grow(r Rule, min int) (Value, bool) [typed, missing, units]` | Grows the seed of a left-recursive leader from a failure: it evaluates the body again while the match gets longer, and returns the last longer result. A growth in a context takes its steps through the context, which may give them without evaluating the body. Outside a context, the form specialized for missing also drops the tokens that each adopted step inserted. |
 | `func observed(r Rule, min int) (Value, bool) [document, observe, typed]` | A rule call in an observed parse: it reports the call to the observation, with how far it examined the input, which an observed parse tracks (doc.tracking), around the call without observation: the typed call, which observes nothing itself, or the node call of the tracked path without observation. |
 | `func observedPlain(r Rule, min int) (Value, bool) [document, observe]` | The plain invocation of a rule in an observed parse: it reports the invocation to the observation as observed reports a call. |
@@ -37,9 +50,16 @@ Document's own work count nothing. The loops of an Operators Rule check the coun
 | `func unmemoized(r Rule, min int) (Value, bool) [missing]` | Calls rule r at binding level min without memo bookkeeping, as call does while the rule's memoization is deferred: its expectations need no isolation, and a failure restores the position and the recovered errors. |
 | `func memoized(r Rule, min int) (Value, bool) [document, observe, missing, budget, units]` | Calls rule r at binding level min through the memo, as call does once the rule's memoization is no longer deferred, with the observation of a reuse and, in a Document parse, the bookkeeping of how far each call examined the input. |
 | `func document(r Rule, min int) (Value, bool) [document, budget, units]` | A rule call in a Document parse, which memoizes the rules that the Document reuses and records the input each call examined. The enclosing call's examined input is restored however the call ends, an interruption included, so that a parse after it starts from the state it would start from otherwise. |
+| `func threshold(r Rule, min int) (Value, bool) [document, observe, typed, budget, units]` | Calls the threshold rule r at binding level min in a parse that keeps threshold entries (rule.threshold): it reuses the entry stored for the call if the start table marks the position, and otherwise evaluates the body with the expectations of the call isolated and stores the result only if the evaluation was long. The caller has counted the unit of the call. |
+| `func thresholdHit(r Rule) (Value, bool, bool) [document, observe, typed, budget, units]` | The first part of threshold at binding level 0 for a generated call that evaluates the body of the rule r itself, at a position that the start table marks: it returns hit set with the result of the entry that the call reuses, and hit clear if the call evaluates. |
+| `func thresholdStore(r Rule, start int, rec int, m ExpMark, v Value, ok bool) [document, observe, typed, budget, units]` | The last part of threshold at binding level 0 for a generated call that evaluated the body of the rule r itself from start, with the value v and success ok: rec is the mark of the recovered errors and m the isolation of the expectations from before the evaluation. A failure leaves the position and the recovered errors as they were at start; it stores the result if the evaluation was long and ends the isolation. |
+| `func thresholdLeave(start int, rec int, m ExpMark, ok bool) [document, observe, typed, budget, units]` | thresholdStore for an evaluation that was not long (thr.long), which stores nothing: a generated call tests thr.long itself and so passes a value only to a store. |
 | `func callBegin(r Rule, min int, st CallState) (Value, bool, bool) [document, observe, missing, budget, units]` | Begins a memoized call of rule r at binding level min, with the engine's bookkeeping of the input each call examines: it returns hit set with a result that the call reuses, and otherwise saves in st what the end of the call needs. |
 | `func callEnd(r Rule, st CallState, v Value, ok bool) (Value, bool) [document, observe, missing, budget, units]` | Ends the memoized call of rule r whose state its begin saved in st with the value v and success ok of its body, or of the growth of a leader: it records the result where its dependencies send it, and restores the state from before the call. |
+| `func thresholdBegin(r Rule, min int, st CallState) (Value, bool, bool) [document, observe, missing, budget, units]` | Begins a call of the threshold rule r at binding level min in a parse that keeps threshold entries (rule.threshold), as callBegin begins a memoized call: it returns hit set with the entry that the call reuses, which it looks up only where the start table marks the position, and otherwise saves in st what the end of the call needs. |
+| `func thresholdEnd(r Rule, st CallState, v Value, ok bool) (Value, bool) [document, observe, missing, budget, units]` | Ends the call of the threshold rule r whose state its begin saved in st with the value v and success ok of its body: it stores the result only if the evaluation was long, marks its start in the start table, and restores the state from before the call. |
 | `func engineCall(r Rule, min int) (Value, bool) [document, observe, missing, budget, units]` | Calls rule r at binding level min in the engine: unmemoized while its memoization is deferred, and otherwise between the begin and the end of the split call protocol, growing the seed of a left-recursion leader. A parse that reads a Document makes the call of `engineCallDoc` instead, which is decided by one test of a field that the parse sets once. |
+| `func engineThresholdCall(r Rule, min int) (Value, bool) [document, observe, missing, budget, units]` | Calls rule r at binding level min in the engine where r is a threshold rule or the caller does not know that it is none: between thresholdBegin and thresholdEnd if the parse keeps threshold entries of r (rule.threshold), and as engineCall does otherwise. |
 | `func engineCallDoc(r Rule, min int) (Value, bool) [document, observe, missing, budget, units]` | `engineCall` for a parse that reads a Document. Under the default limit, what a parse from scratch does not do is Document work and leaves the count against the limit: the memo protocol (its deferral, the begin and the end of the call) of a rule that a parse from scratch does not memoize. |
 | `func body(r Rule, min int) (Value, bool) [document, missing, budget, units]` | A rule call on the tracked path without observation: the Document call in a Document parse, and otherwise the unmemoized call while the rule's memoization is deferred and the memoized call after. |
 | `func tracked(r Rule, min int) (Value, bool) [document, observe]` | A rule call in an observed or Document parse: the observed call in an observed parse, and otherwise the call without observation. |
@@ -188,7 +208,16 @@ row includes what its backends print into packages of their own.
 | fastStore | `[units]` |  |  |  |
 | fastLookupValue | `[units]` |  |  |  |
 | fastStoreValue | `[units]` |  |  |  |
+| fastThreshold | `[units]` |  |  |  |
+| fastThresholdValue | `[units]` |  |  |  |
 | grow | `[missing, units]` | `[missing, typed, units]` | `[missing, units]` | `[missing, units]` |
+| thresholdCall | `[document, observe, units]` | `[document, observe, typed, units]` |  | `[units]` |
+| threshold | `[document, observe, units]` | `[document, observe, typed, units]` |  | `[units]` `[document, observe, units]` |
+| thresholdHit | `[document, observe, units]` | `[document, observe, typed, units]` |  |  |
+| thresholdStore | `[document, observe, units]` | `[document, observe, typed, units]` |  |  |
+| thresholdLeave | `[document, observe, units]` |  |  |  |
+| thresholdBegin |  |  | `[document, missing, units]` |  |
+| thresholdEnd |  |  | `[document, missing, units]` |  |
 | invoke |  |  |  | `[]` |
 | invokePlain |  |  |  | `[missing]` |
 | observed | `[document, observe]` | `[observe, typed]` |  |  |
@@ -200,6 +229,7 @@ row includes what its backends print into packages of their own.
 | callEnd |  |  | `[document, missing, units]` |  |
 | engineCallDoc |  |  | `[document, missing, units]` |  |
 | engineCall |  |  | `[document, missing, units]` |  |
+| engineThresholdCall |  |  | `[document, missing, units]` |  |
 | body | `[document, missing, units]` |  |  |  |
 | tracked | `[document, observe]` |  |  |  |
 | streamCommit | `[stream]` |  | `[stream]` | `[stream]` |

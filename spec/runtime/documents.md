@@ -462,7 +462,9 @@ every entry and run ([Edits](#edits)).
 [Evaluations of Rules](parsing.md#evaluations-of-rules), except that it also
 memoizes the rules that the first exception there leaves unmemoized in an
 ordinary parse (the transient rules); since a leader is memoized in every
-case, no leader is memoized only by a Document. The key of a transient rule
+case, no leader is memoized only by a Document. A Document memoizes the
+[threshold rules](parsing.md#threshold-entries) at every call with them, and
+keeps no threshold entry and no start table. The key of a transient rule
 holds, for each string variable that the rule reads, the assignment that bound
 its value: each assignment of a string that changes the variable is one of its
 own over the life of the Document, and backtracking restores the assignments of
@@ -839,27 +841,27 @@ Then, for a constant c:
    at most c · (U₀ + D + J) in a parse with missing-token insertion, whose
    errors the specification does not bound by the cost
    ([Cost](parsing.md#cost)) (not implemented).
-3. **Work after edits.** The work of P is at most c · (U + R + D + J)
-   (not implemented). R is at most U₀ where the parse from scratch evaluates
-   each iteration that P reuses, or copies it as a suffix copy of a run site,
-   which counts one unit for each element ([Cost](parsing.md#cost)); where a
-   record of its own lets the parse from scratch take an iteration in another
-   way, this is not proved, and it fails for some grammars without linear cost
-   ([Classification](parsing.md#classification)). In a parse without missing-token
-   insertion, D is at most c · U₀, since the parse from scratch lists the same
-   errors and an outcome reports at most a constant times the input that its
-   parse matched; with insertion the specification gives no such bound. What P
-   evaluates again follows from the edits and the examined ranges
+3. **Work after edits.** The work of P is at most c · (U + R + D + J) (not
+   implemented). R is at most U₀ where the parse from scratch evaluates each
+   iteration that P reuses, or copies it as a suffix copy of a run site, which
+   counts one unit for each element ([Cost](parsing.md#cost)); where a record of
+   its own or a threshold entry lets the parse from scratch take an iteration in
+   another way, this is not proved, and it fails for some grammars without
+   linear cost ([Classification](parsing.md#classification)). In a parse without
+   missing-token insertion, D is at most c · U₀, since the parse from scratch
+   lists the same errors and an outcome reports at most a constant times the
+   input that its parse matched; with insertion the specification gives no such
+   bound. What P evaluates again follows from the edits and the examined ranges
    ([Reuse Model](#reuse-model)): P evaluates a call again only where no kept
-   entry answers it, and an edit of [a, b) keeps an entry only when its
-   examined range ends at or before a, or starts at or after b and its
-   evaluation is position-free. So after one edit P evaluates again, among
-   others, the calls whose examined ranges overlap the replaced range or, for
-   an insertion, cover the slots on both sides of it, the calls at positions
-   inside the replaced range, the calls after the edit whose results read
-   positions or hold recovered errors, which are dropped even when the edit
-   does not change the length of the text, the calls that no earlier parse
-   made, and those whose entries lag.
+   entry answers it, and an edit of [a, b) keeps an entry only when its examined
+   range ends at or before a, or starts at or after b and its evaluation is
+   position-free. So after one edit P evaluates again, among others, the calls
+   whose examined ranges overlap the replaced range or, for an insertion, cover
+   the slots on both sides of it, the calls at positions inside the replaced
+   range, the calls after the edit whose results read positions or hold
+   recovered errors, which are dropped even when the edit does not change the
+   length of the text, the calls that no earlier parse made, and those whose
+   entries lag.
 
 Item 3 bounds the work by U, R, D and J; a reparse after a local edit is fast
 only if these stay small, and the Reuse Model and the model of values decide

@@ -100,7 +100,10 @@ two growing results. Where $G$ has no left recursion there is no context, so
 $V^\circ$ is the parse of $V$ and $C^\circ_V$ is $C_V$. Where it has, $V^\circ$
 can cost more than the parse of $V$, which may answer in contexts, and no
 backend makes it; the Linear Cost theorem bounds it all the same, since that
-theorem holds whatever a parse answers in contexts.
+theorem holds whatever a parse answers in contexts. The $K_R$ and the $L$ of that
+bound are those of $V^\circ$, here and in what follows. For a parse of a Document they can be
+larger than its own, since $V^\circ$ makes walks that a carried entry answers; in
+the class Linear they are constants.
 
 ## Rewrites That Change Values
 
@@ -622,10 +625,12 @@ $(L + 1) N_G$, where $N_G$ is the
 number of the calls of leaf rules that the parse of $G$ makes. This rests
 on no hypothesis of the [Open Steps](linear-cost.md#open-steps) of that proof. For
 the scan-only rules it needs (R4) and not (R4′). For the covered rules it needs
-(R4′), which the records of their sites give. For the threshold rules that are
-not scan-only it needs (R4′), which that proof derives from threshold entries
-that no implementation keeps, so for them the lemma covers the parses of no
-implementation. It asks this of a recognition as of a parse that builds values.
+(R4′), which the records of their sites give, but for a
+[keyed covered rule](linear-cost.md#setting) in a Document, which is read as a threshold
+rule there. For the threshold rules that are
+not scan-only it needs (R4′), which that proof derives from the threshold entries
+of [Threshold Entries](../runtime/parsing.md#threshold-entries), which it
+assumes in a Document, where no implementation keeps them. It asks this of a recognition as of a parse that builds values.
 For the threshold rules that are not scan-only, records alone are shown to give
 (R4′) in the parses without values that *Values and (R4′)* in that
 [Setting](linear-cost.md#setting) names, and the lemma claims nothing of a
@@ -650,7 +655,9 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
    most a constant number more for each walk or call that a record or an entry
    answers, for each iteration that a record answers and for each that it
    evaluates, so the same comparison holds of
-   the steps outside those values. So
+   the steps outside those values. (R4′) leaves out the work on the keys of the walks, at
+   most a constant times $L + 1$ for each step by (R3′). In the evaluations that cost more
+   it is counted in 4. So, apart from it,
    $$S^R_G \le c (L + 1) \cdot N_G + c \sum_{(\rho, s) \in T} F_G(\rho, s).$$
 2. *The starts are those of the view.* By Lemma 4, each $(\rho, s) \in T$ is the
    key of a call of $\rho$ that the reference parse of $V$ evaluates. At one
@@ -689,7 +696,10 @@ $S^R_G$ leaves out, and $F_V(\rho, s)$ the same of the body of $\rho$ in $V$.
    parse of $V$ that keeps no records and no threshold entries: that lemma needs
    neither, that parse evaluates the call of $\rho$ from each start in $T$, and
    evaluations from distinct starts are distinct. So the sum is at most
-   a constant times $K (L + 1) \hat{n}$.
+   a constant times $K (L + 1) \hat{n}$. The activations and the starts are counted here
+   without the factor $L + 1$, so the steps of these evaluations number at most a constant
+   times $K \hat{n}$, and the work on the keys of their walks costs at most a constant times
+   $K (L + 1) \hat{n}$ too.
 
 The constants depend only on $G$, which proves the claim. $\square$
 
@@ -871,11 +881,17 @@ parse, whatever it answers in contexts of growths (*Reuse in a context* in its
 Lemma 5), so they bound $C^\circ_V - S^\circ_V$; they do not bound $S^\circ_V$, which counts the walks of
 the leaf rules without records and entries. Let $S^R_P$ be the cost of the
 evaluations of the leaf rules as $P$ makes them, less the same values and walk
-cost as $S^R_G$. [Lemma 5](#lemma-5-leaf-rules) bounds it, apart from the
+cost as $S^R_G$. [Lemma 5](#lemma-5-leaf-rules) bounds the part of it that the evaluations of
+the scan-only rules and the covered rules make, apart from the
 iterations that $P$ reuses from records: its proof reads (R4) and (R4′), which
 hold of all these evaluations of $P$, those that resume a repetition included, by
 1 of *Resumed repetitions in a rule that calls no rule* in the
-[Setting](linear-cost.md#setting) of Linear Cost, and the calls of $P$ have the
+[Setting](linear-cost.md#setting) of Linear Cost, for the covered rules that read no
+variable. For the keyed covered rules and the threshold rules that are not
+scan-only it bounds the evaluations of a parse with the threshold entries that this
+Setting assumes, and no bound of those that $P$ makes without them is claimed
+(*Documents without the entries* after the
+[theorem](linear-cost.md#theorem-linear-cost) there). In both cases the calls of $P$ have the
 keys of calls of the reference parse, as above. The iterations of the records
 that $P$ reuses whole cost nothing (3 there). For those that it reuses across an
 edit, let $\sigma$ be a repetition of a leaf rule $\rho$. By the proof of that
@@ -889,15 +905,15 @@ number at most $F_G(\rho, s)$ for all the $\sigma$ of $\rho$ together, and as ma
 for its twin. In all they number at most $2 \sum_{(\rho, s) \in T} F_G(\rho, s)$, which
 3 and 4 of the proof of Lemma 5 bound.
 
-$D$ is Document work, and it charges no unit: a call of a rule that only a
-Document memoizes pays its unit and no key, and its lookups and stores charge
-nothing ([Lemma 12](linear-cost.md#lemma-12-document-units), *The units that
-the default budget counts*). Each such lookup belongs to a call that $C'_P - D$
-counts and compares the string variables of its key by the assignments that
-bound their values, at a constant for each variable, and a key has at most the variables of $G$, so
-the comparisons of $D$ with the first 32 entries of a chain are at most a constant of $G$ for each
-unit of $C'_P - D$. The rest of the work of $D$ and the other Document units are those of Lemma 12, which
-bounds them in terms of the parse itself; this proof adds nothing to them. $\square$
+$D$ is Document work, and it charges no unit: a call of a rule that only a Document memoizes pays
+its unit and no key, and its lookups and stores charge nothing ([Lemma
+12](linear-cost.md#lemma-12-document-units), *The units that a limit counts*). Each such lookup
+belongs to a call that $C'_P - D$ counts and compares the string variables of its key by the
+assignments that bound their values, at a constant for each variable, and a key has at most the
+variables of $G$, so the comparisons of $D$ with the first 32 entries of a chain are at most a
+constant of $G$ for each unit of $C'_P - D$. The rest of the work of $D$ and the other Document
+units are those of Lemma 12, which bounds them in terms of the parse itself; this proof adds nothing
+to them. $\square$
 
 ## Measured Controls
 

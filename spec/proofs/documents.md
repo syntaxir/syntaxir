@@ -816,7 +816,7 @@ the entries of two positions, unless one of the following holds:
    $\varepsilon$ is then out of reach
    ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 
-So the calls that $P$ evaluates are the calls whose key no earlier completed
+So the calls that $P$ evaluates are among the calls whose key no earlier completed
 parse since the last drop of the memo stored, the calls made in contexts of
 growths that the memo does not answer there, and the calls whose entries fall
 under 1, 2 or 3. A call that the memo answers counts one unit and its key if an
@@ -1073,7 +1073,12 @@ most three for each examination, which the events above bound.
 *Diagnostics and texts.* Publishing the recovered errors copies each error, its
 expected items and its messages; an error lists each expected item and each
 message at most once ([Syntax Errors](../runtime/parsing.md#syntax-errors)), so
-the copies come to at most $c \cdot D$. Making texts constant takes $J$ by (W3).
+the copies come to at most $c \cdot D$. Some stores of a
+Document take the recovered errors of the result without counting a unit
+([Compute Units](../runtime/parsing.md#compute-units)). By
+[Lemma 14 of the linear cost proof](linear-cost.md#lemma-14-shared-recovered-errors) all the takes
+of $P$ come to at most the errors recorded, the lists recorded and the takes, each of which belongs
+to an event, so to at most $c \cdot U$. Making texts constant takes $J$ by (W3).
 
 *Slots.* The work on the slots is $X_{\text{slots}}$.
 
@@ -1231,37 +1236,35 @@ named by the item of
 [Bound of a Document Parse](../runtime/documents.md#bound-of-a-document-parse)
 that needs it.
 
-- **Item 1, $U \le U_0$.** It is false for some grammars: in the
-  [example below](#example-a-lookahead-before-a-call) $U$ is nearly twice $U_0$.
-  It is open for which grammars it holds, and no bound on $U / U_0$ is shown
-  here. Lemma 5 shows which calls $P$ evaluates again, and each call that a kept entry answers counts at most what
-  its evaluation counts. But how often $P$ evaluates a call also depends on
-  state that $P$ builds during the parse and that differs from that of the
-  parse from scratch: the entries that it stores, the records of run sites and
-  scan sites, which a site keeps only once its walks in the same parse have
-  turned it hot ([Run Sites](../runtime/parsing.md#run-sites)), and the results
-  kept in contexts of growths, which a Document compares together with their
-  examined ranges ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)).
-  A walk inside a call that a kept entry answers in $P$ does not count toward
-  turning its site hot, so a later walk of that site may be evaluated in $P$
-  where the parse from scratch takes a record, though the walk that $P$ skipped
-  counted at least as much in the parse from scratch where the two walks start
-  at one position. A result that $P$ makes inside a lookahead answers no call
-  outside one, which is what the example uses. A proof needs
-  a simulation of the parse from scratch by $P$ that bounds these effects, or
-  rules of the specification that exclude them. So does one for the first parse
-  of a Document. It stores every evaluation and memoizes the transient
-  rules, where the ordinary parse defers the first memoization of a rule at a
-  position ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)),
-  which makes it count less, but it also compares the growing results of left
-  recursion with their examined ranges, which can make it reuse less, and its
-  store of a first evaluation takes the recovered errors at a unit for each
-  entry, where the ordinary parse may make no store, so it can count more.
-- **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch
-  evaluates each iteration that $P$ reuses or copies it as a suffix copy; where
-  a record of its own lets the parse from scratch take an iteration in another
-  way, it is not shown, and it fails without the conditions for linear cost
-  ([Counterexample of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).
+- **Item 1, $U \le U_0$.** It is false for some grammars: in the [example
+  below](#example-a-lookahead-before-a-call) $U$ is nearly twice $U_0$. It is open for which
+  grammars it holds, and no bound on $U / U_0$ is shown here. Lemma 5 shows which calls $P$
+  evaluates again, and each call that a kept entry answers counts at most what its evaluation
+  counts. But how often $P$ evaluates a call also depends on state that $P$ builds during the parse
+  and that differs from that of the parse from scratch: the entries that it stores, the records of
+  run sites and scan sites, which a site keeps only once its walks in the same parse have turned it
+  hot ([Run Sites](../runtime/parsing.md#run-sites)), the results kept in contexts of growths, which
+  a Document compares together with their examined ranges ([Evaluations of
+  Rules](../runtime/parsing.md#evaluations-of-rules)), and the [threshold
+  entries](../runtime/parsing.md#threshold-entries), which the parse from scratch keeps and a
+  Document does not, so that $P$ can evaluate a threshold rule again under another assignment of an
+  equal string. A walk inside a call that a kept entry answers in $P$ does not count toward turning
+  its site hot, so a later walk of that site may be evaluated in $P$ where the parse from scratch
+  takes a record, though the walk that $P$ skipped counted at least as much in the parse from
+  scratch where the two walks start at one position. A result that $P$ makes inside a lookahead
+  answers no call outside one, which is what the example uses. A proof needs a simulation of the
+  parse from scratch by $P$ that bounds these effects, or rules of the specification that exclude
+  them. So does one for the first parse of a Document. It stores every evaluation and memoizes the
+  transient rules, where the ordinary parse defers the first memoization of a rule at a position
+  ([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)), which makes it count less,
+  but it also compares the growing results of left recursion with their examined ranges, which can
+  make it reuse less, and its store of a first evaluation takes the recovered errors at a unit for
+  each entry, where the ordinary parse may make no store, so it can count more.
+- **$R \le c \cdot U_0$.** Shown by item 3 only where the parse from scratch evaluates
+  each iteration that $P$ reuses or copies it as a suffix copy; where a record of its
+  own or a threshold entry lets the parse from scratch take an iteration in another way,
+  it is not shown, and it fails without the conditions for linear cost ([Counterexample
+  of Document Reparse Cost](document-reparse.md#counterexample-reused-iterations)).
 - **The terms of Lemma 6.** $X_{\text{chain}}$ grows with the entries that
   earlier texts left at a position, and is not at most a constant times $U + R$ in every parse
   ([Example](#example-work-for-earlier-texts)). $X_{\text{search}}$ grows with the logarithm of the
