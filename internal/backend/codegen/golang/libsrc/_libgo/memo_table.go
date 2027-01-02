@@ -697,22 +697,22 @@ func (e memoHit[V]) setVgen(g uint32) {
 	e.c.data = e.c.data&^memoGenMask | uint64(g)<<memoGenShift
 }
 
-// memoLong returns 1 if the cell with the word data holds the high bits of two distances (packRest), and 0 if not.
-func memoLong(data uint64) uint64 {
+// cellLong returns 1 if the cell with the word data holds the high bits of two distances (packRest), and 0 if not.
+func cellLong(data uint64) uint64 {
 	return (data&memoExpMask + (1<<memoDistAt - memoLongExp)) >> memoDistAt
 }
 
-// memoReach, memoEnd and memoFar return the distances that the word data of a cell without an extension holds.
-func memoReach(data uint64) uint64 {
+// cellReach, cellEnd and cellFar return the distances that the word data of a cell without an extension holds.
+func cellReach(data uint64) uint64 {
 	return data>>memoDistAt&memoReachMask | data>>memoUnexaminedAt&1*memoNoReach
 }
 
-func memoEnd(data uint64) uint64 {
-	return (data>>memoDistAt&memoReachMask - data>>memoTailAt&memoGapMask - data<<(memoGapBits-1)&(memoGapMask<<memoGapBits)*memoLong(data)) * (data >> memoOKAt & 1)
+func cellEnd(data uint64) uint64 {
+	return (data>>memoDistAt&memoReachMask - data>>memoTailAt&memoGapMask - data<<(memoGapBits-1)&(memoGapMask<<memoGapBits)*cellLong(data)) * (data >> memoOKAt & 1)
 }
 
-func memoFar(data uint64) uint64 {
-	return data>>memoDistAt&memoReachMask - data>>memoBackAt&memoGapMask - data>>1&(memoGapMask<<memoGapBits)*memoLong(data)
+func cellFar(data uint64) uint64 {
+	return data>>memoDistAt&memoReachMask - data>>memoBackAt&memoGapMask - data>>1&(memoGapMask<<memoGapBits)*cellLong(data)
 }
 
 // end returns the end of the match, and the position for a failure, which has none.
@@ -721,7 +721,7 @@ func (e memoHit[V]) end() int {
 	if d&memoExtended != 0 {
 		return e.pos + int(e.t.exts.blocks[d&memoRefMask>>memoBlockLog][d%memoBlockLen].end)
 	}
-	return e.pos + int(memoEnd(d))
+	return e.pos + int(cellEnd(d))
 }
 
 // reach returns the distance from the position to the end of the input that the call examined. An entry
@@ -732,7 +732,7 @@ func (e memoHit[V]) reach() int {
 	if d&memoExtended != 0 {
 		return int(e.t.exts.blocks[d&memoRefMask>>memoBlockLog][d%memoBlockLen].reach)
 	}
-	return int(memoReach(d))
+	return int(cellReach(d))
 }
 
 // examined returns the end of the input that the call examined.
@@ -744,7 +744,7 @@ func (e memoHit[V]) far() int {
 	if d&memoExtended != 0 {
 		return e.pos + int(e.t.exts.blocks[d&memoRefMask>>memoBlockLog][d%memoBlockLen].far)
 	}
-	return e.pos + int(memoFar(d))
+	return e.pos + int(cellFar(d))
 }
 
 // exp returns the code of the expectation of an entry without an extension (packExp), or 0.
@@ -859,28 +859,6 @@ func (e memoHit[V]) setPresent(s uint32) {
 		}
 	}
 	e.extend().present = s
-}
-
-// setExpectedExt sets the distance of the farthest failure position of the call and the expectations there
-// in the extension of the entry.
-func (e memoHit[V]) setExpectedExt(far uint32, exps []ExpID) {
-	x := e.extend()
-	x.far, x.exp = far, 0
-	if x.rare != 0 {
-		r := e.t.rareOf(x)
-		r.expp, r.expN = nil, r.expN&sideErrList
-	}
-	form := uint64(memoExpNone)
-	switch len(exps) {
-	case 0:
-	case 1:
-		form, x.exp = memoExpInline, exps[0]
-	default:
-		r := e.rare()
-		r.expp, r.expN = unsafe.SliceData(exps), r.expN&sideErrList|uint32(len(exps))
-		form = memoExpRare
-	}
-	e.c.data = e.c.data&^((1<<(memoRestBits-memoFormAt)-1)<<memoFormAt) | form<<memoFormAt
 }
 
 // setRecs sets the errors recovered in the call of the entry to rs, which has some.
@@ -1564,12 +1542,17 @@ func (t *memoTable[V]) writeRest(c *memoCell, d *memoDraft[V], k *memoKey, packe
 		x.reach = uint32(d.reach)
 	}
 	form := uint64(memoExpNone)
-	if len(d.exps) == 1 {
+	switch len(d.exps) {
+	case 0:
+	case 1:
 		form, x.exp = memoExpInline, d.exps[0]
+	default:
+		form = memoExpRare
 	}
 	c.data = ref | memoExtended | uint64(r) | form<<memoFormAt
 	if len(d.exps) > 1 {
-		e.setExpectedExt(x.far, d.exps)
+		rare := e.rare()
+		rare.expp, rare.expN = unsafe.SliceData(d.exps), uint32(len(d.exps))
 	}
 	if !d.recs.None() {
 		e.setRecs(d.recs)

@@ -53,7 +53,7 @@ func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 							d.recs, d.present = rs, present
 							d.setExpected(far, xs)
 							d.setReadSeed(ki%4 < 2)
-							if e := storeDraft(tab, d, k, gen, 0); !e.pinned() || e.examined() < 1<<31 || e.end() != end || e.far() != far || e.present() != present || !slices.Equal(e.exps(), xs) {
+							if e := storeDraft(tab, d, k, gen, 0); e.value() != v || !e.pinned() || e.examined() < 1<<31 || e.end() != end || e.far() != far || e.present() != present || !slices.Equal(e.exps(), xs) {
 								t.Fatalf("the entry without a record of its examined input reads end %d, examined %d, far %d, present %#x and expectations %v", e.end(), e.examined(), e.far(), e.present(), e.exps())
 							}
 							d.examine(ki%2 == 0, reach)
