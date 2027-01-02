@@ -779,59 +779,56 @@ same, by the definition, so with the policy entries answer the later calls and i
 does not call that grammar Linear today.
 
 **Remaining cost.** Instructions for one parse with the policy against the parse of the revision before it, with the
-collector off, in generated Go where the row names no other backend. They count work and not time. In both revisions
-the memo of a typed parse was a chain of entries for each position and not the table of [Memo
-Chains](../implementation/memo-chains.md), so the figures do not describe what a store costs in that table. "Repeat"
-is the parse of the earlier revision counted a second time, so a difference of its size is noise. The rows are the
-parse and action benchmarks of the `bench` module.
+collector off, in generated Go where the row names no other backend. They count work and not time. "Repeat" is the
+parse of the earlier revision counted a second time, so a difference of its size is noise. The rows are the parse and
+action benchmarks of the `bench` module.
 
 | Parse | With the policy | Repeat |
 |:--|--:|--:|
-| JSON, nodes | +0.06% | -0.76% |
-| JSON, typed values | +0.53% | +0.42% |
-| JSON, recognition | +0.04% | -0.07% |
-| JSON with Japanese text, nodes | +0.12% | +0.15% |
-| JSON with Japanese text, typed values | -0.10% | -0.03% |
-| JSON with Japanese text, recognition | -0.26% | -0.16% |
-| CSV, nodes | +0.35% | +0.15% |
-| XML, nodes | +0.08% | +0.04% |
-| Arithmetic with an Operators Rule, nodes | +0.10% | -0.05% |
-| Minilang, nodes | +0.21% | -0.12% |
-| Actions, heavy: nodes | +0.18% | +0.04% |
-| Actions, heavy: typed values | +0.23% | -0.01% |
-| Actions, heavy: closures | +0.09% | +0.08% |
-| Actions, heavy: bytecode | -0.21% | -0.09% |
-| Actions, elements: nodes | +0.45% | +0.01% |
-| Actions, elements: typed values | +0.50% | -0.22% |
-| Actions, elements: closures | -0.12% | +0.04% |
-| Actions, elements: bytecode | +0.05% | +0.01% |
+| JSON, nodes | 0.00% | -0.91% |
+| JSON, typed values | +0.21% | -0.08% |
+| JSON, recognition | +0.12% | +0.02% |
+| JSON with Japanese text, nodes | -0.07% | -0.03% |
+| JSON with Japanese text, typed values | +0.65% | +0.28% |
+| JSON with Japanese text, recognition | -0.17% | -0.04% |
+| CSV, nodes | +0.17% | +0.02% |
+| XML, nodes | -0.11% | -0.12% |
+| Arithmetic with an Operators Rule, nodes | -0.02% | +0.18% |
+| Minilang, nodes | -0.02% | -0.17% |
+| Actions, heavy: nodes | +0.05% | -0.03% |
+| Actions, heavy: typed values | -0.04% | -0.03% |
+| Actions, heavy: closures | +0.03% | -0.02% |
+| Actions, heavy: bytecode | +0.06% | +0.03% |
+| Actions, elements: nodes | +0.17% | -0.01% |
+| Actions, elements: typed values | +0.11% | -0.02% |
+| Actions, elements: closures | +0.14% | -0.04% |
+| Actions, elements: bytecode | 0.00% | +0.05% |
 
-In generated Go the largest differences beyond the repeat are those of the "elements" actions, +0.45% for nodes and
-+0.50% for typed values; the engine shows none. The typed parse and the recognition of the corpus grammars and of two
+No row but one is above the earlier revision by more than 0.21%. The typed values of JSON with Japanese text are, by
+0.65%, where the repeat is above by 0.28%. The typed parse and the recognition of the corpus grammars and of two
 calculators were counted three times each in generated Go, with code points and bytes as the unit and with and without
 limits. The rows give the lowest and the highest difference of the medians over these four forms.
 
 | Grammar | Typed parse | Recognition |
 |:--|--:|--:|
-| Python | +0.62% to +0.81% | +0.31% to +0.40% |
-| YAML | +0.68% to +0.98% | +0.26% to +0.49% |
-| Go | -12.46% to -11.74% | -7.93% to -7.23% |
-| DuckDB | +0.36% to +0.55% | +0.27% to +0.47% |
-| TypeScript | +0.18% to +0.69% | +0.19% to +0.31% |
-| Minilang | +0.85% to +0.94% | +0.46% to +0.52% |
-| JSON | +0.18% to +0.27% | -0.06% to +0.06% |
-| CSV | +0.09% to +0.24% | -0.30% to +0.16% |
-| XML | +0.22% to +0.27% | +0.07% to +0.17% |
-| Calculator with an Operators Rule | +0.12% to +0.23% | -0.05% to +0.12% |
-| Calculator with left recursion | +1.02% to +1.07% | +0.49% to +0.54% |
+| Python | +0.13% to +0.24% | +0.11% to +0.15% |
+| YAML | -0.14% to +0.38% | +0.11% to +0.15% |
+| Go | -12.85% to -12.46% | -8.35% to -8.11% |
+| DuckDB | +0.22% to +0.31% | +0.24% to +0.28% |
+| TypeScript | -0.14% to +0.09% | +0.08% to +0.10% |
+| Minilang | -0.08% to +0.06% | +0.09% to +0.11% |
+| JSON | -0.14% to +0.09% | -0.03% to 0.00% |
+| CSV | -0.03% to +0.04% | -0.01% to +0.03% |
+| XML | 0.00% to +0.01% | -0.01% to +0.01% |
+| Calculator with an Operators Rule | -0.02% to +0.05% | -0.02% to 0.00% |
+| Calculator with left recursion | +0.16% to +0.21% | +0.19% to +0.21% |
 
-Three counts of one parser differ by up to 0.4% in the typed parse and 0.6% in the recognition. Every typed parse
-except that of Go is above the earlier revision in all four forms, by up to 1.1%, so the policy has a cost there. The
-generated parsers of Minilang and of the two calculators have no threshold rule and are the same in both revisions
-except for the protocol version, so their difference comes from the library: a store takes one more argument, which
-says whether the entry is that of a threshold rule, and asks the memo for its slot through a function that knows both
-kinds of storage. Which of these steps costs how much is not measured. In the Go grammar the entries save more than
-the policy costs. The inputs of CUE and CEL are too short for a stable count.
+Three counts of one parser differ by up to 0.5% in the typed parse and by up to 0.15% in the recognition. The policy
+has a small cost: Python, DuckDB and the calculator with left recursion are above the earlier revision in all four
+forms, by up to 0.31%, and so are the recognitions of YAML, TypeScript and Minilang, by up to 0.15%. The typed parse
+of YAML is above by up to 0.4% in three of its four forms. JSON, CSV, XML and the calculator with an Operators Rule
+show none. Which step costs it is not measured. In the Go grammar the entries save more than the policy costs. The
+inputs of CUE and CEL are too short for a stable count.
 
 A lookup and a store of the memo that find their slot by position do not ask for the slots by entry ([The Storage of
 the Entries](#the-storage-of-the-entries)). Only one that misses does, which in a parse with slots by position is a
