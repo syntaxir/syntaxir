@@ -175,52 +175,53 @@ up to 0.023%, 14, 5 and 5 up to 0.12%. Three distances of 8 bits that do not bui
 
 The bytes that a Document keeps, and the instructions of the first parse and of an edit with its parse, against
 the cells of 24 bytes. The edits are 1,024 that replace a digit. Single runs, with the collector off and one processor;
-the calculator's first parse is the least of six. "Per tree" is what the Document keeps for each byte of its tree.
+the calculator's first parse and the edits of CSV, Go and the generated Settings are the least of six, as runs of one
+binary differ there by more than the change. "Per tree" is what the Document keeps for each byte of its tree.
 
 | Generated Go | Kept | After the edits | Per tree, before | After | First parse | Edit |
 |:--|--:|--:|--:|--:|--:|--:|
-| Calculator | −11.4% | −7.9% | 2.20 | 1.95 | +0.4% | −2.3% |
-| Left-recursive calculator | −17.0% | −13.0% | 3.53 | 2.93 | −0.6% | −1.4% |
+| Calculator | −11.4% | −7.9% | 2.20 | 1.95 | +0.2% | −2.3% |
+| Left-recursive calculator | −17.0% | −13.0% | 3.53 | 2.93 | −0.6% | −1.5% |
 | CEL | −9.4% | −8.2% | 1.34 | 1.21 | −0.6% | −2.1% |
-| CSV | −7.2% | −6.7% | 1.93 | 1.79 | −0.1% | +0.1% |
-| CUE | −14.1% | −13.6% | 8.51 | 7.31 | −4.5% | −2.8% |
+| CSV | −7.2% | −6.7% | 1.93 | 1.79 | −0.1% | −0.1% |
+| CUE | −14.1% | −13.6% | 8.51 | 7.31 | −4.6% | −2.8% |
 | DuckDB | −14.4% | −13.5% | 3.75 | 3.21 | −4.0% | −6.2% |
-| Go | −16.1% | −14.7% | 2.69 | 2.26 | −0.9% | −1.2% |
-| JSON | −16.0% | −15.1% | 3.61 | 3.03 | −0.1% | −0.2% |
-| Minilang | −17.9% | −16.9% | 3.41 | 2.80 | −0.4% | −1.2% |
-| Minilang, typed values | −17.9% | −16.9% | 7.67 | 6.30 | −0.4% | −1.1% |
+| Go | −16.1% | −14.7% | 2.69 | 2.26 | −0.6% | −1.8% |
+| JSON | −16.0% | −15.1% | 3.61 | 3.03 | −0.1% | −0.3% |
+| Minilang | −17.9% | −16.9% | 3.41 | 2.80 | −0.4% | −1.0% |
+| Minilang, typed values | −17.9% | −16.9% | 7.67 | 6.30 | −0.4% | −1.0% |
 | Outline | −7.2% | −6.3% | 2.62 | 2.43 | −1.9% | −4.7% |
 | Python | −9.2% | −9.6% | 6.99 | 6.34 | −4.5% | −4.2% |
-| Settings | −5.4% | −4.8% | 1.96 | 1.86 | −0.1% | −0.2% |
+| Settings | −5.4% | −4.8% | 1.96 | 1.86 | −0.1% | −0.4% |
 | TypeScript | −9.8% | −9.6% | 3.69 | 3.33 | −3.7% | −3.7% |
-| XML | −12.3% | −11.5% | 2.71 | 2.37 | 0.0% | −0.3% |
-| YAML | −8.3% | −7.9% | 6.56 | 6.02 | −4.4% | −9.5% |
+| XML | −12.3% | −11.5% | 2.71 | 2.37 | 0.0% | −0.4% |
+| YAML | −8.3% | −7.9% | 6.56 | 6.02 | −4.4% | −9.6% |
 
 | Closures | Kept | After the edits | Per tree, before | After | First parse | Edit |
 |:--|--:|--:|--:|--:|--:|--:|
 | Calculator | −9.7% | −6.9% | 1.34 | 1.21 | +0.2% | −1.4% |
-| Left-recursive calculator | −15.2% | −12.0% | 2.01 | 1.71 | −0.7% | −1.1% |
-| CEL | −8.1% | −7.2% | 1.27 | 1.17 | −0.3% | −1.3% |
-| CSV | −5.3% | −5.0% | 2.59 | 2.45 | 0.0% | −0.9% |
-| CUE | −11.9% | −11.6% | 6.85 | 6.03 | −3.2% | −1.1% |
-| DuckDB | −12.2% | −11.6% | 2.83 | 2.48 | −3.0% | −5.0% |
-| Go | −11.5% | −10.8% | 1.61 | 1.43 | −0.5% | −2.0% |
-| JSON | −14.0% | −13.4% | 4.03 | 3.47 | −0.1% | −0.2% |
-| Minilang | −15.9% | −15.2% | 3.59 | 3.02 | −0.2% | −0.8% |
-| Outline | −6.1% | −5.5% | 2.91 | 2.73 | −1.1% | −3.6% |
-| Python | −8.3% | −8.7% | 3.57 | 3.28 | −3.2% | −3.0% |
-| Settings | −4.0% | −3.2% | 2.62 | 2.51 | −0.1% | +0.1% |
-| TypeScript | −8.0% | −7.7% | 3.29 | 3.03 | −2.3% | −2.6% |
+| Left-recursive calculator | −15.2% | −12.0% | 2.01 | 1.71 | −0.9% | −1.1% |
+| CEL | −8.1% | −7.2% | 1.27 | 1.17 | −0.4% | −1.3% |
+| CSV | −5.3% | −5.0% | 2.59 | 2.45 | −0.2% | −0.2% |
+| CUE | −11.9% | −11.6% | 6.85 | 6.03 | −3.5% | −1.1% |
+| DuckDB | −12.2% | −11.6% | 2.83 | 2.48 | −3.0% | −4.9% |
+| Go | −11.5% | −10.8% | 1.61 | 1.43 | −0.5% | −1.2% |
+| JSON | −14.0% | −13.4% | 4.03 | 3.47 | −0.1% | −0.3% |
+| Minilang | −15.9% | −15.2% | 3.59 | 3.02 | −0.2% | −0.9% |
+| Outline | −6.1% | −5.5% | 2.91 | 2.73 | −1.1% | −3.5% |
+| Python | −8.3% | −8.7% | 3.58 | 3.28 | −3.2% | −3.3% |
+| Settings | −4.0% | −3.2% | 2.62 | 2.51 | −0.1% | −0.1% |
+| TypeScript | −8.0% | −7.7% | 3.29 | 3.03 | −2.2% | −2.7% |
 | XML | −10.6% | −10.0% | 3.03 | 2.71 | 0.0% | −0.3% |
 | YAML | −7.9% | −7.6% | 5.77 | 5.31 | −2.9% | −8.2% |
 
-Compute units are equal in every row. A parse without a Document takes −1.7% to +0.6% instructions, and counts up to 9.5%
+Compute units are equal in every row. A parse without a Document takes −1.7% to +0.3% instructions, and counts up to 9.5%
 less memory.
 
 Part of the change in instructions is not of the cell. An entry that needs an extension now fills it in one step, where
 it moved there what the cell held and then set each field. That alone, on the cells of 24 bytes, changed the first parse of
-CUE by −2.7%, DuckDB −1.0%, Outline −1.5%, Python −2.1%, TypeScript −2.6% and YAML −3.6%, the other first parses by
-at most 0.4% and the edits by −1.0% to +0.8%, with the same memory.
+CUE by −2.9%, DuckDB −1.1%, Outline −1.5%, Python −2.0%, TypeScript −2.6% and YAML −3.7% in generated Go, the other first
+parses by at most 0.1% and the edits by −1.1% to +0.1%, with the same memory.
 
 An earlier form of these cells made the edits of Outline and YAML 2.7% slower and those of CUE 2.4%: the functions that read
 a distance had grown past what the compiler inlines, so every check of an entry after an edit made calls, and every
