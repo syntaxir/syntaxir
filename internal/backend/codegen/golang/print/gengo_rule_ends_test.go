@@ -61,7 +61,7 @@ func TestRuleEndsThresholdText(t *testing.T) {
 		name string
 		opts common.GenOptions
 		flat bool
-	}{{"off", common.GenOptions{}, false}, {"on", ruleEndOptions(common.GenOptions{}), true}} {
+	}{{"off", withoutRuleEnds(common.GenOptions{}), false}, {"on", ruleEndOptions(common.GenOptions{}), true}} {
 		t.Run(v.name, func(t *testing.T) {
 			t.Parallel()
 			g, err := parseTest(c.Src)
