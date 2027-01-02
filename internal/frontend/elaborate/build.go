@@ -56,8 +56,14 @@ func CoreFrom(prog Program, origin bool) (*core.Module, error) {
 const (
 	// PlainCalls makes plain (core.Policy.Plain) a rule that is never memoized outside Documents and
 	// has no captures (check.Rule.PlainOK): its calls leave out the call protocol. Off, every call of
-	// the rule goes through the call protocol.
+	// the rule goes through the call protocol. It also makes direct (core.Policy.Direct) a threshold
+	// rule without captures (check.Rule.DirectOK), whose calls keep the threshold policy around a
+	// direct evaluation of the body; off, they go through the call protocol too.
 	PlainCalls = "plain-calls"
+	// ThresholdStoreAll is the experiment control of the threshold policy: it makes every evaluation
+	// of a threshold rule long, so that each stores its result, as with a threshold of 0 units
+	// (core.Policy.StoreAll). It is off unless a build decides it.
+	ThresholdStoreAll = "threshold-store-all"
 	// EmptyScopes lets the frames of a scope without slots share one empty frame, which is never
 	// written: a rule that its calls evaluate through the call protocol, an Operators Rule line and
 	// the element of a repetition. Off, each of them opens a frame of its own (core.Rule.FreshFrame,
@@ -400,7 +406,9 @@ func (b *coreBuilder) rule(r *Rule) (*core.Rule, error) {
 		}
 	}
 	plain := r.PlainOK && b.allows(PlainCalls, RuleSite{r.ID, r.Name})
-	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: plain, Rec: r.Rec, Leader: r.Leader, Splice: r.Splice,
+	direct := r.DirectOK && b.allows(PlainCalls, RuleSite{r.ID, r.Name})
+	cr.Policy = core.Policy{Memo: r.Memo, Transient: r.Transient, Plain: plain, Threshold: r.Threshold, Direct: direct,
+		StoreAll: r.Threshold && b.decide != nil && b.decide(ThresholdStoreAll, RuleSite{r.ID, r.Name}), Rec: r.Rec, Leader: r.Leader, Splice: r.Splice,
 		NoValue: r.Novalue, Seen: r.Seen, Vars: r.Vars}
 	if o, ok := r.Def.Expr.(*ast.OperatorsRule); ok {
 		b.proj = nil
@@ -731,16 +739,17 @@ func (b *coreBuilder) node(e ast.Expr, s *coreScope, build bool) (core.Node, err
 		}
 		return b.set(&core.Opt{Body: x}, e, build), nil
 	case *ast.And:
-		x, err := b.expr(e.Expr, s, build && check.HasCaptures(e.Expr))
+		captures := check.HasCaptures(e.Expr)
+		x, err := b.expr(e.Expr, s, build && captures)
 		if err != nil {
 			return nil, err
 		}
 		if check.LookKeepsState(e.Expr) {
 			// Its captures and bindings outlast it: no observation (check.LookKeepsState).
-			return b.set(&core.Look{Body: x}, e, false), nil
+			return b.set(&core.Look{Body: x, Captures: captures}, e, false), nil
 		}
 		b.looks++
-		return b.set(&core.Look{Body: x, Site: b.looks}, e, false), nil
+		return b.set(&core.Look{Body: x, Captures: captures, Site: b.looks}, e, false), nil
 	case *ast.Not:
 		x, err := b.expr(e.Expr, s, false)
 		if err != nil {

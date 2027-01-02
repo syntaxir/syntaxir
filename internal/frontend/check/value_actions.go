@@ -1196,6 +1196,26 @@ func (v *ValueInference) noteMayReadNode(m *ast.FieldAccess, may bool) {
 	}
 }
 
+// mayBeStringNode reports whether a value of type t may be a string node: some alternative of it is a node whose
+// value may be a string, or is not known.
+func (v *ValueInference) mayBeStringNode(t Ty) bool {
+	return slices.ContainsFunc(v.alts(t), func(x Ty) bool {
+		switch x := x.(type) {
+		case OptTy:
+			return v.mayBeStringNode(x.Elem)
+		case NodeTy:
+			return slices.ContainsFunc(v.alts(x.Underlying().Value), func(e Ty) bool {
+				switch e.(type) {
+				case ListTy, TupleTy:
+					return false
+				}
+				return true
+			})
+		}
+		return x == TyAny
+	})
+}
+
 // captureAccess returns the type of x.$name: every argument of x must be a node that captures
 // name, and the type is the join of their capture types.
 func (v *ValueInference) captureAccess(x Ty, name string, m *ast.FieldAccess) Ty {
@@ -1388,6 +1408,9 @@ func (v *ValueInference) call(t *ast.Call, env *valueEnv) Ty {
 			return x == TyString || x == TyErr || x == TyMissing
 		}) {
 			v.errorf(t.Diagnostic(), "len: invalid argument %s", a)
+		}
+		if v.rec != nil && v.mayBeStringNode(a) {
+			v.rec.MayMeasureNode[t] = true // never cleared, as MayReadNode
 		}
 		return TyInt
 	case "text":

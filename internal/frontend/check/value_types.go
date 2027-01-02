@@ -88,12 +88,22 @@ type ValueRecord struct {
 	// is a node, or is not known (any, _): the access may then read the range of a node, which NodeMembers does not
 	// say when an alternative is not a node.
 	MayReadNode map[*ast.FieldAccess]bool
+	// MayMeasureNode reports, for each call of len, whether its argument may be a string node at run time: some type
+	// it may have (in any typing of the call, as in a lambda body typed more than once) is a node whose value may be
+	// a string, or is not known (any, _).
+	MayMeasureNode map[*ast.Call]bool
 }
 
 // MayReadNodeMember reports whether the member access m may read a member of a node at run time (see
 // MayReadNode). A record that was not made reports true for every access.
 func (r *ValueRecord) MayReadNodeMember(m *ast.FieldAccess) bool {
 	return r == nil || r.MayReadNode == nil || r.MayReadNode[m]
+}
+
+// MayMeasureStringNode reports whether the call c of len may measure a string node at run time (see
+// MayMeasureNode). A record that was not made reports true for every call.
+func (r *ValueRecord) MayMeasureStringNode(c *ast.Call) bool {
+	return r == nil || r.MayMeasureNode == nil || r.MayMeasureNode[c]
 }
 
 // LambdaParamNoScalar reports that the lambda l of map or filter has a recorded parameter type that admits no int,
@@ -107,7 +117,7 @@ func (r *ValueRecord) LambdaParamNoScalar(l *ast.Lambda) bool {
 }
 
 func newValueRecord() *ValueRecord {
-	return &ValueRecord{ActionExprs: map[ast.ActionExpr]Ty{}, Proven: map[*ast.Constructor]bool{}, Scopes: map[ast.Expr]map[string]Ty{}, LambdaParams: map[*ast.Lambda]Ty{}, MayReadNode: map[*ast.FieldAccess]bool{}}
+	return &ValueRecord{ActionExprs: map[ast.ActionExpr]Ty{}, Proven: map[*ast.Constructor]bool{}, Scopes: map[ast.Expr]map[string]Ty{}, LambdaParams: map[*ast.Lambda]Ty{}, MayReadNode: map[*ast.FieldAccess]bool{}, MayMeasureNode: map[*ast.Call]bool{}}
 }
 
 // scope records the capture types of the scope with the body e and the captures caps.
