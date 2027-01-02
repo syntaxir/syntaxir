@@ -118,8 +118,9 @@ syncBuiltinESMExports();
 // and generator prototypes), through own properties and prototypes, with what each property holds (a
 // primitive by value, anything else by identity, an accessor by the identity of its functions), the
 // prototype and extensibility of each object, the values of process that are read through accessors, the
-// environment, the listeners of process, the flags of V8 and the sessions of the inspector. The worker compares it with the state at its start after every
-// job; a difference fails that job, and the worker is replaced. Getters are never called.
+// environment, the listeners of process, the flags of V8 and the sessions of the inspector. The worker
+// compares it with the state at its start after every job; a difference fails that job, and the worker is
+// replaced. Getters are never called.
 const ids = new WeakMapOf();
 let nextId = 1;
 const ident = (v) => {
