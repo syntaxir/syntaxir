@@ -66,18 +66,25 @@ func TestMemoPutStoresAsStore(t *testing.T) {
 				}
 				dist := func() int {
 					if rng.IntN(40) == 0 {
-						return memoFieldMax - 1 + rng.IntN(3)
+						return []int{1 << memoReachBits, 1 << 16}[rng.IntN(2)] - 1 + rng.IntN(3)
 					}
 					return rng.IntN(100)
 				}
-				d := draftAt(pos, v, rng.IntN(3) > 0, pos+dist(), rng.IntN(4) == 0)
-				d.present = uint32(rng.IntN(memoPresentMax+1) * (rng.IntN(20) / 10))
-				if rng.IntN(40) == 0 {
-					d.present = memoPresentMax + 1
+				// Most calls look a little past their end and fail a little before it.
+				end := dist()
+				reach := end + rng.IntN(64)
+				far := max(reach-rng.IntN(64), 0)
+				if rng.IntN(20) == 0 {
+					reach, far = dist(), dist()
 				}
-				d.setExpected(pos+dist(), [][]ExpID{nil, {ExpFar}, {7}, {7 | MsgBit}, {1<<15 - 2}, {3, 4}}[min(rng.IntN(60), 5)*rng.IntN(2)])
+				d := draftAt(pos, v, rng.IntN(3) > 0, pos+end, rng.IntN(4) == 0)
+				d.present = uint32(rng.IntN(1<<memoSideBits) * (rng.IntN(20) / 10))
+				if rng.IntN(40) == 0 {
+					d.present = 1 << memoSideBits
+				}
+				d.setExpected(pos+far, [][]ExpID{nil, {ExpFar}, {7}, {7 | MsgBit}, {1<<15 - 2}, {3, 4}}[min(rng.IntN(60), 5)*rng.IntN(2)])
 				if rng.IntN(3) > 0 {
-					d.examine(rng.IntN(2) == 0, pos+dist())
+					d.examine(rng.IntN(2) == 0, pos+reach)
 				}
 				if rng.IntN(50) == 0 {
 					d.recs = recEntry{err: &sxirvalue.SyntaxError{}}

@@ -12,22 +12,29 @@ import (
 // TestMemoEntryKeepsWhatItIsGiven checks that an entry gives back what its draft was given, whether
 // its cell holds it or an extension does: the edits it accounts for, the end, the examined input and the
 // farthest failure at and past what the cell holds, the errors, a set of no, one or several
-// expectations, a present set of a leader of 16 or more, and a key that the cell cannot pack; and that a
+// expectations, a present set that the cell holds and larger ones, and a key that the cell cannot pack; and that a
 // retired entry leaves nothing of its own to the next one, which reuses its cell and its records.
 func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 	const pos = 100
+	// The distances of the end, the examined end and the farthest failure: equal ones, and those around the widths
+	// of a cell, for the examined end and for how far before it the other two lie.
+	dists := [][3]int{{73, 73, 10}, {74, 74, 10}, {10, 73, 73}, {10, 74, 74}, {10, 74, 11}, {10, 500, 499}, {1, 4095, 0}, {1, 4096, 0}, {0, 4095, 4095}, {0, 1 << 16, 1}}
+	for _, d := range []int{0, 1, 1<<memoReachBits - 1, 1 << memoReachBits, 1<<16 - 1, 1 << 16, 1<<31 - 1 - pos} {
+		dists = append(dists, [3]int{d, d, d})
+	}
 	errs := []recEntry{{}, {err: &sxirvalue.SyntaxError{}}, {list: &errList{n: 2}}}
-	exps := [][]ExpID{nil, {ExpFar}, {3}, {1<<15 - 3}, {1<<15 - 2}, {3 | MsgBit}, {1<<15 - 2 | MsgBit}, {3, 1, 4}}
+	exps := [][]ExpID{nil, {ExpFar}, {3}, {1<<15 - 3}, {1<<15 - 2}, {3 | MsgBit}, {1<<14 - 3 | MsgBit}, {1<<14 - 2 | MsgBit}, {1<<15 - 2 | MsgBit}, {3, 1, 4}}
 	keys := []memoKey{{rule: 1}, {rule: 1<<memoRuleBits - 2, min: 255, missing: true}, {rule: 1<<memoRuleBits - 1}, {rule: 2, min: 256, missing: true},
 		{rule: -1, min: -1}, {rule: 3, env: []any{1, "a"}}, {rule: 1 << 20, env: []any{nil}}}
 	node := &valueimpl.Node{}
 	tab := &memoTable[*valueimpl.Node]{}
 	var bytes uint64
 	for round := range 2 {
-		for _, dist := range []int{0, 1, memoFieldMax - 1, memoFieldMax, memoFieldMax + 1, 1<<31 - 1 - pos} {
+		for di, dist := range dists {
+			end, reach, far := pos+dist[0], pos+dist[1], pos+dist[2]
 			for _, rs := range errs {
 				for _, xs := range exps {
-					for _, present := range []uint32{0, 1 << 3, memoPresentMax, memoPresentMax + 1, 1 << 20, ^uint32(0)} {
+					for _, present := range []uint32{0, 1 << 3, 1<<memoSideBits - 1, 1 << memoSideBits, 1 << 20, ^uint32(0)} {
 						for ki, k := range keys {
 							v, gen := node, uint32(0)
 							if ki%2 == 1 {
@@ -36,22 +43,28 @@ func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 							if ki/2%2 == 1 {
 								gen = memoGenMask >> memoGenShift
 							}
-							d := draftAt(pos, v, true, pos+dist, ki%3 == 0)
-							d.recs, d.present = rs, present
-							d.setExpected(pos+dist, xs)
-							d.setReadSeed(ki%4 < 2)
-							if e := storeDraft(tab, d, k, gen, 0); !e.pinned() || e.examined() < 1<<31 {
-								t.Fatal("an entry without a record of its examined input can stay at an edit")
+							ok := di%4 != ki%4
+							if !ok {
+								end = pos // a failure has no end
+							} else {
+								end = pos + dist[0]
 							}
-							d.examine(ki%2 == 0, pos+dist)
+							d := draftAt(pos, v, ok, pos+dist[0], ki%3 == 0)
+							d.recs, d.present = rs, present
+							d.setExpected(far, xs)
+							d.setReadSeed(ki%4 < 2)
+							if e := storeDraft(tab, d, k, gen, 0); !e.pinned() || e.examined() < 1<<31 || e.end() != end || e.far() != far || e.present() != present || !slices.Equal(e.exps(), xs) {
+								t.Fatalf("the entry without a record of its examined input reads end %d, examined %d, far %d, present %#x and expectations %v", e.end(), e.examined(), e.far(), e.present(), e.exps())
+							}
+							d.examine(ki%2 == 0, reach)
 							e := storeDraft(tab, d, k, gen, 0)
-							if e.value() != v || e.vgen() != gen || !e.ok() || e.silent() != (ki%3 == 0) || e.before() != (ki%2 == 0) || e.readSeed() != (ki%4 < 2) || e.pinned() {
-								t.Fatalf("the attributes of the entry at distance %d with the key %+v changed", dist, k)
+							if e.value() != v || e.vgen() != gen || e.ok() != ok || e.silent() != (ki%3 == 0) || e.before() != (ki%2 == 0) || e.readSeed() != (ki%4 < 2) || e.pinned() {
+								t.Fatalf("the attributes of the entry at the distances %d with the key %+v changed", dist, k)
 							}
 							holds := func(present uint32, shift int32) {
 								t.Helper()
-								if e.end() != pos+dist || e.examined() != pos+dist || e.far() != pos+dist {
-									t.Fatalf("end %d, examined %d and far %d, want %d", e.end(), e.examined(), e.far(), pos+dist)
+								if e.end() != end || e.examined() != reach || e.far() != far {
+									t.Fatalf("end %d, examined %d and far %d, want %d, %d and %d", e.end(), e.examined(), e.far(), end, reach, far)
 								}
 								if e.recs() != rs || !slices.Equal(e.exps(), xs) || e.present() != present || e.shift() != shift {
 									t.Fatalf("errors %+v, expectations %v, present set %#x and shift %d, want %+v, %v, %#x and %d", e.recs(), e.exps(), e.present(), e.shift(), rs, xs, present, shift)
@@ -93,7 +106,10 @@ func TestMemoEntryKeepsWhatItIsGiven(t *testing.T) {
 			t.Fatalf("entries that reuse retired ones took new records: %d bytes, %d before", tab.tableBytes(), bytes)
 		}
 	}
-	if n := max(tab.cells.next, 1) + max(tab.exts.next, 1) + max(tab.rares.next, 1) - 3; n > 4 {
+	used := func(kind int) memoRef { // the records taken, all in the first block of the kind
+		return max(tab.cells.kinds[kind].next&(memoBlockLen-1), 1) - 1 + memoRef(kind)
+	}
+	if n := used(0) + used(1) + 1 + max(tab.exts.next, 1) + max(tab.rares.next, 1) - 3; n > 4 {
 		t.Fatalf("one entry at a time took %d records", n)
 	}
 }
@@ -105,7 +121,7 @@ func TestMemoEntrySizes(t *testing.T) {
 	if unsafe.Sizeof(uintptr(0)) != 8 {
 		t.Skip("sizes of 64-bit platforms")
 	}
-	if c, x, r := unsafe.Sizeof(memoCell{}), unsafe.Sizeof(memoExt{}), unsafe.Sizeof(memoRare{}); c != 24 || x != 48 || r != 32 {
-		t.Fatalf("an entry and its records have %d, %d and %d bytes; the layout gives 24, 48 and 32", c, x, r)
+	if c, x, r := unsafe.Sizeof(memoCell{}), unsafe.Sizeof(memoExt{}), unsafe.Sizeof(memoRare{}); c != 16 || x != 48 || r != 32 {
+		t.Fatalf("an entry and its records have %d, %d and %d bytes; the layout gives 16, 48 and 32", c, x, r)
 	}
 }

@@ -17,7 +17,7 @@ var moveMutants = []moveMutant{
 	{"a hit places no shift", "document.go", "func (p *Parser) ", "documentMove", "e.place(p.placeStep(e.value(), d))", "e.place(e.value())"},
 	{"an entry does not keep the shift it returned", "memo_table.go", "func (e memoHit[V]) ", "place", "x.shift = 0\n", ""},
 	{"a hit shifts a value that no edit moved", "document.go", "func (p *Parser) ", "documentMove", "d != 0 {\n\t\te.place(p.placeStep(e.value(), d))", "e.ext() != nil {\n\t\te.place(p.placeStep(e.value(), d+1))"},
-	{"a value-less entry takes a step", "document.go", "func (p *Parser) ", "documentMove", "if d := e.shift(); d != 0 {", "if e.valRef() == 0 {\n\t\tp.poll()\n\t}\n\tif d := e.shift(); d != 0 {"},
+	{"a value-less entry takes a step", "document.go", "func (p *Parser) ", "documentMove", "if d := e.shift(); d != 0 {", "if !e.valued() {\n\t\tp.poll()\n\t}\n\tif d := e.shift(); d != 0 {"},
 	{"a shift takes no step", "document.go", "func (p *Parser) ", "placeStep", "p.poll()\n", ""},
 	{"a shift takes two steps", "document.go", "func (p *Parser) ", "placeStep", "p.poll()\n", "p.poll()\n\tp.poll()\n"},
 }

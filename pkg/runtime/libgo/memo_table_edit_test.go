@@ -147,7 +147,7 @@ func TestMemoTableFollowsEdits(t *testing.T) {
 			}
 			store()
 			// The tests of docSlots hold what its bytes count.
-			held := slabBytes(&m.cells) + slabBytes(&m.vals) + slabBytes(&m.exts) + slabBytes(&m.rares) + m.doc.bytes()
+			held := cellBytes(&m.cells) + slabBytes(&m.exts) + slabBytes(&m.rares) + m.doc.bytes()
 			if m.tableBytes() != held {
 				t.Fatalf("seed %d, %d edits: the table counts %d bytes, its storage takes %d", seed, len(log), m.tableBytes(), held)
 			}
@@ -164,45 +164,83 @@ func TestMemoTableFollowsEdits(t *testing.T) {
 }
 
 // TestMemoTableBytesPerEntry holds what a Document keeps for each entry, the largest part of its memory
-// (the retained benchmark, bench/document-retained): 24 bytes for a result without a value, whether it
-// failed or matched, with one expectation or none, at the distances of an ordinary token or line, and 8
-// more for one with a value; and that an edit before the entries adds nothing to one without a value.
-// The records come in chunks, so each kind may have one chunk of 4,096 more.
+// (the retained benchmark, bench/document-retained): 16 bytes for a result without a value, whether it
+// failed or matched, and 8 more for one with a value. That holds for an entry with one expectation or a present set,
+// at the distances of an ordinary token or line, and for one with neither that looked far past its end or failed far
+// before the end of what it looked at. An entry with both an expectation and a present set takes an
+// extension of 48 bytes, and so does one with an expectation and such a long look. An edit before the
+// entries adds nothing to one without a value. The records come in chunks, so each kind may have one chunk of
+// 4,096 more.
 func TestMemoTableBytesPerEntry(t *testing.T) {
 	const n = 1 << 17
-	for _, valued := range []bool{false, true} {
-		m := &memoTable[*int]{doc: &docSlots[uint64]{}}
-		v, want := (*int)(nil), uint64(24)
-		if valued {
-			v, want = new(int), 32
-		}
-		for i := range n {
-			pos := i / 2
-			e := draftAt(pos, v, valued || i%4 < 2, pos+i%300, false)
-			var exps []ExpID
+	for _, c := range []struct {
+		name string
+		// give returns what the entry i, which matched up to the distance end if ok, holds besides, with the
+		// distances of its farthest failure and its examined end, and whether it needs an extension.
+		give func(i, end int, ok bool) (exps []ExpID, present uint32, far, reach int, extended bool)
+	}{
+		{"an expectation or a present set", func(i, end int, ok bool) ([]ExpID, uint32, int, int, bool) {
 			if i%3 != 0 {
-				exps = []ExpID{ExpID(i % 1000)}
+				return []ExpID{ExpID(i % 1000)}, 0, end, end + i%64, false
 			}
-			e.setExpected(pos+i%300, exps)
-			e.examine(i%5 == 0, pos+i%300)
-			e.present = uint32(i % 4)
-			k := memoKey{rule: int32(i % 200), min: int32(i % 8)}
-			storeDraft(m, e, k, 0, n/2+1)
-		}
-		if live, _ := m.counts(); live != n {
-			t.Fatalf("%d entries, want %d", live, n)
-		}
-		check := func(when string) {
-			limit := n*want + 1<<memoChunkMaxLog*(24+8)
-			if got := m.tableBytes() - m.doc.bytes(); got < n*want || got > limit {
-				t.Errorf("valued %v, %s: %d entries take %d bytes (%d each), want %d each", valued, when, n, got, got/n, want)
+			return nil, uint32(i % 4), end, end + i%64, false
+		}},
+		{"an expectation and a present set", func(i, end int, ok bool) ([]ExpID, uint32, int, int, bool) {
+			if i%3 != 0 {
+				return []ExpID{ExpID(i % 1000)}, uint32(i % 4), end, end, i%4 != 0
 			}
-		}
-		check("stored")
-		if !valued {
-			m.splice(memoEdit{delta: 1, shift: 1}, 1, func(memoHit[*int]) bool { return true })
-			m.each(func(e memoHit[*int]) { e.advance(1, 1) })
-			check("moved")
+			return nil, uint32(i % 4), end, end, false
+		}},
+		{"a present set in a parse that records no expectations", func(i, end int, ok bool) ([]ExpID, uint32, int, int, bool) {
+			return []ExpID{ExpFar}, uint32(i % (1 << memoSideBits)), end, end + i%64, false
+		}},
+		{"a long look", func(i, end int, ok bool) ([]ExpID, uint32, int, int, bool) {
+			return [][]ExpID{nil, {ExpFar}}[i/4%2], 0, end, end + i%(1<<memoReachBits-300), false
+		}},
+		{"an expectation and a long look", func(i, end int, ok bool) ([]ExpID, uint32, int, int, bool) {
+			return []ExpID{ExpID(i % 1000)}, 0, end, end + i%128, i%128 >= 64
+		}},
+		{"an expectation at the end of a long look", func(i, end int, ok bool) ([]ExpID, uint32, int, int, bool) {
+			return []ExpID{ExpID(i % 1000)}, 0, end + i%128, end + i%128, ok && i%128 >= 64
+		}},
+	} {
+		for _, valued := range []bool{false, true} {
+			m := &memoTable[*int]{doc: &docSlots[uint64]{}}
+			v, want := (*int)(nil), uint64(n*16)
+			if valued {
+				v, want = new(int), n*24
+			}
+			limit := want + 1<<memoChunkMaxLog*(16+8)
+			for i := range n {
+				pos, end, ok := i/2, i%300, valued || i%4 < 2
+				exps, present, far, reach, extended := c.give(i, end, ok)
+				e := draftAt(pos, v, ok, pos+end, false)
+				e.setExpected(pos+far, exps)
+				e.examine(i%5 == 0, pos+reach)
+				e.present = present
+				if extended {
+					want, limit = want+48, limit+48
+				}
+				k := memoKey{rule: int32(i % 200), min: int32(i % 8)}
+				storeDraft(m, e, k, 0, n/2+1)
+			}
+			if want > n*24 {
+				limit += 1 << memoChunkMaxLog * 48
+			}
+			if live, _ := m.counts(); live != n {
+				t.Fatalf("%s: %d entries, want %d", c.name, live, n)
+			}
+			check := func(when string) {
+				if got := m.tableBytes() - m.doc.bytes(); got < want || got > limit {
+					t.Errorf("%s, valued %v, %s: %d entries take %d bytes, want %d to %d", c.name, valued, when, n, got, want, limit)
+				}
+			}
+			check("stored")
+			if !valued {
+				m.splice(memoEdit{delta: 1, shift: 1}, 1, func(memoHit[*int]) bool { return true })
+				m.each(func(e memoHit[*int]) { e.advance(1, 1) })
+				check("moved")
+			}
 		}
 	}
 }

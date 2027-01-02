@@ -25,19 +25,21 @@ func memoTableOf(n int) (*MemoTable, *valueimpl.Node) {
 func TestMemoTableResetBudget(t *testing.T) {
 	const entries = 1600 // six chunks, of 64, 64, 128, 256, 512 and 1,024 records
 	m, node := memoTableOf(entries)
-	chunks := slices.Clone(m.vals.chunks)
-	if len(chunks) != 6 || len(m.cells.chunks) != 6 {
-		t.Fatalf("%d chunks of values and %d of cells, want 6 of each", len(chunks), len(m.cells.chunks))
+	valued := &m.cells.kinds[1]
+	chunks := slices.Clone(valued.vals)
+	if len(chunks) != 6 || len(valued.cells) != 6 {
+		t.Fatalf("%d chunks of values and %d of cells, want 6 of each", len(chunks), len(valued.cells))
 	}
-	// Six chunks of 2,048 records together: a list of 6 slices and one of 32 pointers to blocks of 64.
-	if got, least := m.vals.directory(), uint64(6*3*ptrBytes+32*ptrBytes); got < least {
+	// Six chunks of 2,048 records together: lists of 6 slices and of 32 pointers to blocks of 64, for cells and
+	// for values.
+	if got, least := m.cells.directory(), uint64(2*(6*3*ptrBytes+32*ptrBytes)); got < least {
 		t.Fatalf("the lists of six chunks count %d bytes, want at least %d", got, least)
 	}
-	cells := uint64(64+64+128+256+512+1024) * uint64(unsafe.Sizeof(memoCell{}))
-	b := keepBudget{left: uint64(cap(m.slots))*memoSlotBytes + m.cells.directory() + cells + m.vals.directory() + 1024*ptrBytes}
+	records := uint64(64+64+128+256+512) * (uint64(unsafe.Sizeof(memoCell{})) + ptrBytes)
+	b := keepBudget{left: uint64(cap(m.slots))*memoSlotBytes + m.cells.directory() + records}
 	m.Reset(&b)
-	if len(m.cells.chunks) != 6 || len(m.vals.chunks) != 5 || m.slots == nil || len(m.slots) != 0 {
-		t.Fatalf("kept %d chunks of cells and %d of values, slots %v", len(m.cells.chunks), len(m.vals.chunks), m.slots)
+	if len(valued.cells) != 5 || len(valued.vals) != 5 || m.slots == nil || len(m.slots) != 0 {
+		t.Fatalf("kept %d chunks of cells and %d of values, slots %v", len(valued.cells), len(valued.vals), m.slots)
 	}
 	for k, c := range chunks[:5] {
 		for i := range c {
@@ -50,27 +52,27 @@ func TestMemoTableResetBudget(t *testing.T) {
 		t.Fatal("the dropped chunk was cleared")
 	}
 	// The kept lists name no block, so that they hold no dropped chunk, not even past their length.
-	if len(m.cells.blocks) != 0 || len(m.vals.blocks) != 0 {
-		t.Fatalf("the reset memo has %d blocks of cells and %d of values in use", len(m.cells.blocks), len(m.vals.blocks))
+	if len(m.cells.blocks) != 0 || len(m.cells.vals) != 0 {
+		t.Fatalf("the kept memo has %d blocks of cells and %d of values in use", len(m.cells.blocks), len(m.cells.vals))
 	}
 	for i, b := range m.cells.blocks[:cap(m.cells.blocks)] {
 		if b != nil {
 			t.Fatalf("the kept list of cells names block %d", i)
 		}
 	}
-	for i, b := range m.vals.blocks[:cap(m.vals.blocks)] {
+	for i, b := range m.cells.vals[:cap(m.cells.vals)] {
 		if b != nil {
 			t.Fatalf("the kept list of values names block %d", i)
 		}
 	}
 	if live, retired := m.Counts(); live != 0 || retired != 0 {
-		t.Fatalf("the reset memo holds %d entries and %d retired ones", live, retired)
+		t.Fatalf("the kept memo holds %d entries and %d retired ones", live, retired)
 	}
 	// Without room for the directories the memo keeps no chunk and clears none.
 	m, node = memoTableOf(entries)
-	chunks = slices.Clone(m.vals.chunks)
+	chunks = slices.Clone(m.cells.kinds[1].vals)
 	b = keepBudget{left: uint64(cap(m.slots)) * memoSlotBytes}
-	if m.Reset(&b); m.cells.chunks != nil || m.vals.chunks != nil {
+	if m.Reset(&b); m.cells.kinds[1].cells != nil || m.cells.kinds[1].vals != nil {
 		t.Fatal("chunks kept without their directory")
 	}
 	if chunks[0][1] != node || chunks[1][0] != node {

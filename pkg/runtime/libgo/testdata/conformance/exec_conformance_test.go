@@ -773,7 +773,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 			m.p.memo.each(func(e memoHit[*valueimpl.Node]) {
 				if e.vgen() == m.p.gen && !e.before() && e.reach() == 0 {
 					e.extend().reach = math.MaxUint32
-					e.c.ref |= memoPinned
+					e.c.data |= memoPinned
 				}
 			})
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
@@ -789,7 +789,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 		"splice moves an entry that examined the unit before the edit's end": {op: "memo.splice", call: func(m *rtMachine, args []any) []any {
 			m.p.memo.each(func(e memoHit[*valueimpl.Node]) {
 				if e.vgen() == m.p.gen {
-					e.c.ref &^= memoBefore
+					e.c.data &^= memoBefore
 				}
 			})
 			confEdit(m.p, byteEdit(int(args[0].(int64)), int(args[1].(int64)), int(args[2].(int64))))
@@ -883,8 +883,8 @@ func dropRecs[V comparable](e memoHit[V]) {
 // unpin lets the entry e move, if it has a record of its examined input; one without, which no edit
 // keeps either, stays pinned.
 func unpin[V comparable](e memoHit[V]) {
-	if e.reach() != math.MaxUint32 {
-		e.c.ref &^= memoPinned
+	if e.reach() != memoNoReach {
+		e.c.data &^= memoPinned
 	}
 }
 

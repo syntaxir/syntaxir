@@ -250,9 +250,9 @@ func TestPruneStepsWithSurvivors(t *testing.T) {
 			return func(pos int) int { return p.memo.prune(pos - p.memo.base) }
 		}},
 		{"index", 2, func(p *Parser, n int) prune {
-			ix := make(map[int]memoIndex[memoCell], n)
+			ix := make(map[int]memoIndex[memoRef], n)
 			for pos := range n {
-				ix[pos] = memoIndex[memoCell]{1: nil}
+				ix[pos] = memoIndex[memoRef]{1: 0}
 			}
 			var bytes uint64
 			room, floor := 0, 0

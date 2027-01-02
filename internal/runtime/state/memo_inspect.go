@@ -57,15 +57,12 @@ func (t *MemoTable) Indexes() (positions int, bytes uint64) { return len(t.index
 // one. It changes nothing in the table.
 func (t *MemoTable) Load(k MemoKey) (x MemoStored, ok bool) {
 	key := k.key()
-	packed := key.packed()
 	head := t.slot(k.Pos - t.base)
 	if head == nil {
 		return x, false
 	}
-	for c := t.cellOf(*head); c != nil; c = t.cellOf(c.key) {
-		if t.matches(c, &key, packed) {
-			return stored(memoHit[*valueimpl.Node]{t: &t.memoTable, c: c, pos: k.Pos}), true
-		}
+	if link, c := t.findIn(head, &key); c != nil {
+		return stored(memoHit[*valueimpl.Node]{&t.memoTable, c, memoRef(*link & memoRefMask), k.Pos}), true
 	}
 	return x, false
 }
@@ -96,7 +93,7 @@ func (t *MemoTable) Floor() int { return t.base }
 // Holders returns a function that counts the references to v in the storage that the table holds now, also
 // after the table gave that storage up (Reset).
 func (t *MemoTable) Holders(v *valueimpl.Node) func() int {
-	chunks := slices.Clone(t.vals.chunks)
+	chunks := slices.Clone(t.cells.kinds[1].vals)
 	return func() (n int) {
 		for _, c := range chunks {
 			for _, x := range c {

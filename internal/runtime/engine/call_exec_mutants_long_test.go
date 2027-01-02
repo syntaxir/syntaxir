@@ -692,7 +692,7 @@ func TestDocumentReuseMutantsFail(t *testing.T) {
 		{"moved entry linked at its old place", []printedEdit{{"link(ed.end+ed.delta, moved)", "link(ed.end, moved)"}}, "^TestEngineExecConformance$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 		{"moved result keeps its place", []printedEdit{{"e.advance(gen, ed.shift)", "e.advance(gen, 0)"}}, "^TestDocumentMovesReusedTrees$", []string{"."}},
 		{"entry keeps its shift", []printedEdit{{"\tx.shift = 0\n", ""}}, "^TestShiftResultCharge$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
-		{"empty result takes a shift", []printedEdit{{"shift != 0 && e.valRef() != 0", "shift != 0"}}, "^TestDocMoveChargesOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
+		{"empty result takes a shift", []printedEdit{{"shift != 0 && e.valued()", "shift != 0"}}, "^TestDocMoveChargesOneStep$", []string{"syntaxir.dev/sxir/internal/runtime/state"}},
 	})
 	runPrintedMutants(t, "internal/runtime/state/document_ops.go", []printedMutant{
 		{"edit not logged", []printedEdit{{"edits = append(edits, ed)\n\tt.Splice(edits)\n", "t.Splice(append(edits, ed))\n"}}, "^TestBudgetDocumentReuseCancellationAndFreshRetry$", []string{"syntaxir.dev/sxir/internal/runtime/document"}},
