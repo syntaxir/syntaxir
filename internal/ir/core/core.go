@@ -174,6 +174,18 @@ type Policy struct {
 	Memo, Transient bool
 	// Plain reports that the rule is never memoized outside Documents and has no captures.
 	Plain bool
+	// Threshold reports a threshold rule (corepass.ThresholdRules), which is never plain: its body
+	// tests where its repetitions end whether the evaluation is long (flow.reach), and its calls keep
+	// the evaluations that are as threshold entries.
+	Threshold bool
+	// Direct reports a threshold rule without captures whose printed calls may evaluate the body
+	// directly inside the threshold call, as the call of a plain rule does, instead of through the
+	// call protocol: the same lookups, stores and units, without a capture frame. Only a backend
+	// that prints the calls of a rule reads it.
+	Direct bool
+	// StoreAll makes every evaluation of the threshold rule long, so that each stores: the
+	// experiment control of the threshold policy (elaborate.ThresholdStoreAll).
+	StoreAll bool
 	// Step reports a step rule of a direct left recursion (elaborate.DecideSteps): a rule called only
 	// from the body of a leader, whose body begins with the left call of the leader. Outside
 	// Documents, observed parses and token insertion, its call from the leader's body leaves out the
