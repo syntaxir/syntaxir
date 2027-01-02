@@ -58,10 +58,12 @@ and the units of every backend just below, at and above the threshold, in bytes 
 Record [235](../logs/235-the-threshold-store-all-control.md) introduces the control. The design is
 [design record 097](../../design/records/097-threshold-entries-for-leaf-rules.md).
 
-In generated Go parsers of the corpus grammars the policy costs no more instructions than two
-counts of one parser differ by. For the Go grammar it saves 11 to 12% in the typed parse and 7% in the
-recognition. A lookup or a store asks for the slots by entry only when it finds no slot at its
-position. The design record has the figures by grammar.
+In generated Go parsers of the corpus grammars other than Go the policy took up to 1.1% more
+instructions in the typed parse and up to 0.5% in the recognition, also where a grammar has no
+threshold rule. For the Go grammar it saved about 12% in the typed parse and 7 to 8% in the
+recognition. These counts are of an earlier layout of the memo. A lookup or a store asks for the
+slots by entry only when it finds no slot at its position. The design record has the figures by
+grammar.
 
 The elaboration of the Core IR decides the threshold rules; the Flow IR tests the end of each
 repetition, skip and operator part of their bodies (`flow.reach`); the call of a threshold rule is
