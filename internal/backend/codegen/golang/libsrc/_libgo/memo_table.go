@@ -396,15 +396,8 @@ func (e memoHit[V]) extend() *memoExt {
 
 //go:noinline
 func (e memoHit[V]) newExt() *memoExt {
-	t, c := e.t, e.c
-	r := t.freeExt
-	var x *memoExt
-	if r != 0 {
-		x = t.exts.at(r)
-		t.freeExt = memoRef(x.valEnv)
-	} else {
-		r, x = t.exts.take()
-	}
+	c := e.c
+	r, x := e.t.takeExt()
 	reach := uint32(e.reach())
 	*x = memoExt{rare: x.rare, valEnv: c.ref & memoRefMask, present: uint32(c.ref >> memoPresentShift),
 		end: uint32(c.at & memoFieldMax), reach: reach, far: uint32(c.at >> memoFarAt & memoFieldMax)}
@@ -415,6 +408,17 @@ func (e memoHit[V]) newExt() *memoExt {
 	c.at = form << memoExpAt
 	c.ref = c.ref&(1<<memoPresentShift-1)&^(memoRefMask|memoFormMask) | uint64(r) | memoExtended
 	return x
+}
+
+// takeExt returns an extension that holds nothing but its rare part, and its reference.
+func (t *memoTable[V]) takeExt() (memoRef, *memoExt) {
+	r := t.freeExt
+	if r == 0 {
+		return t.exts.take()
+	}
+	x := t.exts.at(r)
+	t.freeExt, x.valEnv = memoRef(x.valEnv), 0
+	return r, x
 }
 
 // dropExt returns the extension x of the entry, cleared with its rare part, to the table. The cell
@@ -1360,14 +1364,21 @@ func (t *memoTable[V]) write(c *memoCell, next uint64, d *memoDraft[V], k *memoK
 //
 //go:noinline
 func (t *memoTable[V]) writeExt(c *memoCell, d *memoDraft[V], k *memoKey, packed, ref uint64, end uint32) {
-	c.ref, c.at = ref, memoFieldMax<<memoReachAt
 	e := memoHit[V]{t: t, c: c, pos: d.pos}
-	x := e.extend()
-	x.end, x.present = end, d.present
+	r, x := t.takeExt()
+	x.valEnv, x.present, x.end, x.reach, x.far = ref&memoRefMask, d.present, end, math.MaxUint32, uint32(d.far)
 	if d.examined {
 		x.reach = uint32(d.reach)
 	}
-	e.setExpectedExt(uint32(d.far), d.exps)
+	form := uint64(memoExpNone)
+	if len(d.exps) == 1 {
+		form, x.exp = memoExpInline, d.exps[0]
+	}
+	c.at = form << memoExpAt
+	c.ref = ref&^(memoRefMask|memoFormMask) | uint64(r) | memoExtended
+	if len(d.exps) > 1 {
+		e.setExpectedExt(x.far, d.exps)
+	}
 	if !d.recs.None() {
 		e.setRecs(d.recs)
 	}
