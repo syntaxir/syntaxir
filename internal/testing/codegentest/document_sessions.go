@@ -221,9 +221,57 @@ rule v = #operators { operand "a"* &("z" [a-z]); level { infix right "^"* } }`, 
 		Steps: laggingSteps(), Last: "3 1 11 4 false"},
 	{Name: "joined, then lagging calls", Grammar: joinedThenLagging(`r ("x" &r s)? "a"* "1" $$ / s "a"* "2" $$`, strings.Repeat("t ", 20)), Text: "xaaa1",
 		Steps: laggingSteps(), Last: "3 20 30 4 false"},
+	// The evaluations of the value-less lexical twins that go far (spec/runtime/documents.md, Results that
+	// are stored) answer the calls of the parses after an edit beside them; the others are made again.
+	{Name: "long comment", Grammar: lexicalListGrammar, Text: "a /* " + strings.Repeat("c", 80) + " */ ;b ;",
+		Steps: lexicalSteps(), Last: "3 5 10 93 false"},
+	{Name: "comment without an end", Grammar: lexicalListGrammar, Text: "a /* " + strings.Repeat("c", 80),
+		Steps: []DocumentStep{parse, edit(0, 1, "x"), parse, edit(0, 0, "y"), parse, edit(50, 51, "d"), parse}},
+	{Name: "matches of 15, 16 and 17 units", Grammar: lexicalListGrammar,
+		Text: "a" + strings.Repeat(" ", 15) + ";b" + strings.Repeat(" ", 16) + ";c" + strings.Repeat(" ", 17) + ";",
+		Steps: []DocumentStep{parse, edit(0, 1, "x"), edit(17, 18, "y"), edit(35, 36, "z"), parse, edit(1, 1, " "), parse, edit(1, 3, ""), parse, edit(1, 1, " "), parse,
+			edit(0, 1, "a"), edit(17, 18, "b"), edit(35, 36, "c"), parse}, Last: "9 8 53 54 false"},
+	// The distance counts characters, here of two bytes each.
+	{Name: "comments of 15, 16 and 17 characters", Grammar: lexicalListGrammar,
+		Text:  "a/*" + strings.Repeat("é", 11) + "*/;b/*" + strings.Repeat("é", 12) + "*/;c/*" + strings.Repeat("é", 13) + "*/;",
+		Steps: []DocumentStep{parse, edit(0, 1, "x"), edit(17, 18, "y"), edit(35, 36, "z"), parse}, Last: "9 8 53 54 false"},
+	// sp is a threshold rule, whose long failures are stored too: the run has no end, and two edits
+	// give it one and take it away. The last edit leaves the failure and the match of the run as they are.
+	{Name: "threshold twin", Grammar: lexicalThresholdGrammar, Text: "a" + strings.Repeat("--", 20) + ";b--;",
+		Steps: []DocumentStep{parse, edit(0, 1, "x"), parse, edit(41, 41, "."), parse, edit(41, 42, ""), parse, edit(0, 0, "y"), parse}, Last: "3 7 13 47 false"},
+	{Name: "long comment, lag 128", Grammar: lexicalListGrammar, Text: "a /* " + strings.Repeat("c", 80) + " */ ;",
+		Steps: []DocumentStep{parse, {Start: 0, End: 1, Text: "a", Times: 128}, parse, parse}},
+	{Name: "long comment, lag 129", Grammar: lexicalListGrammar, Text: "a /* " + strings.Repeat("c", 80) + " */ ;",
+		Steps: []DocumentStep{parse, {Start: 0, End: 1, Text: "a", Times: 129}, parse, edit(0, 1, "b"), parse}, Last: "3 4 9 90 false"},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
 }, scanExaminedSessions()...)
+
+// LexicalMissingGrammar is lexicalListGrammar with a semicolon that a parse inserts where it is missing.
+var LexicalMissingGrammar = strings.Replace(lexicalListGrammar, `";"`, `";" #missing`, 1)
+
+// lexicalListGrammar is a list of names that end with a semicolon, with blanks and comments before it,
+// which two alternatives read from the same position. Their value is discarded, so the calls evaluate
+// value-less lexical twins: ws calls no rule, so only a Document memoizes it.
+const lexicalListGrammar = `@start
+rule main = item* $$
+rule item = name -ws "!" / name -ws ";"
+rule name = [a-z]+ #atomic
+rule ws = ([ ]+ / "/*" (!"*/" .)* "*/")*`
+
+// lexicalThresholdGrammar is lexicalListGrammar with pairs of dashes for the blanks: their rule is a
+// threshold rule, and each item asks first for a run with an end, which long runs without one fail.
+const lexicalThresholdGrammar = `@start
+rule main = item* $$
+rule item = name -end ";" / name -end "!" / name -sp "."? ";"
+rule name = [a-z]+ #atomic
+rule end = ("--" @error("pair"))* "."
+rule sp = ("--" @error("pair"))*`
+
+// lexicalSteps edits the names beside the comment of a text of lexicalListGrammar, and then the comment.
+func lexicalSteps() []DocumentStep {
+	return []DocumentStep{parse, edit(0, 1, "x"), parse, edit(0, 0, "yy"), parse, edit(0, 2, ""), parse, edit(40, 41, "d"), parse, edit(0, 1, "z"), parse}
+}
 
 // joinedInLookahead is a grammar of the expression main over r, whose result is an empty match that a
 // Document memoizes.

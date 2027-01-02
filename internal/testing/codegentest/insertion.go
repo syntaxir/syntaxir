@@ -85,6 +85,12 @@ func InsertionCorpus() []Case {
 func IncrementalInsertionCorpus() []Case {
 	item := func(body string) string { return "rule main = item* $$\nrule item = " + body }
 	return append(InsertionCorpus(),
+		// The comment goes far, so its evaluation answers the calls after the edits beside it.
+		Case{Name: "a long comment beside a token that is missing", Src: strings.TrimPrefix(LexicalMissingGrammar, "@start\n"),
+			Inputs: func() []string {
+				c := " /* " + strings.Repeat("c", 40) + " */ "
+				return []string{"a" + c + ";", "xx" + c + ";", "xx" + c, "xx" + c + "b", "x" + c + "b" + c + "!"}
+			}()},
 		Case{Name: "elements that insert", Src: item(`"a" ";" #missing`),
 			Inputs: []string{"a;a;a;", "a;aa;a", "aaa", "a;a;a;a;a", "a"}},
 		Case{Name: "elements whose insertion backtracks", Src: item(`"a" ";" #missing "!" / "a" "?"`),

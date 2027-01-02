@@ -121,6 +121,28 @@ rule ws = " "*`
 	}
 }
 
+// TestGeneratedDocumentUnitsAgreeWithEngineOnLexicalTwins checks the units of generated Documents
+// over seeded edit traces of blanks and comments of every length around 16 units: a Document stores of a
+// value-less lexical twin only the evaluations that go far (spec/runtime/documents.md, Results that are
+// stored), the same ones on every backend, also in a parse that inserts missing tokens.
+func TestGeneratedDocumentUnitsAgreeWithEngineOnLexicalTwins(t *testing.T) {
+	t.Parallel()
+	goBin := skipRunsGoBin(t)
+	codegentest.NeedsBudgetControls(t)
+	for _, c := range codegentest.LexicalEditedDocuments() {
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			s := documentScript{Initial: c.Text}
+			for _, e := range c.Trace(200, 0x5eed) {
+				s.Edits = append(s.Edits, documentEditStep{e.Start, e.End, e.Text})
+			}
+			inserting := s
+			inserting.Missing = 3
+			documentUnitsAgree(t, goBin, c.Src, []documentScript{s, inserting})
+		})
+	}
+}
+
 // documentScript creates a Document for Initial in Bytes or code points, with the missing-token limit
 // Missing, parses it, and parses it again after each of Edits.
 type documentScript struct {
