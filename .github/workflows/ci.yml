@@ -113,6 +113,12 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space
+        # The generated parsers that a shard builds fill the disk of the runner. The tests use none of these toolchains.
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Use the build flags of the tree
         run: |
           flags=$(hack/build-flags.sh merge .) || exit 1
@@ -235,6 +241,8 @@ jobs:
       - name: Vet and test under the reference tag
         env:
           SXIR_TAG: ${{ matrix.tag }}
+          # A tag has a runner to itself here, and a slow runner takes longer than the gate's 45 minutes for one package.
+          TAG_TIMEOUT: 90m
         run: hack/test-reference-tags.sh "$SXIR_TAG" 2>&1 | tee "$RUNNER_TEMP/sxir-reftags-test.log"; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
