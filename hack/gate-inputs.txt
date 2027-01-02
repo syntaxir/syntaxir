@@ -15,7 +15,7 @@ internal/backend/codegen/golang/print internal/testing/codegentest internal/test
 internal/backend/codegen/golang/print internal/testing/exectest internal/testing/factstest internal/testing/opttest
 internal/backend/codegen/golang/print pkg/runtime pkg/runtime/input pkg/runtime/instrument pkg/runtime/libgo
 internal/backend/codegen/golang/print pkg/runtime/query pkg/runtime/schema pkg/runtime/value pkg/runtime/value/impl
-internal/backend/codegen/golang/print pkg/runtime/vm pkg/sample spec/language
+internal/backend/codegen/golang/print pkg/runtime/vm pkg/sample spec/language *.go *.sxir
 
 internal/backend/codegen/typescript/print internal/backend/codegen/typescript/print examples examples/calculator
 internal/backend/codegen/typescript/print internal/backend/codegen/typescript/lib internal/testing/codegentest

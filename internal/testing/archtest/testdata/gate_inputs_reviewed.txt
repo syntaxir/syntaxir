@@ -36,6 +36,7 @@ internal/backend/codegen/golang/print/optimization_flags_test.go testExists: fil
 internal/backend/codegen/golang/print/optimization_flags_test.go var: "../../../../.." => -
 internal/backend/codegen/golang/print/returned_operators_test.go operatorGrammarsAgree: filepath.Glob(filepath.Join(dir, "*.txt")) => -
 internal/backend/codegen/golang/print/static_operators_protocol_test.go libDeclared: os.ReadDir(dir) => -
+internal/backend/codegen/golang/print/typed_lowering_compiles_long_test.go writtenGrammars: filepath.WalkDir(root) => *.go *.sxir
 internal/backend/codegen/golang/print/typed_transfer_test.go sourceGrammarCase: filepath.Join("..", "..", "..", "..", "..", name) => -
 internal/backend/codegen/typescript/print/gents_observe_bench_test.go TestExportGeneratedTSTraceBenchmarks: filepath.Join("../../../../..", fixture.path) => -
 internal/backend/codegen/typescript/print/gents_observe_test.go TestGeneratedTSTrace: "./" => -
