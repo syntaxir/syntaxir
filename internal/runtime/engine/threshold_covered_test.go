@@ -25,7 +25,8 @@ func coveredNest(body string) string {
 }
 
 // nestGrowth returns the compute units for each character of the nest of prog at 100 and at 400 levels
-// and the number of threshold entries that the parses stored.
+// and the number of threshold entries that the parses stored. The reference build without budget controls
+// counts no units (thresholdParseTuned), so a comparison of the two numbers says nothing there.
 func nestGrowth(t *testing.T, prog *Program, b Backend, tune state.Tuning) (at100, at400 float64, stores int64) {
 	t.Helper()
 	per := func(k int) float64 {
@@ -43,7 +44,8 @@ func nestGrowth(t *testing.T, prog *Program, b Backend, tune state.Tuning) (at10
 // TestCoveredRuleWithPredicateGrowth checks that a rule covered by records whose predicate reads a
 // variable or the length of a capture keeps no threshold entry, and that its calls from one start with
 // alternating values of the variable count the same units for each character as the nest deepens. The
-// records do it: without them the units for each character grow with the nest.
+// records do it: without them the units for each character grow with the nest. The reference build without
+// budget controls checks the entries only.
 func TestCoveredRuleWithPredicateGrowth(t *testing.T) {
 	t.Parallel()
 	for _, c := range coveredNests {
@@ -52,6 +54,9 @@ func TestCoveredRuleWithPredicateGrowth(t *testing.T) {
 			lo, hi, stores := nestGrowth(t, prog, b, state.Tuning{})
 			if stores != 0 {
 				t.Errorf("%s, %v: %d threshold entries stored, want none", c.name, b, stores)
+			}
+			if !state.BudgetControlsEnabled {
+				continue
 			}
 			if hi > lo*1.05 {
 				t.Errorf("%s, %v: %.2f units for each character at 100 levels, %.2f at 400", c.name, b, lo, hi)
@@ -66,7 +71,8 @@ func TestCoveredRuleWithPredicateGrowth(t *testing.T) {
 // TestCoveredRuleReadingCaptureMutant checks why a predicate that reads a capture in another way than by
 // its length makes a threshold rule: one that builds a string from the capture costs the length of the
 // capture at every call. With the threshold entry the units for each character stay the same; when the
-// definition admits such a rule, its records do not keep them.
+// definition admits such a rule, its records do not keep them. The reference build without budget controls
+// checks the entries only.
 func TestCoveredRuleReadingCaptureMutant(t *testing.T) {
 	defer func() { corepass.ThresholdMutation = 0 }()
 	src := coveredNest(`x:("ab"*) {text($x) + "." != "q"}`)
@@ -80,6 +86,9 @@ func TestCoveredRuleReadingCaptureMutant(t *testing.T) {
 			lo, hi, stores := nestGrowth(t, prog, b, state.Tuning{})
 			if mutant != (stores == 0) {
 				t.Errorf("mutant %t, %v: %d threshold entries stored", mutant, b, stores)
+			}
+			if !state.BudgetControlsEnabled {
+				continue
 			}
 			if grows := hi > lo*2; grows != mutant {
 				t.Errorf("mutant %t, %v: %.2f units for each character at 100 levels, %.2f at 400", mutant, b, lo, hi)
