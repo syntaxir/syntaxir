@@ -147,7 +147,8 @@ usual value of the parser without the setting, and those 5,320. Thirty fresh pro
 of the timed run, gave 7,848 to 8,024 bytes with both forms. In the timed runs of the speed and memory profiles, the
 other rows allocated at most 0.1% more and retained at most 0.4% more. In the size profile, a pass of Go allocated 2.5%
 more (1,017 bytes), of TypeScript 1.6% (757 bytes) and of CUE 0.6% (144 bytes), the other rows but CEL at most 109 bytes
-more, and no row retained more than 16 bytes more.
+more, and none of the ten grammars retained more than 16 bytes more; the run has no retained figure for the incremental
+and the streamed CSV.
 
 ## Correctness and Tradeoffs
 
