@@ -108,6 +108,24 @@ rule s = ""
 with 100 letters in the lookahead of `r`, `r` is evaluated three times at each position for each of its two variants,
 and a parse of 1,000 letters counts 372,605 units against the former bound of `248 * n + 250`.)
 
+**A cost that the derivation does not count.** The factor of a repetition charges its iterations to positions that are
+covered twice. That holds once the walk at a run site is hot. Below the hot span of 64 position units a site takes no
+record, so each later call of a leaf rule at one start walks those iterations again. The sum `E(r) * B(r)` has no term
+for them, whether the rule is a threshold rule, whose short evaluations leave no entry, or a covered rule of
+[record 097](097-threshold-entries-for-leaf-rules.md). In the Linear grammar
+
+```text
+rule main = e r $$
+rule e = "(" e? (r ")")?
+rule r = ("a" &"aaaa...a")*
+```
+
+with 100 letters in the lookahead, 2,000 open parentheses and 163 letters count 12,740,368 units
+against the bound of `1896 * n + 1898`, 3.1 times as many. The cost is linear all the same: a call repeats at most a
+constant number of units. The bound needs a further term for each evaluation of a leaf rule, the hot span times the
+events of an element, once for each run site in it. Until it has one, the reported bound holds only for the parses that
+make no such calls.
+
 Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cost.md) and is to be confirmed by it:
 
 | Constant | Value | Lemma |
@@ -117,6 +135,7 @@ Every constant comes from a lemma of [the proof](../../../spec/proofs/linear-cos
 | Growth steps of a cycle | one for each rule of the cycle, plus one | Lemma 5 |
 | Evaluations of a rule that is not memoized | as often as its call sites in its callers | Lemma 10 |
 | The memo key | 1 per variable, a constant for a grammar with no string variable | Lemma 2 and record 076 |
+| The key of a threshold rule ([097](097-threshold-entries-for-leaf-rules.md)) | 2 per variable for each call: the lookup at a marked start and the store of a long evaluation | Lemma 10 and record 076 |
 | A value that an action builds | its charge `k + a * u + sum of i * it`, with `a` counted `2 * W` times for each position | Lemma 6 |
 | The width of a class | 4 | the UTF-8 encoding |
 | Units of the recovered errors | at most `P + A + S`: the errors built, the lists recorded and the takes | Lemma 14 |

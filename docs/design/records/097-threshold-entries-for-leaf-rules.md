@@ -17,8 +17,8 @@ This record adds the **threshold policy**. An evaluation of such a rule that goe
 body ends 16 or more position units past its start. Only long evaluations store, so the entries are few: by a static
 estimate about 0.003 to 0.006 for each byte of Go and Python source, against 0.16 to 0.18 for memoizing these rules
 at every call. A threshold entry is a memo entry, the lookup is made at the start of a call, and no evaluation is
-left from inside. The policy gives the proof, for these rules, the property that it has for scan-only rules, and
-removes the assumption. It also lets the classifier share calls of these rules where evaluations nest.
+left from inside. Outside a Document, the policy gives the proof, for these rules, the property that it has for
+scan-only rules, and removes the assumption. It also lets the classifier share calls of these rules where evaluations nest.
 
 The policy is feasible on every backend. The engine has the entry, the lookup and the store, which it uses for these
 rules in a Document. The generated parsers emit memo code only for the rules that an ordinary parse memoizes, so
@@ -59,7 +59,8 @@ and find.
 ## Goals
 
 - For every rule that calls no rule, all but a constant number of the evaluations from one start cost at most a
-  constant, in every parse that the classes cover.
+  constant times `L + 1`, in every parse that the classes cover. `L` is the largest size of a variable's value, as in
+  [Classification](../../../spec/runtime/parsing.md#classification); it is 0 when no variable holds a string.
 - Entries and lookups only where an evaluation went far.
 - The same value, positions, errors and expectations as without the entries.
 - Compute units that are exact and the same on every backend and at every optimization setting, and a `Memory`
@@ -82,7 +83,7 @@ and find.
 A **threshold rule** is a rule that calls no rule, is not a scan-only rule, has no `#stream` in its body, and whose
 body has a repetition without an upper bound, a `#recover` or is an Operators Rule. A value-free twin of a threshold
 rule is a threshold rule of its own. A leaf rule without these constructs costs at most a constant of the grammar
-for each evaluation and needs no entry. A scan-only rule keeps the records of its sites and needs none either.
+times `L + 1` for each evaluation and needs no entry. A scan-only rule keeps the records of its sites and needs none either.
 
 The definition reads the grammar as written and uses no result of the classifier, so every backend and every
 generator finds the same rules. `w = ("  " @error("pair"))*` is a threshold rule: its repetition repeats two
@@ -98,15 +99,28 @@ rule. The exceptions for scan-only rules and for `#stream` no longer hold. See
 An evaluation of a threshold rule from a start `s` is **long** when one of these ends at `s + T` or later, with
 `T = 16` position units:
 
-- the last iteration of a repetition without an upper bound of its body, at any depth, inside a lookahead and inside
+- a repetition without an upper bound of its body that consumed input, at any depth, inside a lookahead and inside
   an alternative that later fails included, whether or not the repetition then succeeds;
-- the skip of a `#recover`;
-- an operand or the application of an operator part, in an Operators Rule.
+- the skip of a `#recover` that consumed input: one that matches without consuming any recovers nothing and does not
+  make the evaluation long;
+- an operand or the application of an operator part, in an Operators Rule. A part is applied when it has matched and
+  before its right operand is parsed, so its application counts whether or not that operand then succeeds.
 
-An evaluation that is not long costs at most a constant of the grammar and of `T`. Each of its repetitions without
-an upper bound starts at `s` or later and ends before `s + T`, so it has fewer than `T` iterations that consume
-input; the repetitions of one evaluation that start inside one iteration of another number at most a constant of
-the body; and outside those constructs a body without calls advances a bounded number of units.
+A repetition consumed input when it ends after the position where it began. The test reads these two positions
+and the start of the evaluation, and nothing else. It does not read the number of iterations: the records of skip
+runs and run sites keep a failed iteration and an empty one alike, so a parse that resumes a repetition from a
+record cannot tell whether an iteration at its end was empty, and a test on the last iteration would make the
+entries, and with them the compute units, depend on whether a record answered. A repetition whose iterations were
+all empty, or that matched none, does not make an evaluation long wherever it stands; it costs a constant.
+
+An evaluation that is not long costs at most a constant of the grammar and of `T`, times `L + 1`. Each of its
+repetitions without an upper bound that consumed input ends before `s + T`, so it has fewer than `T` iterations that
+consume input; the repetitions of one evaluation that start inside one iteration of another number at most a constant
+of the body; and outside those constructs a body without calls takes a bounded number of steps. A step that reads the
+value of a string variable can copy or compare all of it, which costs up to `L`, and every other step costs a
+constant. The test does not see this cost, since it reads only where repetitions, skips and applications end, and it
+need not: the bound of the class Linear Given an Environment Bound has the factor `L + 1` for each evaluation, and in
+the class Linear the string values that a rule reads are bounded by the grammar.
 
 A backend finds whether an evaluation is long with one comparison where a repetition, a skip or an application ends,
 in the bodies of threshold rules only. It needs neither the examined range nor the compute units, which an ordinary
@@ -158,8 +172,17 @@ setting says, and the policy, its entries and its units are the same with `plain
 
 ### The Start Table
 
-The **start table** is one bit for each position unit of the input, shared by the threshold rules of the parse. A
+The **start table** is one bit for each unit of the input, shared by the threshold rules of the parse. A
 store of a threshold entry at a start sets the bit of that start. A call looks up only where the bit is set.
+
+The unit of the table is the unit by which the backend addresses its input: the position unit in the engine and in
+the parsers generated as TypeScript, and the byte of the UTF-8 input in the parsers generated as Go, which address
+the input by byte offsets whatever the position unit. The marked starts, the lookups, the entries and the compute
+units are the same on every backend; only the bytes that `Memory` counts for the table follow the backend's unit,
+as its other counts do. Where this section says position units of the table, read the backend's unit. A backend
+that addresses by offsets finds whether an evaluation is long exactly: a distance below `T` offsets is below `T`
+position units, a distance of four times `T` bytes or more is `T` code points or more, and between the two it
+counts the position units of fewer than `4T` bytes.
 
 The table is normative, because it is storage that the `Memory` count includes. Counts depend on the backend, but
 within one backend they do not depend on the optimization settings
@@ -176,10 +199,59 @@ that the units read add, and the bytes before the input that the parse drops are
 counts those bytes as it counts the input that a reader parse holds, with no capacity beyond them, so the count is
 exact for a given artifact, input and options.
 
+A reader parse that drops its input below a commit point can still call a rule below it, at the start of a choice
+whose later alternatives fail at their first terminal. The anchor that keeps the input of such a start keeps its bit
+of the table too, and a store at that start sets it there. Without it, a call of a threshold rule that reads
+variables would count its key in a parse that keeps its input and not in the one that dropped it.
+
 An **entry exists** at a start for a call when the memo of the parse holds a threshold entry of the rule at that
 start which the parse has not dropped. A stream drops the entries before the input that it commits, with the rest
 of its memo, where the parse makes no later call. Documents keep no threshold entries, so an entry that lags behind
 edits does not arise.
+
+A parse that has its whole input takes the words of the table at once, at its first store. A table that grew with
+the positions marked would be copied again and again in a parse that stores along its input.
+
+### The Storage of the Entries
+
+A memo holds its entries in chains by position, and a memo that the rules memoized at every call fill has a slot
+for each position of the input. A grammar whose only entries are threshold entries stores at few positions: a
+slot for every position would cost eight bytes for each unit of the input in a parse that stores a handful of
+entries, where the parse without the policy allocated no memo at all.
+
+So a memo is **kept by entry** while it holds threshold entries only: it holds one slot for each position with an
+entry, and a map from the position to the slot. The first store of a rule
+memoized at every call makes the memo **dense**: every position gets its slot, the chains move there, and the slots by
+entry are dropped with their map. That holds also for a store at a marked start. The mark tells that the start has a
+threshold entry, not that the store is one: a rule memoized at every call can begin with a call of a threshold rule, so
+both store at one start. A memo with slots by position takes every threshold entry there, and it never returns to the
+other form, except that a stream whose prune leaves it without slots starts again.
+
+The slots by entry are a part of their own beside the slots by position, and one of the two is empty. A lookup and a
+store go by position first. Only one that finds no slot there asks for the other part: a lookup, which finds nothing
+in most cases, and a store, which has to make a slot anyway. The slots by position know nothing of the other part, and
+what the memo keeps of a position beside its slot, the hash index of a long chain, is found by the position in both
+forms, so it stays where it is when the memo becomes dense.
+
+`Memory` counts the slots by their number, with the position that each keeps, and the map by its keys and values: twenty
+bytes for each position with an entry in the engine and in the parsers generated as Go. The parsers generated as
+TypeScript count the map as their other maps. A memo that becomes dense, and a prune, return those bytes in the same
+step.
+
+A prune of a stream costs in proportion to the input committed since the last one and to the entries that it drops, and
+never to those that stay. A lookahead can read far ahead of the first element, and then its entries outlast many
+prunes: a walk over them at each would take quadratic time. So the slots by entry and the hash indexes of the long chains keep
+their positions as they are in the input, with the floor of the memo beside them, and a prune moves none. It looks at
+the positions that it discards one by one, or at everything the map holds if that is less. A Go map keeps the room of
+the most entries that it held, so a prune goes on with a new map if the room is more than 1,024 entries and more than
+four times what the map held. The entries that it copies are then under a third of those dropped since the map had that
+many, which pay for them. The prunes of a stream therefore take work in proportion to its input and its stores in these
+parts. The bound does not hold for two other steps of a prune, which are the same without the policy: a dense memo moves
+the slots that stay, and under a memory limit the keys and recovered errors that the remaining entries hold are counted
+again.
+
+The form changes no lookup, no entry and no unit. A Document and a parse that inserts missing tokens store no threshold
+entry, so their memos have slots by position from their first store.
 
 ### Compute Units
 
@@ -228,13 +300,20 @@ that property in several places. Each is read as follows.
   that calls the rule there takes the entry after the first.
 - **Operators Rules.** A call from a `skip` is inside the `skip`, which is part of the key. The carry is unchanged:
   it shares the `skip` inside one evaluation, and the entry shares it across calls.
-- **Streams and reader input.** As [The Start Table](#the-start-table) states.
+- **Streams and reader input.** As [The Start Table](#the-start-table) states. The start rule of a stream, where it
+  is a threshold rule, keeps no entry of its top call, which is made once and whose `#stream` repetition delivers
+  its elements.
+- **Guards.** A parser that skips an alternative on its guard counts the units of the evaluation. An evaluation
+  that a guard skips fails at its first terminal, so a threshold rule on its way is not long, stores nothing and
+  has no entry of its key at the position: its call counts 1. If the rule reads variables, the call also counts its
+  key where the start is marked, which the skip cannot know statically, so a parse that counts compute units
+  evaluates such an alternative, on every backend.
 - **Observed parses.** Tracing, profiles and the recording of expectations do not change which evaluations store or
   which calls take an entry, as they do not change the memo of an ordinary parse. A trace shows a call that an entry
   answers as a call that the memo answers.
 - **Documents.** Unchanged. A Document memoizes every transient rule at every call, the threshold rules among them,
-  so in a Document the evaluations of such a rule from one start are those of a key. A Document keeps no threshold
-  entry and no start table.
+  and looks them up by the same key. A Document keeps no threshold entry and no start table, and no bound is promised
+  for a threshold rule there that is not scan-only (decision 6).
 - **Missing-token insertion.** A parse that inserts missing tokens keeps no threshold entries, as it keeps no
   records of scan sites.
 
@@ -263,8 +342,10 @@ on in every build, the reference build included, and the start table is part of 
 
 For the comparison with memoizing at every call, the implementation adds one experiment control under
 [record 080](080-optimization-management.md), off in every profile: with it on, every evaluation of a threshold
-rule stores, as with `T = 0`. Its units differ from the language's, so it is compared within its own mode, as a
-bisection is, and the optimization record that decides the comparison removes the control or replaces the policy.
+rule stores, as with `T = 0`. The control is a decision of the build of each rule, as the other controls of
+that record are, so a bisection can turn it on for one rule. Its units differ from the language's, so it is compared
+within its own mode, as a bisection is, and the optimization record that decides the comparison removes the control or
+replaces the policy.
 
 ### The Classifier
 
@@ -310,17 +391,27 @@ that the classifier accepts today (Decision 3).
 The proof gains one property beside (R4) of its Setting and one lemma, and no other lemma changes its form. The
 changes land with or after the revision of the proof that states step 1 in terms of `m(p)`.
 
-**(R4′)** For every threshold rule and every position `p`, all the evaluations of calls of the rule at `p` that
-resume no repetition of a Document but a constant number cost at most a constant each, each of the others costs at
-most a constant factor of what the first evaluation of the rule at `p` would cost without entries, and each call
-that takes an entry costs at most a constant and the size of its key.
+**(R4′)** In a parse that is not a Document parse, for every threshold rule and every position `p`, all the evaluations
+of calls of the rule at `p` but a constant number take at most a constant number of steps each, and each step costs at
+most a constant times `L + 1`. Each of the others takes at most a constant factor of the steps, and costs at most a
+constant factor, of what the first evaluation of the rule at `p` would without entries. Each call that takes an entry
+takes a constant number of steps and costs at most a constant and the size of its key.
 
-It follows from the policy outside a Document. From one start, one binding level and one combination of the values
-of the variables, at most one evaluation in each of the two states and of each variant is long without finding an
-entry; every later call there takes the entry. An evaluation that is not long costs at most the constant of
-[Long Evaluations](#long-evaluations). A long evaluation makes the walks of the first evaluation, or takes records
-that its sites keep, so it costs at most a constant factor of the first. In a Document the rule is memoized at every
-call, and the caveat of (R4) on resumed repetitions carries over as it stands.
+The number of steps is stated beside the cost because the cost alone does not bound it: a constant times `L + 1` would
+allow a number of steps that grows with a string.
+
+It follows from the policy. From one start, one binding level and one combination of the values of
+the variables, at most one evaluation in each of the two states and of each variant is long without finding an entry;
+every later call there takes the entry. An evaluation that is not long takes a number of steps bounded by the grammar
+and `T`, each at most a constant times `L + 1`, by [Long Evaluations](#long-evaluations). A long evaluation makes the
+walks of the first evaluation, or takes records that its sites keep, so its steps and its cost are at most a constant
+factor of the first.
+
+(R4′) is not claimed for a Document. There the rule is memoized at every call, as
+[Documents](../../../spec/runtime/documents.md#reuse-model) requires of every transient rule, but a lookup misses
+an earlier result that another assignment of an equal string keys. So the evaluations from one start are not
+bounded by the keys. The specification keeps its reservation for the threshold rules of a Document that are not
+scan-only, until a rule for Documents settles it ([Decisions](#decisions), decision 6).
 
 **Lemma A (Calls of a Rule That Calls No Rule).** The calls of a threshold rule at a position are the same in the
 parse with the policy and in the parse without it.
@@ -335,7 +426,8 @@ from `p`, `C` the constant of an evaluation that is not long and `K` the combina
 the cost of all the evaluations and calls of the rule is at most
 
 - a constant times `K` times the sum of `w(p)` over the starts, and
-- `C` plus the size of a key for each call, which Lemma 10 makes linear.
+- `C` times `L + 1`, plus the size of a key, for each call. Lemma 10 bounds the number of the calls, so this sum is
+  within the bound of the class, which has the factor `L + 1`.
 
 The first sum is the cost of one evaluation from each start. Step 1 of the proof reduces it, through the starts
 that reach one position, to the sum over the positions `q` of the quantity `X_q` of that step. So the first two
@@ -426,26 +518,75 @@ The owner decided the questions of the proposal as recommended:
    control for the comparison with memoizing at every call, as [Control](#control) states. Rejected: the policy as
    an optimization setting, which would make the compute units depend on a setting.
 
+The owner decided the cases that the proof of linear cost raised afterwards:
+
+5. **`#stream` in a leaf rule.** A rule that calls no rule and has a `#stream` repetition is a threshold rule;
+   outside the top call of a stream the repetition is an ordinary one.
+6. **Documents.** A Document looks a threshold rule up as every other transient rule: by the assignments of the string
+   variables that the rule reads. No bound is promised for a threshold rule in a Document that is not scan-only, as
+   before this record. The policy gives ordinary parses and streams their bound without it. (Amended 2026-12-30: the
+   same holds of a rule covered by records that reads a variable, which the [amendment](#amendment-rules-covered-by-records)
+   takes out of the threshold rules. A covered rule that reads no variable has the bound in a Document too, also one
+   with a predicate on the length of a capture, which was a threshold rule without one.)
+
+   The rule for Documents is open and follows as a change of its own. It has to settle first what a comparison of
+   two strings of a key counts. A lookup already finds the entry of its key however many other entries the position
+   holds, so the assignments are all that keeps an earlier result from a call.
+
+   An earlier form of this decision keyed a transient threshold rule that reads string variables by the interned value
+   of each string and not by the assignment that bound it, so that its evaluations from one start are bounded by the
+   combinations of values. For that, the Document numbered every string at each binding of a variable that a threshold
+   rule reads, in a table that lives as long as its memo. This is rejected for two reasons.
+
+   The work of a parse was not bounded by its units. Finding the number of a string reads the whole string, at every
+   binding, whether or not a lookup needs it, and no unit counts it. The decision held that the parses had counted the
+   construction of each string, but an assignment `v := w` constructs none:
+
+   ```
+   var v string
+   var w string
+   @start
+   rule main = x:[a-z]* {w := text($x)} ("," {v := w} {v := ""} t)* $$
+   rule t = {v != "q"} [0-9]*
+   ```
+
+   On `n` letters and `n` commas, each of the `n` iterations binds `v` to a string of `n` bytes and overwrites it before
+   `t` is called. No call of `t` sees the long string, the units are linear in `n`, and the bindings read n² bytes.
+
+   The table also grew with the parses and not with the text: it held one entry for each distinct string bound since
+   the memo was last dropped, in parses of texts that the Document no longer has.
+
+   A comparison of the strings in the key that no unit counts stays rejected, since its cost grows with the strings.
+7. **The unit of the start table and the exact test.** The table has one bit for each unit by which the backend
+   addresses its input, and a backend that addresses by offsets tests for a long evaluation exactly, as
+   [The Start Table](#the-start-table) states. Rejected: a table in position units on every backend, which would
+   need an index from offsets to positions that the parsers generated as Go do not keep.
+8. **Repetitions that consumed input.** A repetition makes an evaluation long only if it consumed input, decided
+   from two positions, as [Long Evaluations](#long-evaluations) states. Rejected: a test on the last iteration,
+   which depends on whether a record answered.
+
 ## Limitations and Open Questions
 
-- Time is not measured. The estimate of entries is static and uses approximations of the trivia rules.
-- If Documents stop memoizing the transient rules that build no value, those rules have no bound on their
-  evaluations from one start in a Document. A threshold on the examined length was rejected for Documents because
-  it depends on the input and is hard to keep normative. The threshold of this record also depends on the input,
-  though it is exact, so this record proposes nothing for Documents; that change has to state how a Document bounds
-  those evaluations.
+- Time is not measured; [Remaining cost](#amendment-rules-covered-by-records) counts instructions. The estimate of
+  entries is static and uses approximations of the trivia rules.
+- If Documents stop memoizing the twins of lexical rules that build no value, those twins have no bound on their
+  evaluations from one start in a Document, unless the Document keeps the entries of their long evaluations, as an
+  ordinary parse does. The threshold is exact, unlike a threshold on the examined length, which was rejected for
+  Documents because it is hard to keep normative. This record changes nothing for Documents: the change that takes
+  these twins out of the memo has to specify those entries, or another bound.
 - With the classifier change, the bound on the starts that reach one position has to be read again for the nests
   that the change admits, as it was for scan-only rules.
 - A threshold rule that reads variables keeps one entry for each combination of values at a start. The class
   Linear Given an Environment Bound already counts that factor.
 - A long evaluation is found by where a repetition ends. An evaluation whose lookahead examines far through
-  literals alone is not long, and it costs a constant.
+  literals alone is not long, and it costs a constant. One that reads long string variables outside its repetitions is
+  not long either, and it costs up to a constant times `L + 1`.
 
 ## Amendment: Rules Covered by Records
 
 2026-12-28. This amendment changes which rules are threshold rules. The text above is kept as it was accepted; where
 it says which rules are threshold rules, or gives figures for a grammar whose rules are now covered, this section
-decides. It makes three changes:
+decides. It makes four changes, the last of 2026-12-30:
 
 1. **Nested run sites and minimums without a list.** A rule whose repetitions are all scan sites and run sites is
    covered also when they nest, and with a minimum above 0 where the walks build no list. This narrows the set, for
@@ -457,6 +598,9 @@ decides. It makes three changes:
 3. **`#stream` in a leaf rule.** The accepted text excepts a rule with `#stream` in its body. It is a threshold rule,
    by the decision of 2026-12-19, which is no part of the narrowing: outside the top call of a stream, `#stream` is an
    ordinary repetition. The start rule of a stream keeps no entry of its top call.
+4. **Predicates that read variables, and lengths of captures.** A rule is covered also with predicates, as long as
+   they read a capture only as the operand of `len`. This narrows the set further, for the reason given under
+   *Predicates and variables* below.
 
 **Reason for the first change.** The record gave entries to every rule that calls no rule and has a repetition inside
 the element of another, since the proof of the records asked of the element of a run site that it has no repetition
@@ -472,8 +616,9 @@ points and limits.
 `#recover` or is an Operators Rule, and that is not covered by records. A value-free twin of a threshold rule is a
 threshold rule of its own. A rule is **covered by records** when
 
-- it reads and binds no variable, it has no action, inline action or predicate, and its body has no `#recover` and no
-  `#stream` and is no Operators Rule; and
+- it binds no variable, it has no action or inline action, and its body has no `#recover` and no `#stream` and is no
+  Operators Rule;
+- its predicates read a capture only as the operand of `len`, and may read variables; and
 - each repetition without an upper bound in its body, at any depth, is a scan site or a run site, and each of the run
   sites has a minimum of 0 or stands in the expression of an `#atomic`, a discard, a negative lookahead or a
   value-free positive lookahead, with no capture between, so that its walks build no list. A positive lookahead is
@@ -489,35 +634,53 @@ is stated in [Rules Covered by Records](../../../spec/runtime/parsing.md#rules-c
 no iteration and no recursion reaches is no run site unless its rule is a pure scan rule, so a rule that has one is a
 threshold rule still, unless the repetition is a scan site.
 
+**Predicates and variables.** The rules that a grammar calls most are its white space and its indentation, and there
+the policy costs work at every call: the call is isolated and not inlined, the start is noted and the end is tested. In
+Python, `ws` alone caused almost all of the 0.6% that the policy added, and nothing was gained, since the records of its
+sites answer the later walks already. A variable does not stand in the way of the records: a rule that binds none keeps
+its values during an evaluation, and the records of a run site whose element reads a variable are kept by those values.
+So all but a constant number of the evaluations from one start with one combination of values are cheap, which is the
+property that the entries gave, with the same number of combinations. The length of a capture costs a constant, since
+a capture of a rule without calls and actions is a node, a list or `nil`. Its text does not: it costs its length in a
+stream, and an expression that builds a string from it costs that length anywhere, at every evaluation. A rule with
+such a predicate stays a threshold rule. So does a rule that binds a variable, since the proof reads the values as
+fixed during an evaluation; no example is known in which the records of such a rule fail.
+
+A Document keys a string variable by its assignment, so it can evaluate a rule that reads one again for equal strings.
+This holds of a covered rule as of a threshold rule, and the promises for a Document leave out both.
+
 **Threshold rules of the corpus grammars under this definition.**
 
 | Grammar | Threshold rules | Why |
 |:--|:--|:--|
-| JSON, CSV, XML, TypeScript, CEL | None | |
-| Go | `ws`, `sp`, `dirNum`, `dirUint` | Predicates |
-| Python | `ws` | Reads a variable |
+| JSON, CSV, XML, YAML, TypeScript, CEL, CUE | None | |
+| Go | `ws`, `sp`, `dirNum`, `dirUint` | Predicates that read the text of a capture |
 | Python | `hex_lit`, `oct_lit`, `bin_lit` | A minimum of 1 and a list |
-| YAML | `s_indent`, `s_flow_line_prefix` | Read a variable |
-| CUE | `g_interp_open`, `gs_quote` | Read a variable |
 | DuckDB | `quoted_ident` | A minimum of 1 and a list |
 
 No longer threshold rules are the `field` of CSV, `char_data`, `comment_text`, `cdata` and `pi_data` of XML, `ws`,
-`sp` and `rawTemplateCharacters` of TypeScript, `ws` of CEL, `raw_str_body` and `raw_bytes_body` of Python,
-`nb_single_one_line` of YAML, and `sq_cont` and `u_string` of DuckDB.
+`sp` and `rawTemplateCharacters` of TypeScript, `ws` of CEL, `ws`, `raw_str_body` and `raw_bytes_body` of Python,
+`nb_single_one_line`, `s_indent` and `s_flow_line_prefix` of YAML, `g_interp_open` and `gs_quote` of CUE, and
+`sq_cont` and `u_string` of DuckDB.
 
 The second change adds two of these rules, `dirNum` and `dirUint` of Go: the classifier finds them scan-only, and their
 predicates keep them from being covered. Every other scan-only rule of these grammars that has a repetition without an
 upper bound is covered. The third change adds none, since no rule that calls no rule has a `#stream`.
 
 **(R4′).** The property holds of the threshold rules by their entries, as above, and of the covered rules by the
-records of their sites. All but at most `N` of the evaluations of a covered rule from one start cost at most a
-constant `D`, and each of the `N` costs at most a constant times the first evaluation there without records. `N` and
-`D` depend only on the rule. The proof reads the starts of both kinds of rule alike.
+records of their sites. All but at most `N` of the evaluations of a covered rule from one start with one combination
+of values cost at most `D * (L + 1)`, and each of the `N` costs at most a constant times the first evaluation there
+without records, the keys of its walks left out. `N` and `D` depend only on the rule, and `L` is that of
+[Classification](../../../spec/runtime/parsing.md#classification), 0 where no variable holds a string. The proof reads
+the starts of both kinds of rule alike.
 
 **Compute units.** A covered rule counts the units that it counts without the policy, on every backend alike, since
 the records and their units are part of the language. Compared with entries for the same rule the units can be
 higher, where a call would have taken an entry: at most `N` evaluations from each start walk again, and each other
-evaluation there counts at most a constant.
+evaluation there counts at most a constant. The derived budget of [record 079](079-derived-compute-budget.md) does not
+bound them: its constants leave out the walks below the hot span that the later calls from one start repeat, for the
+covered rules as for the rules with entries, whose short evaluations leave none. The class and its bound with some
+constant hold.
 
 **Memory.** A covered rule has no entry and marks no start. A grammar with no threshold rule has no start table, so
 the `Memory` count and the allocations of its parses are those without the policy. The CSV grammar is one: figures
@@ -533,8 +696,8 @@ rules are memoized at every call, as before. The policy itself, the test for lon
 unchanged for the rules that remain.
 
 **Measured.** In `e = "(" e? (r ")")?` on `(` k times and 4k characters that `r` matches, every level of the nest
-calls `r` at one start. The least `Compute` limit under which the parse completes, for each character, without the
-policy:
+calls `r` at one start. Walking to a record and taking it count no unit here. The least `Compute` limit under which
+the parse completes, for each character, without the policy:
 
 | `r` | k = 100 | k = 200 | k = 400 |
 |:--|--:|--:|--:|
@@ -544,17 +707,77 @@ policy:
 | `("a" / "-")+`, a threshold rule: a minimum of 1 and a list | 82.2 | 162.2 | 322.2 |
 | The same, recognized without values | 5.60 | 5.60 | 5.60 |
 
-The fourth row is what an entry is for. The classifier does not call that grammar Linear today.
+The fourth row is what an entry is for. The fifth is the same rule where its value is not used, and it needs no entry:
+the records of its run site bound it without the policy, at 5.60. Its value-free twin is a threshold rule all the
+same, by the definition, so with the policy entries answer the later calls and it counts fewer units. The classifier
+does not call that grammar Linear today.
+
+**Remaining cost.** Instructions for one parse with the policy against the parse without it, with the collector off,
+in generated Go where the row names no other backend. They count work and not time. "Repeat" is the parse without the
+policy counted a second time, so a difference of its size is noise. The rows are the parse and action benchmarks of
+the `bench` module.
+
+| Parse | With the policy | Repeat |
+|:--|--:|--:|
+| JSON, nodes | -0.14% | -0.81% |
+| JSON, typed values | -0.10% | +0.24% |
+| JSON, recognition | -0.01% | +0.05% |
+| JSON with Japanese text, nodes | +0.08% | +0.20% |
+| JSON with Japanese text, typed values | -0.09% | -0.02% |
+| JSON with Japanese text, recognition | -0.38% | -0.31% |
+| CSV, nodes | +0.07% | -0.05% |
+| XML, nodes | +0.07% | -0.01% |
+| Arithmetic with an Operators Rule, nodes | -0.25% | -0.38% |
+| Minilang, nodes | +0.08% | +0.01% |
+| Actions, heavy: nodes | -0.32% | -0.20% |
+| Actions, heavy: typed values | +0.02% | +0.00% |
+| Actions, heavy: closures | -0.28% | -0.19% |
+| Actions, heavy: bytecode | -0.13% | -0.14% |
+| Actions, elements: nodes | -0.37% | -0.29% |
+| Actions, elements: typed values | -0.09% | -0.11% |
+| Actions, elements: closures | -0.12% | -0.33% |
+| Actions, elements: bytecode | -0.25% | -0.07% |
+
+No row is above the parse without the policy by more than 0.1%, and two counts of one parse differ by more. The
+typed parse and the recognition of the corpus grammars were counted three times each in generated Go, with code
+points and bytes as the unit and with and without limits. The rows give the lowest and the highest difference of the
+medians over these four forms.
+
+| Grammar | Typed parse | Recognition |
+|:--|--:|--:|
+| Python | +0.04% to +0.16% | -0.02% to +0.22% |
+| YAML | -0.28% to +0.25% | -0.04% to +0.12% |
+| Go | -11.95% to -10.59% | -7.41% to -6.72% |
+| DuckDB | -0.08% to +0.12% | -0.05% to +0.10% |
+| TypeScript | -0.12% to +0.12% | -0.06% to +0.13% |
+| Minilang | -0.02% to +0.05% | +0.02% to +0.12% |
+| JSON | -0.08% to -0.02% | -0.04% to +0.03% |
+| CSV | -0.02% to +0.04% | -0.15% to +0.37% |
+| XML | +0.01% to +0.09% | -0.02% to +0.08% |
+
+Three counts of one parser differ by up to 0.6%, and apart from the Go grammar no difference is larger, so these
+counts neither show nor exclude a cost below that. Python is above in seven of its eight counts, by up to 0.2%; XML and
+Minilang are above in most of theirs, by up to 0.12%; the counts of YAML, DuckDB, TypeScript, JSON and CSV lie on both
+sides of zero. In the Go grammar the entries save more than the policy costs. The inputs of CUE and CEL are too short
+for a stable count.
+
+A lookup and a store of the memo that find their slot by position do not ask for the slots by entry ([The Storage of
+the Entries](#the-storage-of-the-entries)). Only one that misses does, which in a parse with slots by position is a
+lookup or a store past the last slot. The loops of the Go library for Operators Rules ask at run time whether a rule
+is a threshold rule. The parsers of the five grammars Python, YAML, DuckDB, Minilang and TypeScript do not call those
+loops, and what the question costs a parser that does is not counted.
 
 **Alternatives.** The entry "A wider scan-only class" of [Alternatives Considered](#alternatives-considered) was
 rejected because the trivia rules of the corpus have lookaheads, predicates or variables. Lookaheads do not keep a
-repetition from being a run site, and rules with predicates or variables keep their entries, so the wider class is
-taken for the rules that it does cover. The scan-only rules of the classifier are not widened. Two others were
+repetition from being a run site, and neither do variables or most predicates keep a rule from being covered, so the
+wider class is taken for the rules that it does cover. The scan-only rules of the classifier are not widened. Two others were
 considered:
 
 - *Rules that are called a bounded number of times from one start.* They need no entry either. The test follows the
   callers, the repetitions and the end of the input, and depends on which calls the memo answers, and on the corpus it
   adds no rule that the definition above does not cover.
-- *Predicates and actions that copy nothing.* `len($d) < 4` costs a constant, so a rule with it could be covered. The
-  proof for covered rules uses that nothing but the position decides what an evaluation does; a capture that a
-  predicate reads needs its own argument, which is left open.
+- *Any predicate that copies nothing.* A comparison of a capture with `nil`, or of its start with a number, costs a
+  constant too. No corpus grammar has such a rule, and the test would have to list what each operation costs, where
+  one form, `len`, is enough.
+- *Actions that copy nothing.* An action makes a value for the caller at every evaluation, and the argument for lists
+  without a copy would have to be made for each constructor. This is left open.

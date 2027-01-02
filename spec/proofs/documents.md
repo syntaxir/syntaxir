@@ -807,7 +807,7 @@ the entries of two positions, unless one of the following holds:
    $\varepsilon$ is then out of reach
    ([Work of a Document Parse](../runtime/documents.md#work-of-a-document-parse)).
 
-So the calls that $P$ evaluates are the calls whose key no earlier completed
+So the calls that $P$ evaluates are among the calls whose key no earlier completed
 parse since the last drop of the memo stored, the calls made in contexts of
 growths that the memo does not answer there, and the calls whose entries fall
 under 1, 2 or 3. A call that the memo answers counts one unit and its key if an
@@ -1030,7 +1030,12 @@ most three for each examination, which the events above bound.
 *Diagnostics and texts.* Publishing the recovered errors copies each error, its
 expected items and its messages; an error lists each expected item and each
 message at most once ([Syntax Errors](../runtime/parsing.md#syntax-errors)), so
-the copies come to at most $c \cdot D$. Making texts constant takes $J$ by (W3).
+the copies come to at most $c \cdot D$. Some stores of a
+Document take the recovered errors of the result without counting a unit
+([Compute Units](../runtime/parsing.md#compute-units)). By
+[Lemma 14 of the linear cost proof](linear-cost.md#lemma-14-shared-recovered-errors) all the takes
+of $P$ come to at most the errors recorded, the lists recorded and the takes, each of which belongs
+to an event, so to at most $c \cdot U$. Making texts constant takes $J$ by (W3).
 
 *Slots.* The work on the slots is $X_{\text{slots}}$.
 

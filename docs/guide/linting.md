@@ -162,7 +162,9 @@ measures it at each later position, and it can be worse when K grows with the in
 
 The class `linear` also shows a **budget**, a bound on the
 [compute units](../../spec/runtime/parsing.md#compute-units) with constants that the linter derives from the grammar, as
-in `at most 30 * n + 32 compute units`. The proof covers the form of the bound; the constants are checked by tests. The
+in `at most 30 * n + 32 compute units`. The proof covers the form of the bound; the constants are checked by tests. They
+leave out one cost, so a parse can pass the budget: when nested calls run the same leaf rule again at one position, as
+`r` in `e = "(" e? (r ")")?`, each call may walk the first 64 position units of a repetition in it again. The
 budget is usually far above what a parse spends, and it changes no limit.
 
 **Steps, time and memory.** The promises count steps that the specification defines, and hold for compute units, which
@@ -178,15 +180,16 @@ proportion to the steps plus the input. No class promises a number of seconds or
 |:--|:--|
 | Whole input | The cost and the compute units |
 | Stream | The cost, with the total length of the texts that `text` takes added to the bound |
-| `Document`, after any edits | The compute units. The work that they do not count, such as looking through the results that earlier parses left, has no such bound |
+| `Document`, after any edits | The compute units, with the exception below. The work that they do not count, such as looking through the results that earlier parses left, has no such bound |
 | With missing-token insertion | Nothing |
 
-**A premise that not every grammar meets.** The proof assumes that a parser stores the results of certain rules that
-call no other rule, and parsers do not store them yet. An example is a rule that repeats without an upper bound and has
-an action, as `rule word = x:[a-z]+ => text($x)`, or an Operators Rule that calls no rule.
-[Classification](../../spec/runtime/parsing.md#classification) defines them as threshold rules and names the exceptions.
-When the start rule reaches one that is no exception, the promise can leave out the cost of evaluating these rules, and
-the linter does not say so. Keep the compute limit on, which stops a parse of any class.
+**An exception for documents.** Some rules that call no other rule can be evaluated again and again from one position.
+An example is a rule that repeats without an upper bound and has an action, as `rule word = x:[a-z]+ => text($x)`, or an
+Operators Rule that calls no rule. [Classification](../../spec/runtime/parsing.md#classification) calls them threshold
+rules and names the exceptions. A parse of a whole input or a stream stores the results of their long evaluations, and
+the promises cover them. A `Document` can miss a stored result and evaluate the rule again. So when the start rule
+reaches one that is no exception, the promise for a `Document` can leave out the cost of evaluating these rules, and the
+linter does not say so. Keep the compute limit on, which stops a parse of any class.
 
 ## Reporting Commit Sites
 

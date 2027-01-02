@@ -44,7 +44,7 @@ Each assumption names the place where it is stated or argued, and what the repos
   and the edits: an [example in Documents](documents.md#example-a-lookahead-before-a-call) counts nearly
   twice $U_0$. For which grammars it holds is open
   ([Open Parts of Documents](documents.md#open-parts)).
-- **A2, the premises of Linear Cost (assumed, with premises that no implementation meets).** Every
+- **A2, the premises of Linear Cost (assumed).** Every
   rule that the start rule reaches satisfies conditions 1 to 5 of the
   [Linear Cost theorem](linear-cost.md#theorem-linear-cost), and the parse from scratch of $t$ meets
   every other premise under which that theorem gives its bound:
@@ -52,21 +52,10 @@ Each assumption names the place where it is stated or argued, and what the repos
     (R3′), (R4) and (R4′) for the covered rules of the
     [Setting](linear-cost.md#setting) of Linear Cost. That Setting shows them of the parses of the
     engine without missing-token insertion, so of the parse from scratch.
-  - *The threshold entries*, exact by (R1′), which give (R4′) there for the threshold rules. No implementation keeps them,
-    so the engine's parse from scratch does not meet this premise for a grammar with a scanning
-    source in a threshold rule. For such a grammar A2 assumes what the theorem takes from the
-    entries, (R4′) itself, of the parse from scratch as the engine makes it. That is enough,
-    though the theorem as stated asks for the entries: its proof takes from them only (R4′) and,
-    for the calls that an entry answers, (R1′), and a parse that keeps no entry answers no call
-    from one, so (R1′) holds of it with nothing to show.
-    The parse from scratch here is one that builds the tree of $t$, so the bound of a recognition does
-    not give the assumption: for
-    a [list rule](run-sites.md#lemma-9-rules-covered-by-records), as `("a" / "-")+`, the records are shown
-    to give (R4′) only where its value is not used, and a parse from scratch that builds the value can break
-    (R4′): it does where calls of the rule meet at one start without a constant bound and the recorded lists
-    there have no constant bound either, since each call copies the rest of the list. For a grammar in which that happens A2 is false of the engine's parse from scratch, and this proof
-    says nothing of it. Whether conditions 1 to 5 exclude every such grammar is open
-    ([What the Proof Does Not Show](#what-the-proof-does-not-show)).
+  - *The threshold entries*, exact by (R1′), which give (R4′) there for the threshold rules.
+    The parse from scratch is an ordinary parse without missing-token insertion, so
+    [Threshold Entries](../runtime/parsing.md#threshold-entries) asks them of it.
+    That the engine keeps them as specified is a matter of its tests, which A2 takes as given.
 
   The [Linear Cost theorem](linear-cost.md#theorem-linear-cost) itself is proved from these premises.
 - **A3, two terms of Lemma 6 (false for some parses).** The terms $X_{\text{chain}}$ and
@@ -126,9 +115,7 @@ premises of the [Linear Cost theorem](linear-cost.md#theorem-linear-cost). So
 [Lemma 19 of Linear Cost](linear-cost.md#lemma-19-units-of-a-parse) bounds its units, with the $K_s$
 and the $L_s$ of that parse. That lemma goes through the rows of the
 [Compute Units](../runtime/parsing.md#compute-units) table, the visits of lists by the operations of
-actions and the entries of recovered errors among them. Where A2 assumes (R4′) in place
-of the threshold entries, the lemma holds as the theorem does, since it takes from the entries only
-what the theorem takes. $\square$
+actions and the entries of recovered errors among them. $\square$
 
 The lemma bounds the units $U$ of $P$ itself in the same form, where $P$ meets its premises, with the
 parameters of $P$. That is no bound of $U$ by $U_0$, so it does not show A1.
@@ -218,20 +205,6 @@ counterexample shows that A4 does not hold without A2.
   [example in Documents](documents.md#example-a-lookahead-before-a-call), and the theorem says nothing of
   a parse for which it fails. For which grammars it holds is open
   ([Open Parts of Documents](documents.md#open-parts)).
-- **(R4′) without threshold entries.** It is not shown that conditions 1 to 5 exclude every
-  grammar for which (R4′) fails in the parse from scratch that the engine makes today, without
-  threshold entries. The grammars concerned are those in which that parse evaluates, at one start and
-  without a constant bound on the number of times, a threshold rule that is not scan-only: a
-  [list rule](run-sites.md#lemma-9-rules-covered-by-records) whose value is used, or a rule that reads
-  or binds a variable, has an action, a predicate, a `#recover` or a `#stream`, is an Operators Rule,
-  repeats something that keeps no records, or captures a run site with a minimum above 0. Two are
-  known, `main = (e / .)* $$` and `e = "(" e? (r ")")?` with `r = ("a" / "-")+` and with
-  `r = &(x:"q" (!"*/" .)+) "q"`; the classifier refuses both, the first with degree 2 and the second
-  with degree 3. None is known that the
-  conditions admit. A grammar without such a rule is not concerned, as those of JSON, CSV, XML,
-  TypeScript and CEL in the corpus; those of Go, Python, YAML, CUE and DuckDB there have some. The
-  question no longer matters for a parse from scratch that keeps the threshold entries that
-  the [Setting](linear-cost.md#setting) of Linear Cost assumes, since they give (R4′).
 - **Missing-token insertion.** A parse with insertion is outside the setting. The Linear Cost
   classes and the bound of Lemma 7 do not cover it, so the theorem says nothing about such a parse.
 - **Change notifications.** A parse with change notifications is outside Lemma 6, as the setting

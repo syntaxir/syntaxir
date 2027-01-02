@@ -18,7 +18,9 @@ The proof has three parts.
 - **To Core IR** ([Lemmas 1 to 5](#lemma-1-elaboration), [Operator
   Dispatch](#operator-dispatch), [Theorem 1](#theorem-1-core-ir)). The Core
   module that a backend consumes denotes the evaluation of the specification,
-  at both values of every optimization setting of this leg. This part is
+  at both values of every optimization setting of this leg, with the
+  experiment control `threshold-store-all` off
+  ([Lemma 2](#lemma-2-build-settings)). This part is
   proved from the rules of the specifications that it cites, and for the units
   of a Document parse given the hypothesis of [item 4 of Lemma
   1](#lemma-1-elaboration) on which repetitions a Document resumes.
@@ -52,7 +54,7 @@ backend.
 
 | Step | From, to | Required or settings | Lemma |
 |:--|:--|:--|:--|
-| `elaborate` | Checked grammar to Core IR | Required; reads `plain-calls`, `empty-scopes`, `direct-left-calls`, `operator-terminals` | 1, 2 |
+| `elaborate` | Checked grammar to Core IR | Required; reads `plain-calls`, `empty-scopes`, `direct-left-calls`, `operator-terminals`, `threshold-store-all` | 1, 2 |
 | `guards` | Core IR | Setting `guards` | 3 |
 | `scans` | Core IR | Setting `scans` | 4 |
 | `trivia-guards` | Core IR | Setting `trivia-guards` | 5 |
@@ -377,6 +379,11 @@ Each of these settings marks nodes or rules of the module; a mark allows the
 runtime a shorter way to the same outcome. Off, the mark is absent and the
 module is that of Lemma 1. On, the claim is that the marked way gives the
 outcome (O) and the units of the unmarked one.
+
+The step also reads `threshold-store-all`, an experiment control that is off
+unless a build decides it. It takes every evaluation of a threshold rule as
+long, so a parse counts other units than the specification gives. This proof
+takes it as off, here and in Theorem 1.
 
 **`plain-calls`.** The mark Plain is set on a rule that is no leader, that
 no ordinary parse memoizes (M) and that has no captures. A call of a marked
@@ -1826,7 +1833,7 @@ generated parsers with the engine. They are evidence, not proof.
 | The four build settings keep the outcome and the units | Lemma 2 | Proved |
 | `guards`, `scans`, `trivia-guards` preserve the module | Lemmas 3, 4, 5 | Proved |
 | `operator-dispatch` preserves the module and the slots that a longest match examines | Operator Dispatch | Proved |
-| The Core module denotes the program at every setting | Theorem 1 | Proved; the units of Document parses given the hypothesis of Lemma 1, item 4 |
+| The Core module denotes the program at every setting, with `threshold-store-all` off | Theorem 1 | Proved; the units of Document parses given the hypothesis of Lemma 1, item 4 |
 | A kept guard skips only where the skip is the evaluation | Lemma 6 | Proved given the contracts of `flow.skippedCalls` and `flow.triviaSkips` |
 | Every function that a completed table calls is in the table | Lemma 7 | Proved |
 | `rule-ends` keeps the values, the failures and the units of rules and lines | Rule Ends | Proved given the contracts of the operations |

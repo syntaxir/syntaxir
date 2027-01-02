@@ -1,6 +1,6 @@
 # Streaming
 
-Arata Furukawa · Last revised 2026-12-28
+Arata Furukawa · Last revised 2026-12-29
 
 This proof shows how a [stream parse](../runtime/streaming.md) relates to the
 ordinary parse of the same input. A stream hands each element of its `#stream`
@@ -39,15 +39,16 @@ unit, an input $t$ and a recording mode. Three parses are compared:
   stream: every evaluation of a memoized rule but that of the call of $S$ at
   depth 1 stores its result, and nothing is discarded.
 
-When the parses keep the [threshold entries](memoization.md#consequences) that
-the linear-cost proof assumes, $\mathcal{S}$, $\mathcal{B}$ and $\mathcal{B}_s$
+The parses keep [threshold entries](memoization.md#consequences): $\mathcal{S}$, $\mathcal{B}$
+and $\mathcal{B}_s$
 store the result of an evaluation of a threshold rule when it is long, which the
 positions where its repetitions, skips, operands and applications of operators
 end decide. The decision reads no unit, so the units of a text, which are counted
 in $\mathcal{S}$ and not in $\mathcal{B}$ (U), do not enter it. A parse with insertion keeps no
 threshold entry, so this paragraph asks nothing of it. Threshold entries are memo
 entries in all that follows: a stream drops them with the others (P), and a call
-looks its key up at its own position. A rule with `#stream` in its body is a
+looks its key up at its own position, where a store marked it. A stream drops the mark of a
+position with its entries. A rule with `#stream` in its body is a
 threshold rule at every call but the top call, which stores nothing (A).
 
 The outermost call of $\mathcal{B}$ is that of $S$ at depth 1, and its action
@@ -600,8 +601,8 @@ fail.
 $\mathcal{B}_s$, not of $\mathcal{B}$: an ordinary parse leaves no result for
 the first evaluation of a memoized rule at a position, which a later call
 evaluates again, while a stream stores every result
-([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). When the
-parses keep threshold entries, the two can also differ in which evaluations are
+([Evaluations of Rules](../runtime/parsing.md#evaluations-of-rules)). The two can also differ in
+which evaluations are
 long, and so in which entries answer later calls ([Setting](#setting)). Neither
 counts the units of the action of $S$ at the top call, nor those of the
 entries of recovered errors that `Parse` takes where it stores the result of

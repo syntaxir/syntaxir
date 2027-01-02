@@ -151,7 +151,7 @@ run sites, skip runs or scan sites
 ([Skip Runs](../runtime/parsing.md#skip-runs),
 [Scan Sites](../runtime/parsing.md#scan-sites)), so with insertion this case
 is empty. A parse that keeps the [threshold entries](memoization.md#consequences) that
-the linear-cost proof assumes is a parse of that theorem too (*Threshold
+the specification describes is a parse of that theorem too (*Threshold
 entries* there), so the lemma holds of it. It treats each
 round of an Operators Rule that takes a carry as the round that evaluates its
 settled outcome, and each level that takes a recorded failure as the level that
@@ -327,7 +327,7 @@ induction on the order of completion every outcome, as the evaluation of the
 alternative would. $\square$
 
 *Threshold entries.* In a parse that keeps the [threshold
-entries](memoization.md#consequences) of the linear-cost proof, the skip of
+entries](memoization.md#consequences), the skip of
 Lemma 4 leaves, by the same rule, the entry that the evaluation would store. The
 outcomes do not rest on it: an entry that is stored or left out only changes
 which calls the parse evaluates, and the memoization theorem holds for every

@@ -11,8 +11,10 @@ its length, and those lengths add up to the input plus a constant per walk
 (Lemma 3). The walks again from one start of a run site free of the
 environment with no minimum, whose element costs a constant, take its record
 after a constant number of them (Lemma 7). A rule whose repetitions are all
-sites, one inside another or not, costs a constant from a start after a constant
-number of evaluations there (Lemma 9). It extends the [Skip Runs](skip-runs.md) proof, whose definitions
+sites, one inside another or not, costs at most a constant times $L + 1$ from a
+start with one combination of values of the variables that it reads, after a
+constant number of evaluations there with these values (Lemma 9); $L$ is $0$
+where no variable holds a string. It extends the [Skip Runs](skip-runs.md) proof, whose definitions
 of outcomes, ranges, slots and walks it uses. It differs from that proof where a
 run site differs from a skip-run site: the element calls rules, captures,
 builds values, recovers errors, reads and binds variables, and the walks of a
@@ -646,39 +648,70 @@ resume a repetition. Walks from different starts each pay their own length, whic
 
 ## Lemma 9 (Rules Covered by Records)
 
-Let a parse insert no missing tokens and resume no repetition of a document, and let $\rho$ be a
-rule that is [covered by records](../runtime/parsing.md#rules-covered-by-records) and $p$ a
-position. All the evaluations of calls of $\rho$ at $p$ but at most $N$ cost at most $D$ each, and
-each evaluation there costs at most $A$ times one more than what the first evaluation at $p$ would
-cost without records. $N$, $D$ and $A$ depend only on $\rho$ and on the constants of the sites.
+Let a parse insert no missing tokens and resume no repetition of a document, and let $\rho$ be a rule that
+is [covered by records](../runtime/parsing.md#rules-covered-by-records) and $p$ a position. Let $\nu$ be a
+combination of values of the variables that $\rho$ reads, and $L$ the number of
+[Classification](../runtime/parsing.md#classification): the largest size of a value of a variable that a
+copying operation copies or that a memo lookup or the lookup of a run-site record compares, $0$ when no
+variable holds a string. All the evaluations of calls of $\rho$ at $p$ with the values $\nu$ but at most $N$
+take at most $D$ steps and cost at most $D (L + 1)$ each. Each evaluation there takes at most $A$ times one more than the
+steps that the first evaluation at $p$ with $\nu$ would take without records, and costs at most $A$ times
+one more than what that one would cost, the hashes and comparisons of the values of the keys of its walks
+left out, which cost at most $A (L + 1)$ for each step that it takes. $N$, $D$ and $A$ depend only on $\rho$
+and on the constants of the sites. The steps are those of (R4′) of the [linear-cost
+proof](linear-cost.md#setting): an operation on a value is one step, whatever its length. When $\rho$ reads
+no variable, there is one $\nu$, no walk has a key to compare, and $D (L + 1)$ reads $D$.
 
-Lemma 7 asks that the element of the run site has no repetition without an upper bound. Here it can
-have them, one inside another to any depth. The lemma is shown from the inside out: it bounds the
-evaluations of each expression of the body at each position, whatever contains them.
+Lemma 7 asks that the element of the run site has no repetition without an upper bound. Here it can have
+them, one inside another to any depth. The lemma is shown from the inside out: it bounds the evaluations of
+each scope of the body at each position, whatever contains it.
 
-*Proof.* Below, an expression is a part of the body of $\rho$, the body included, and the
-evaluations of an expression at $q$ are those that the whole parse makes, in both lookahead states
-and in $\rho$ and its value-free twin alike.
+*Proof.* A **scope** is the body of $\rho$ or the element of a repetition without an upper bound in it.
+Below, the evaluations of a scope at $q$ with $\nu$ are those that the whole parse makes while the variables
+that $\rho$ reads have the values $\nu$, in both lookahead states and in $\rho$ and its value-free twin
+alike.
 
-**What an evaluation does is fixed by its position.** $\rho$ calls no rule, reads and binds no
-variable and has no predicate, action or recovery. By Lemma 1 for the run sites and Lemma 4 for the
-scan sites, a walk that takes a record ends where the walk that evaluates its iterations ends. So
-whether an evaluation of an expression at $q$ matches, where it ends, and which expressions it
-evaluates at which positions, apart from the iterations that records answer, are functions of $q$
-and the input alone. The evaluations at $q$ can differ in the values that they build, in the
-expectations, which a lookahead silences, and in the iterations that records answer.
+**What an evaluation does is fixed by its start and the values.** $\rho$ calls no rule, binds no variable
+and has no action or recovery. So the variables keep the values $\nu$ during an evaluation of $\rho$. A
+predicate of a scope reads variables and the captures of its own scope alone, since a
+[capture](../language/parser-expressions.md#capture) is not visible in the element of a repetition below it.
+By Lemma 1 for the run sites and Lemma 4 for the scan sites, a walk that takes a record ends where the walk
+that evaluates its iterations ends. So for a scope that is evaluated at $q$ with $\nu$, whether it matches,
+where it ends, what its captures span, what its predicates answer, and which walks it makes from which
+starts are functions of $q$, $\nu$ and the input alone, by induction on the depth of the scopes in it. An
+expression inside a scope can do different things at one position, since a predicate after a capture can
+read where the capture began; the scope as a whole cannot. The evaluations of a scope at $q$ with $\nu$ can
+differ in the values that they build, in the expectations, which a lookahead silences, and in the iterations
+that records answer.
 
-**Walks from one start.** Let $\sigma$ be a run site in the body of $\rho$ with the element $e$ and
-the minimum $m$, and let $B_\sigma = \max(c_{\mathrm{hot}}, m + 1)$. Let $s$ be a start,
-$s = r_0 < r_1 < \dots$ the positions that a walk from $s$ without records visits and $t$ its end.
-These are functions of $s$. Claim: at most ten walks of $\sigma$ from $s$ in the parse are not of the
-following kind, five in each lookahead state. Each other walk evaluates $e$ at most $B_\sigma$ times,
-only at positions among $r_0, \dots, r_{B_\sigma - 1}$ and at most once at each, and copies fewer
+**What a predicate costs.** Let $\pi$ be a predicate of $\rho$. It is a constant number of operations on
+literals, values of variables and lengths of captures. A capture of $\rho$ is a node, a list of nodes or
+`nil`, and not a string: $\rho$ has no action and calls no rule, so nothing in it gives a string value. The
+length of such a capture costs a constant and counts no unit ([Compute
+Units](../runtime/parsing.md#compute-units)), however far it spans. So an evaluation of $\pi$ takes a
+constant number of steps and costs at most a constant times $L + 1$. An operation on the value of a variable
+is a copying operation, whose operands have a size of at most a constant times $L + 1$ by the definition of
+$L$, or a comparison with a literal, which costs a constant ([Cost](../runtime/parsing.md#cost)), or one
+that costs a constant whatever the value. So a long value that no operation copies and no lookup compares
+adds nothing, in $L$ or in the cost. This holds at each evaluation of $\pi$, in every
+iteration again: a scope evaluates each of its predicates at most a constant number of times, and what that
+adds up to is counted below with the evaluations of the scope. The records do not lower the cost of $\pi$,
+and need not. Any other read of a capture would break this: the text of a capture costs its length in a
+stream, and `text($x) + "."` builds a string of that length anywhere, at each evaluation from one start.
+
+**Walks from one start.** Let $\sigma$ be a run site in the body of $\rho$ with the element $e$ and the
+minimum $m$, and let $B_\sigma = \max(c_{\mathrm{hot}}, m + 1)$. Let $s$ be a start, $s = r_0 < r_1 < \dots$
+the positions that a walk from $s$ with the values $\nu$ and without records visits and $t$ its end. These
+are functions of $s$ and $\nu$. Claim: at most ten walks of $\sigma$ from $s$ with $\nu$ in the parse are
+not of the following kind, five in each lookahead state. Each other walk evaluates $e$ at most $B_\sigma$
+times, only at positions among $r_0, \dots, r_{B_\sigma - 1}$ and at most once at each, and copies fewer
 than $c_{\mathrm{hot}}$ elements of a record behind its own.
 
-$e$ calls no rule, so no walk of $\sigma$ begins inside an iteration of $\sigma$: the slots and the
-hot state of $\sigma$ do not change during an iteration of its own walks, whatever the sites inside
-$e$ do.
+$e$ calls no rule, so no walk of $\sigma$ begins inside an iteration of $\sigma$: the slots and the hot
+state of $\sigma$ do not change during an iteration of its own walks, whatever the sites inside $e$ do. In
+the four cases "walk from $s$" means one with $\nu$. The key of $\sigma$ is a set of variables that $\rho$
+reads, since $e$ binds none and calls no rule. So all the visits of a walk have one key, which $\nu$ fixes,
+and walks with $\nu$ find each other's records ([Setting](#setting), *Keys*).
 
 1. The walk is short: $t - s < c_{\mathrm{hot}}$. Each iteration but the last one consumes input,
    so every walk from $s$ evaluates $e$ at most $t - s + 1 \le c_{\mathrm{hot}}$ times. The rest that a
@@ -689,16 +722,18 @@ $e$ do.
    most $m$ times.
 3. The walk ends at $r_m$ or before, with its minimum reached. It evaluates $e$ at most $m + 1$
    times.
-4. Otherwise $t - s \ge c_{\mathrm{hot}}$ and $t > r_m$. As in the proof of Lemma 7, at most two
-   walks from $s$ in a lookahead state find the site not hot. Of the others, at most one finds the
-   slot of $r_m$ fresh, and marks it when it moves past $r_m$, which it does since $t > r_m$. Every
-   later one finds the slot visited or recorded when it reaches $r_m$, after its first $m$ iterations.
-   If the slot holds a record for the kind of the walk, the walk takes it. Otherwise the walk records
-   from there on at the latest, and when it ends it stores a record for $r_m$, which serves every later walk of its kind: at most one walk of each
-   kind finds none. That makes five. Each other walk evaluates $e$ at $r_0, \dots, r_{m-1}$ and
-   takes the record of $r_m$. If $m = 0$ it has no elements of its own, so its list is the recorded one, shared
-   without a copy. If $m > 0$ the walk builds no list, by the definition of a covered rule, as shown
-   below: nothing is copied.
+4. Otherwise $t - s \ge c_{\mathrm{hot}}$ and $t > r_m$. As in the proof of Lemma 7, at most two walks from
+   $s$ in a lookahead state find the site not hot. This holds whatever walks with other values come between:
+   the furthest end only grows, and the site stays hot once it is. Of the others, at most one finds the slot
+   of $r_m$ fresh, and marks it when it moves past $r_m$, which it does since $t > r_m$. Every later one
+   finds the slot visited or recorded when it reaches $r_m$, after its first $m$ iterations. A walk with
+   other values may have marked the slot before any of them, and then none finds it fresh. If the slot holds
+   a record for the key and the kind of the walk, the walk takes it; a record under another key is neither
+   found nor replaced. Otherwise the walk records from there on at the latest, and when it ends it stores a
+   record for $r_m$, which serves every later walk of its kind: at most one walk of each kind finds none.
+   That makes five. Each other walk evaluates $e$ at $r_0, \dots, r_{m-1}$ and takes the record of $r_m$. If
+   $m = 0$ it has no elements of its own, so its list is the recorded one, shared without a copy. If $m > 0$
+   the walk builds no list, by the definition of a covered rule, as shown below: nothing is copied.
 
 In case 4 a minimum above $0$ is no obstacle, because the record of $r_m$ says how the rest of the
 walk goes, not how many iterations came before it: the walk that takes it has matched $m$ iterations
@@ -710,46 +745,89 @@ A site with $m > 0$ builds no list for this reason. By the definition it stands 
 `#atomic`, a discard, a negative lookahead or a [value-free](../runtime/parsing.md#evaluations-of-rules)
 positive lookahead, one with no capture outside its nested repetitions, with no capture between the two.
 None of these uses the values of its expression, and below them only a capture, a recovery or a `#stream`
-could ask for a value again: a sequence, a choice, an option, a repetition, a label and a further
-construct of these four kinds pass on that no value is used, and so does a positive lookahead that is not
-value-free. A capture in a nested repetition of a value-free lookahead is read in its iteration alone, so
-it asks for the value of what it captures and of nothing beside it. A capture between is excluded, in a
-repetition too, and $\rho$ has no `#recover` and no `#stream`. A predicate or an action reads nothing but
-captures, and $\rho$ has none. A positive lookahead that is not value-free is no such place by itself:
-where the value of the body around it is used, it builds the values of its whole expression. In
-`&(x:"q" ("a" / "-")+) "q"` the repetition builds its list, though the capture does not hold it, and each
-later walk copies the rest of the recorded list.
+could ask for a value again, a predicate only through a capture: a sequence, a choice, an option, a
+repetition, a label and a further construct of these four kinds pass on that no value is used, and so does a
+positive lookahead that is not value-free. A capture in a nested repetition of a value-free lookahead is
+read in its iteration alone, so it asks for the value of what it captures and of nothing beside it. A
+capture between is excluded, in a repetition too, and $\rho$ has no `#recover`, no `#stream` and no action.
+A predicate reads nothing of the match but captures. A positive lookahead that is not value-free is no such
+place by itself: where the value of the body around it is used, it builds the values of its whole
+expression. In `&(x:"q" ("a" / "-")+) "q"` the repetition builds its list, though the capture does not hold
+it, and each later walk copies the rest of the recorded list.
 
-**Costly evaluations.** For each expression $x$ there are constants $N_x$ and $D_x$ such that at each
-position $q$ at most $N_x$ evaluations of $x$ in the parse cost more than $D_x$. The proof is by
-induction on the structure of $x$.
+**Costly evaluations.** For each scope $x$ of $\rho$ there are constants $N_x$ and $D_x$ such that, at each
+position $q$ and for each $\nu$, at most $N_x$ evaluations of $x$ in the parse take more than $D_x$ steps or
+cost more than $D_x (L + 1)$. The proof is by induction on the number of scopes inside $x$.
 
-- $x$ is a scan site. By Lemma 6, $N_x = 12$, three walks in each of its four modes, and
-  $D_x = \max(T + 3, m_x + 2)$, with $m_x$ the minimum of the site.
-- $x$ is a run site with the element $e$. By the claim, every walk from $q$ but ten evaluates $e$ at
-  most once at each of $B_x$ positions that $q$ fixes. By the induction hypothesis at most $N_e$
-  evaluations of $e$ at each of these positions cost more than $D_e$. So all but
-  $N_x = 10 + B_x N_e$ of the walks make only evaluations of $e$ that cost at most $D_e$. With (R3) of
-  the [linear-cost proof](linear-cost.md#setting) for the steps outside the iterations, such a walk costs at most
-  $D_x = B_x (D_e + c_R) + c_R + c_{\mathrm{hot}}$.
-- $x$ is any other expression. It is no repetition without an upper bound, so an evaluation of it
-  at $q$ evaluates its direct parts at most $w_x$ times, a constant of the grammar, at positions
-  that $q$ fixes, and costs at most a constant $c_x$ besides. It costs more than
-  $D_x = c_x + w_x \max_y D_y$, over the parts $y$ of $x$, only if one of those evaluations of a part
-  is costly. So $N_x = w_x \max_y N_y$ suffices, and $0$ when $x$ has no parts.
+An evaluation of $x$ at $q$ with $\nu$ makes walks of the repetitions without an upper bound that stand in
+$x$ and in no scope inside it. Their number is at most $w_x$, the product of the upper bounds of the bounded
+repetitions around each, summed over them, and their starts are functions of $q$ and $\nu$. Outside these
+walks the evaluation is a finite expression, with the predicates of the scope, so it takes at most $c_x$
+steps and costs at most $c_x (L + 1)$, with $c_x$ a constant of the grammar.
 
-An evaluation of a call of $\rho$ at $p$ is one of the body at $p$, with at most a constant for the
-call, which gives $N$ and $D$.
+- A walk of a scan site. By Lemma 6, all the walks from one start but twelve, three in each of its four
+  modes, cost at most $\max(T + 3, m + 2)$, with $m$ the minimum of the site. The site reads no variable, so
+  this holds of the walks with all values together.
+- A walk of a run site $\sigma$ with the element $e$. By the claim, every walk from one start with $\nu$ but
+  ten evaluates $e$ at most once at each of $B_\sigma$ positions that the start and $\nu$ fix. By the
+  induction hypothesis at most $N_e$ evaluations of $e$ with $\nu$ at each of these positions are above
+  $D_e$. So all but $10 + B_\sigma N_e$ of the walks make only evaluations of $e$ within $D_e$. With (R3) of
+  the [linear-cost proof](linear-cost.md#setting) for the steps outside the iterations, such a walk takes at
+  most $D_\sigma = B_\sigma (D_e + c_R) + c_R + c_{\mathrm{hot}}$ steps and costs at most $D_\sigma (L +
+  1)$, its key included.
 
-**Against the first evaluation without records.** Let $F_x(q)$ be what an evaluation of $x$ at $q$
-costs without records, the greater of the two with and without values. The two differ by at most a constant factor, since $\rho$ has no
-action and each step of an evaluation builds at most a constant number of nodes and list elements.
-With records, an evaluation of $x$ at $q$ costs at most $A_x (F_x(q) + 1)$, by induction on $x$. For a
-scan site this is Lemma 5. A walk of a run site evaluates some of the iterations that the walk without
-records evaluates, each at most $A_e$ times its cost and one more, with at most $c_R$ steps for each
-and $c_R$ besides, and it copies at most one element for each iteration that a record answers, each
-of which costs at least one step without records. Any other expression evaluates the same parts at
-the same positions as without records. This gives $A$. $\square$
+So $N_x$ is the sum of these numbers, $12$ or $10 + B_\sigma N_e$, over the at most $w_x$ walks, and $D_x$
+is $c_x$ plus the sum of the bounds of the walks. For a scope with no repetition without an upper bound,
+$N_x = 0$. An evaluation of a call of $\rho$ at $p$ is one of the body at $p$, with at most a constant for
+the call, which gives $N$ and $D$.
+
+**Against the first evaluation without records.** Let $F_x(q)$ be what an evaluation of the scope $x$ at $q$
+with $\nu$ costs without records, the greater of the two with and without values. The two differ by at most
+a constant factor, since $\rho$ has no action and each step of an evaluation builds at most a constant
+number of nodes and list elements. With records, an evaluation of $x$ at $q$ with $\nu$ costs at most $A_x
+(F_x(q) + 1)$, the keys left out, by induction on the scopes inside $x$. For a walk of a scan site this is
+Lemma 5. A walk of a run site evaluates some of the iterations that the walk without records evaluates, each
+at most $A_e$ times its cost and one more, with at most $c_R$ steps for each and $c_R$ besides, and it
+copies at most one element for each iteration that a record answers, each of which costs at least one step
+without records. What stands outside the walks is evaluated as without records, its predicates on the same
+values. The same holds of the steps, with a hash and a comparison of a key counted as steps. By (R3) of the
+linear-cost proof a walk of a site that is not free of the environment hashes and compares values of its key
+at most a constant number of times, and a constant number more for each iteration that it evaluates, each at
+a cost of at most $L + 1$. This gives $A$. $\square$
+
+**The key of a walk.** A walk of a run site that is not free of the environment counts one unit for each
+variable of its key and one for each byte of each string value among them, once, when it starts ([Compute
+Units](../runtime/parsing.md#compute-units)), since the element of a covered rule binds no variable. A
+lookup compares the values of a constant number of records, whatever the number of combinations at the
+position, and a store keeps the strings that the variables hold and copies none. The units that count the
+building of a string by its length do not pay for this: one assignment can stand before any number of walks.
+So the keys have a bound of their own. In an evaluation that is not costly they are in $D (L + 1)$. In the
+others they cost a constant times $L + 1$ for each step, and Lemma 17 of the linear-cost proof counts them
+over the parse, with those of all the other walks, in its parts 2 and 3: at most a constant times $L + 1$
+for each activation, which is the factor $K (L + 1) \hat{n}$ of its theorem.
+
+**How many combinations.** Without the records, a parse would store the long evaluations of $\rho$ as
+threshold entries under the start and the values of the same variables ([Threshold
+Entries](../runtime/parsing.md#threshold-entries)). With either, at each start and for each combination a
+constant number of evaluations are costly, and the others cost at most a constant times $L + 1$. So the
+number of combinations enters both bounds as the same factor, the $K$ of the linear-cost theorem, and what a
+parse with the entries is shown to cost, one without them is shown to cost too, with other constants.
+Neither bounds $K$. In `e = "(" {v := v + 1} e? (w ")")?` with an `int` variable `v`, on `(` $n$ times and
+`ab` $n$ times, each of the $n$ levels calls `w` at the one position behind the last `(`, each with its own
+value of `v`, so $K = n$. With `w = ("ab" {v > 0})*`, whose element reads `v`, each of the $n$ values has
+its costly walk of $n$ iterations, and with entries its long evaluation. With `w = ("ab")* {v > 0}` the
+entries still ask for one long evaluation for each value. The site is free of the environment, so its
+records serve all the values, and at most ten walks are costly in all.
+
+**Records that are dropped, and Documents.** The shared hot state and marks of a site serve all the values,
+and the claim uses of them only that the site stays hot and that a slot never returns from visited to fresh
+while a walk can still start there. In a stream and in a parse from a reader, a drop removes the slots and
+the records of the positions before the input that is given up, where no later walk starts, and leaves the
+hot state (*When the records are not there* below). No edit comes between two walks of a parse, and the hot
+state, the marks and the records last for one parse: the next parse of a Document starts with none of them,
+for any value. What the runs that a Document carries do is no part of this lemma, which leaves out resumed
+repetitions; for a rule that reads a variable, the [linear-cost proof](linear-cost.md#setting) claims
+nothing in a Document but what it claims of a threshold rule.
 
 For a rule in which no repetition without an upper bound holds another, $N$ is $12$ for each walk of a
 scan site and $10$ for each walk of a run site that one evaluation makes. A run site that holds others
@@ -798,7 +876,8 @@ whatever the reason. The ways in which a record of a start can be missing are th
 - *A Document.* Records of sites last for one parse, so an edit leaves none, inside a run or not. A
   Document memoizes $\rho$, and its twin with it, at every call
   ([Results that are stored](../runtime/documents.md#reuse-model)), and a lookup finds the entry of its
-  key whatever else stands at the position, so in one parse at most one evaluation of each completes
+  key whatever else stands at the position. So for a rule that reads no variable, in one parse at most one
+  evaluation of each completes
   from a start in each lookahead state, whether it resumes a repetition or not. The records bound the
-  evaluations without the entries too, as *Resumed repetitions in a rule that calls no rule* in the
+  evaluations of such a rule without the entries too, as *Resumed repetitions in a rule that calls no rule* in the
   [Setting](linear-cost.md#setting) of the linear-cost proof shows.

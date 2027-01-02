@@ -53,7 +53,8 @@ stores its position in the host before each such call that reads it, and reads b
 call moves. The generator knows the flags of each rule, so it prints only the events that a call of the
 rule has: the unit, the check of the counter for a rule on a cycle of calls, the record of the first
 call for a rule whose memoization a parse defers, and the lookup and the store for a call that is not
-the first at its position. It counts
+the first at its position. A call of a threshold rule looks its entry up only at a start that the start
+table marks, and stores a long evaluation with `FastThreshold`. It counts
 units into the host's counter at the events where the exact tier counts them, so the counter is exact
 at every check and at every host call. Both tiers therefore decide the compute and depth limits at
 the same events, with the same count. The fast tier reports its outcome only when the exact tier
