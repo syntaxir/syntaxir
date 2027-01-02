@@ -142,6 +142,7 @@ func (a *frameScratch) bytes() uint64 {
 // sites by their number.
 func (p *Parser) heldBytes() uint64 {
 	n := p.idx.bytes() + uint64(len(p.dec)+len(p.decInv)*4) + uint64(len(p.lines))*intBytes
+	n += p.starts.bytes(p.heldInput())
 	if d := p.Document; d != nil {
 		// The chunks of a Document's text and their offsets: the index of the text, which, as the input
 		// of an ordinary parse, is not counted.

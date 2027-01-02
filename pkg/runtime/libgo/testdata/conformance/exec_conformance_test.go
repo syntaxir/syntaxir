@@ -279,6 +279,12 @@ func (m *rtMachine) Call(o *code.Op, args []any) (res []any) {
 		p.memoStore(rule, level, env, false, d)
 		m.entries.stored(d, p.memoGet(rule, pos, level, env, false))
 		return nil
+	case "memo.storeThreshold":
+		rule, pos, level, env := key()
+		d := args[4].(*memoDraft[*valueimpl.Node])
+		p.thrStore(rule, level, env, d)
+		m.entries.stored(d, p.memoGet(rule, pos, level, env, false))
+		return nil
 	case "memo.splice":
 		// A Document edit: the Document's memo is the table of its next parse.
 		confEdit(p, byteEdit(i(0), i(1), i(2)))
@@ -318,7 +324,7 @@ func confEdit(p *Parser, ed documentEdit) {
 }
 
 var (
-	rtMemoOps   = []string{"memo.lookup", "memo.draft", "memo.store", "memo.ok", "memo.end", "memo.silent", "seen.first"}
+	rtMemoOps   = []string{"memo.lookup", "memo.draft", "memo.store", "memo.storeThreshold", "memo.ok", "memo.end", "memo.silent", "seen.first"}
 	rtBudgetOps = []string{"budget.charge", "budget.used"}
 	rtStreamOps = []string{"memo.prune", "memo.floor"}
 	rtDocOps    = []string{"memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice"}
@@ -351,7 +357,8 @@ func rtSuites() []conform.Suite {
 				case "stream":
 					ops = append(slices.DeleteFunc(ops, func(o string) bool { return o == "seen.first" }), rtStreamOps...)
 				case "document":
-					ops = append(slices.DeleteFunc(ops, func(o string) bool { return o == "seen.first" }), rtDocOps...)
+					// Nor does the call of a threshold rule in a Document store an entry of its own.
+					ops = append(slices.DeleteFunc(ops, func(o string) bool { return o == "seen.first" || o == "memo.storeThreshold" }), rtDocOps...)
 				}
 				// The operations of the memo are no events: a call counts its key where it is made.
 				free := slices.Clone(ops)
@@ -374,7 +381,7 @@ func rtSuites() []conform.Suite {
 			New: func(c ref.Config) conform.Impl { return newRTMachine(c, false, false, false) }})
 	for _, controlled := range []bool{false, true} {
 		// The typed memo serves the parses from scratch: a typed Document parses Nodes.
-		ops := []string{"memo.lookup", "memo.draft", "memo.store", "memo.ok", "memo.end", "memo.silent"}
+		ops := []string{"memo.lookup", "memo.draft", "memo.store", "memo.storeThreshold", "memo.ok", "memo.end", "memo.silent"}
 		free := slices.Clone(ops)
 		if controlled {
 			ops = append(ops, rtBudgetOps...)
@@ -507,6 +514,11 @@ func (m *typedMachine) Call(o *code.Op, args []any) (res []any) {
 	case "memo.store":
 		d, env := args[4].(*memoDraft[any]), m.vals[args[3].(int64)]
 		p.memoStore(i(0), i(2), env, false, d)
+		m.entries.stored(d, p.memoGet(i(0), i(1), i(2), env, false))
+		return nil
+	case "memo.storeThreshold":
+		d, env := args[4].(*memoDraft[any]), m.vals[args[3].(int64)]
+		p.thrStore(i(0), i(2), env, d)
 		m.entries.stored(d, p.memoGet(i(0), i(1), i(2), env, false))
 		return nil
 	case "budget.charge":
@@ -840,7 +852,7 @@ func TestExecConformanceDetectsBrokenLib(t *testing.T) {
 				ops = rtDocEditOps
 			}
 			if b.document {
-				ops = append(slices.DeleteFunc(append([]string(nil), rtMemoOps...), func(o string) bool { return o == "seen.first" }), rtDocOps...)
+				ops = append(slices.DeleteFunc(append([]string(nil), rtMemoOps...), func(o string) bool { return o == "seen.first" || o == "memo.storeThreshold" }), rtDocOps...)
 			}
 			if b.stream {
 				ops = append(slices.DeleteFunc(append([]string(nil), rtMemoOps...), func(o string) bool { return o == "seen.first" }), rtStreamOps...)

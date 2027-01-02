@@ -161,6 +161,18 @@ rule letters = d:[a-z]+ => text($d)
 rule main = (w:letters "!" => $w) / (w:letters "?" => $w) / (w:letters "=" => $w) / (w:letters ":" => $w) / (w:letters "," => $w) / (w:letters "." => $w) / (w:letters ";" => $w)
 rule letters = d:[a-z]+ => text($d)
 `, inputs: []string{flowConformLong + flowConformLong + ";", "ab;"}},
+	// A rule with an action is a threshold rule, whose entry answers its later calls, so the walks of
+	// scanvals and scanvalsu take no record. A rule that is covered by the records of its scan site
+	// walks at each call: the fourth walk and the later ones take the values that the third recorded.
+	{name: "scanvalsl", src: `@start
+rule main = (w:letters "!" => $w) / (w:letters "?" => $w) / (w:letters "=" => $w) / (w:letters ":" => $w) / (w:letters "," => $w) / (w:letters "." => $w) / (w:letters ";" => $w)
+rule letters = [a-z]+
+`, inputs: []string{flowConformLong + flowConformLong + ";", "ab;"}},
+	{name: "scanvalst", src: `@start
+rule main = (w:letters "!" => $w) / (w:letters "?" => $w) / (w:letters "=" => $w) / (w:letters ":" => $w) / (w:letters "," => $w) / (w:letters "." => $w) / (w:letters ";" => $w)
+rule letters = [a-z]+
+`, opts: common.GenOptions{Types: true, TypedOnly: true}, inputs: []string{flowConformLong + flowConformLong + ";", "ab;"},
+		entries: []string{"_, err = ParseValue(in, opts...)"}},
 	{name: "ordinary", src: `@start
 rule main = (stmt ";")* $$
 rule stmt = -([a-z] [0-9] [a-z]) "!" / (c:[a-zA-Z0-9_+*/%.] "#" => text($c)) / -kw "(" / -kw "[" / !kw id
@@ -918,6 +930,14 @@ var flowFactHookList = []flowFactHook{
 		"func (p *Parser) FirstCall(r *Rule) bool {\n\tp.confKeyFact(r.varSlots)\n", 1},
 	{"the key of a call of a memoized typed rule", "call_exec.go", "func (p *TParser) firstCall(r *TRule) bool {\n",
 		"func (p *TParser) firstCall(r *TRule) bool {\n\tp.confKeyFact(r.varSlots)\n", 1},
+	{"the key of a threshold rule at a marked start", "call_exec.go", "\tif p.thrMarked(start) {\n\t\tp.KeyUnits(r)\n",
+		"\tif p.thrMarked(start) {\n\t\tp.confKeyFact(r.varSlots)\n\t\tp.KeyUnits(r)\n", 2},
+	{"the key of a threshold rule that stores", "call_exec.go", "\tif p.thrLong {\n\t\tp.KeyUnits(r)\n",
+		"\tif p.thrLong {\n\t\tp.confKeyFact(r.varSlots)\n\t\tp.KeyUnits(r)\n", 2},
+	{"the key of a typed threshold rule at a marked start", "call_exec.go", "\tif p.thrMarked(start) {\n\t\tp.KeyUnits(r.Rule)\n",
+		"\tif p.thrMarked(start) {\n\t\tp.confKeyFact(r.Rule.varSlots)\n\t\tp.KeyUnits(r.Rule)\n", 2},
+	{"the key of a typed threshold rule that stores", "call_exec.go", "\tif p.thrLong {\n\t\tp.KeyUnits(r.Rule)\n",
+		"\tif p.thrLong {\n\t\tp.confKeyFact(r.Rule.varSlots)\n\t\tp.KeyUnits(r.Rule)\n", 2},
 	{"a growth step", "call_exec.go", "v, ok := p.invoke(r, min)\n", "confFact(\"step\", 1, nil)\nv, ok := p.invoke(r, min)\n", 4},
 	{"the calls of a skip of rules that the parse does not memoize", "units.go", "func (p *Parser) SkipUnits(n uint64) {\n",
 		"func (p *Parser) SkipUnits(n uint64) {\n\tconfFact(\"call\", int(n), nil)\n", 1},

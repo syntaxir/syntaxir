@@ -213,7 +213,8 @@ func SetFastNodeLowering(name string, on bool) func() {
 // FastNodeLowerings returns the names of the lowerings of the fast tier of Parse, with those that it shares with
 // Recognize.
 func FastNodeLowerings() []string {
-	return slices.Concat(slices.Sorted(maps.Keys(fastNodeLowerings)), []string{"units", "poll", "nesting", "door", "storeEnd", "fold"})
+	return slices.Concat(slices.Sorted(maps.Keys(fastNodeLowerings)), []string{"units", "poll", "nesting", "door", "storeEnd", "fold",
+		"thrDoor", "thrStore", "thrReach", "thrUnits", "thrSpan"})
 }
 
 // FastLowerings returns the names of the fast tier's lowerings (fastLowerings).

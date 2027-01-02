@@ -419,6 +419,15 @@ func (p *Parser) memoStore(rule, min int, key []any, ident bool, d *memoDraft[*v
 	p.memo.store(d, &memoKey{rule: int32(rule), min: int32(min), env: key, ident: ident}, p.gen, p.memoPositions(), p.memoCurrent)
 }
 
+// thrStore is memoStore for the entry of a threshold rule, which no Document stores (memoTable.needThreshold). It
+// offers the draft to no put, which would take a slot by position.
+func (p *Parser) thrStore(rule, min int, key []any, d *memoDraft[*valueimpl.Node]) {
+	if p.Stream != nil && p.countsMemory() {
+		p.Control.noteStored(d.pos)
+	}
+	p.memo.store(d, &memoKey{rule: int32(rule), min: int32(min), env: key, threshold: true}, p.gen, p.memoPositions(), p.memoCurrent)
+}
+
 // memoCurrent reports whether a lookup would return the entry x of the memo, and brings it up to date
 // with the edits of the Document. One that lags behind an edit it cannot be advanced past (advanceEntry)
 // is not current.

@@ -229,6 +229,12 @@ type Rule struct {
 	// missing-token insertion enabled runs instead (SetInsertion, forMissing); nil for a grammar
 	// without #missing and in the table of the insertion program itself.
 	ins *Rule
+	// Threshold means the rule is a threshold rule: a parse that reads no Document and inserts no
+	// missing token keeps threshold entries of it (threshold.go).
+	Threshold bool
+	// StoreAll makes every evaluation of the threshold rule long, so that each stores: the
+	// experiment control of the threshold policy, which the generator decides for each rule.
+	StoreAll bool
 	// Rec means the rule is on a cycle of calls: its entries count against the nesting limit.
 	Rec bool
 	// Cycle numbers the left-recursion cycle of a leader or a member of one from 1, and is 0 for
@@ -854,7 +860,7 @@ func parseSpend(r *Rule, input string, src *ReaderSource, o parseOptions) (n *va
 	if src != nil {
 		p.setReaderSource(src, o)
 	}
-	v, ok := p.Call(r.forParse(p), 0)
+	v, ok := p.ThresholdCall(r.forParse(p), 0)
 	p.Control.Check()
 	atEnd := ok && p.AtEndOrdinary()
 	p.endUnits(!atEnd)
@@ -990,6 +996,11 @@ type Parser struct {
 	// position (seen.defers): a parse of a whole input from scratch, neither a stream nor a Document
 	// parse (setDeferMemo).
 	deferMemo bool
+	// thrStart is the offset at which the evaluation of the threshold rule in progress began, and
+	// thrLong whether the evaluation is long (threshold.go). starts is the start table.
+	thrStart int
+	thrLong  bool
+	starts   startTable
 	// Document is set only by the private incremental runner.
 	Document *documentState
 	// edits are the edits of the Document since its memo was last dropped, and gen is their number:
@@ -2500,6 +2511,34 @@ func (p *Parser) Unisolate(m ExpMark) (far int, inner []ExpID) {
 	p.expBase, p.farthest, p.expBits = m.base, m.far, m.bits
 	return far, inner
 }
+
+// IsolateFrom is exp.isolateFrom: it begins the expectations of an evaluation from pos that records
+// only at pos or later. A record at pos or later is set aside, as by Isolate. A record before pos
+// stays in place, and the mark shares it (base -1, with pos as its position): the first expectation
+// of the evaluation replaces what the record holds.
+func (p *Parser) IsolateFrom(pos int) ExpMark {
+	if p.farthest < pos {
+		return ExpMark{far: pos, base: -1}
+	}
+	return p.Isolate(pos)
+}
+
+// UnisolateFrom is exp.unisolateFrom: it ends what IsolateFrom began and returns what the evaluation
+// recorded. For a mark that shares the record, that is the record itself if its farthest position is
+// the position of the mark or later, and otherwise nothing at that position; the record stays.
+func (p *Parser) UnisolateFrom(m ExpMark) (far int, inner []ExpID) {
+	if m.base >= 0 {
+		return p.Unisolate(m)
+	}
+	if p.farthest < m.far {
+		return m.far, nil
+	}
+	return p.farthest, p.exp[p.expBase:]
+}
+
+// Shared reports whether m is a mark of IsolateFrom that shares the record, so that ending it
+// changes nothing. It is for generated parsers; not a stable API.
+func (m ExpMark) Shared() bool { return m.base < 0 }
 
 func slicesEqual(a, b []ExpID) bool {
 	if len(a) != len(b) {

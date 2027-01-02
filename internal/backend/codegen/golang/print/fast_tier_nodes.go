@@ -98,7 +98,7 @@ var fastNodeOps = map[string]bool{
 	prim.OpKidsLen: true, prim.OpKids: true, prim.OpNewVals: true, prim.OpAppend: true,
 	prim.OpText: true, prim.OpTextOf: true, prim.OpLiteralText: true, prim.OpStr: true, prim.OpTextValue: true,
 	prim.OpNewTerminalNode: true, prim.OpNewBranchNode: true, prim.OpUseCtx: true, prim.OpEval: true,
-	prim.OpFinishMade: true, prim.OpFinishRead: true, prim.OpBox: true, prim.OpCtxFinish: true,
+	prim.OpFinishMade: true, prim.OpFinishRead: true, prim.OpBox: true, prim.OpCtxFinish: true, prim.OpReach: true,
 	prim.OpDropCreated: true, prim.OpConvertResult: true, prim.OpFinishScope: true,
 }
 
@@ -906,6 +906,8 @@ func (n *fastNode) positions() {
 type fastNodePrinter struct {
 	*fastPrinter
 	n *fastNode
+	// at is the local of a threshold rule that holds the start of its evaluation in position units.
+	at string
 	// inner counts the names in the expressions of the predicates, whose context is a parameter of their own.
 	inner map[string]int
 }
@@ -919,12 +921,17 @@ func (n *fastNode) print() {
 	for _, l := range n.f.Locals {
 		names = append(names, l.Name)
 	}
-	res := Body(n.l.Module, n.f, np.target(), names)
+	t := np.target()
+	door := np.threshold(t)
+	res := Body(n.l.Module, n.f, t, names)
 	st := res.Stores
 	used, count := map[string]bool{}, map[string]int{}
 	for _, id := range freeIdents(res.Text) {
 		used[id] = true
 		count[id]++
+	}
+	if np.at != "" && !used[np.at] {
+		door += "_ = " + np.at + "\n" // no path reaches the end of a repetition
 	}
 	var vs []dvar
 	quiet := map[string]bool{}
@@ -970,8 +977,36 @@ func (n *fastNode) print() {
 		m.WriteString("\tsrc := p.Src\n")
 	}
 	m.WriteString(varLinesExcept(vs, nil, quiet))
+	m.WriteString(door)
 	m.WriteString(res.Text)
 	m.WriteString("}\n\n")
+}
+
+// threshold makes the returns that t prints store the result of a long evaluation of the function's rule, if it is a
+// threshold rule, as a threshold entry, and returns the statements before the body, after the locals of the function:
+// its start, the local that says whether the evaluation was long, and the lookup of an entry, at a start that the
+// start table marks. It does nothing for any other rule.
+func (np *fastNodePrinter) threshold(t *Target) string {
+	g, r := np.g, np.n.r
+	pol := g.Core().Rules[r.ID].Policy
+	if !pol.Threshold {
+		return ""
+	}
+	np.begin, np.long, np.at = freshLocal(np.n.f, "begin"), freshLocal(np.n.f, "long"), freshLocal(np.n.f, "at")
+	row := fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
+	s := fmt.Sprintf("%s, %s, %s := pos, pos-adj, %t\n", np.begin, np.at, np.long, pol.StoreAll)
+	if fastLowerings["thrStore"] {
+		t.Return = func(vals []string) string {
+			return fmt.Sprintf("if %s {\np.Pos = pos\np.FastThresholdNode(%s, %s, %s, %s)\n}\nreturn %s\n",
+				np.long, row, np.begin, vals[0], vals[3], strings.Join(vals, ", "))
+		}
+	} else {
+		s += "_, _ = " + np.begin + ", " + np.long + "\n"
+	}
+	if fastLowerings["thrDoor"] {
+		s += fmt.Sprintf("if p.ThresholdMarked(pos) {\np.Pos = pos\nswitch v, door := p.FastLookupNode(%s); door {\ncase FastMatched:\npos, adj = p.FastMoved()\nreturn v, pos, adj, true\ncase FastFailed:\nreturn nil, pos, adj, false\n}\n}\n", row)
+	}
+	return s
 }
 
 // host returns the statements that make the call text of the host with the position in it, and with moves read
@@ -1071,6 +1106,12 @@ func (np *fastNodePrinter) op(c *code.Call, args []string) string {
 		from, args = startOf(c, args)
 	}
 	switch c.Callee {
+	case prim.OpReach:
+		pos := "pos-adj"
+		if !fastLowerings["thrUnits"] {
+			pos = "pos"
+		}
+		return thresholdReach(np.long, np.at, args[0], pos, "")
 	case prim.OpAdvance:
 		s := np.fastPrinter.op(c, args)
 		if n, ok := c.Args[0].(*code.Const); ok {

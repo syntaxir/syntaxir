@@ -423,7 +423,7 @@ func (d *documentState) parse(o parseOptions) (res *valueimpl.Node, err error) {
 	p.Control.Check()
 	p.startUnits(o)
 	defer p.reportUnits()
-	v, ok := p.Call(d.root.forParse(p), 0)
+	v, ok := p.ThresholdCall(d.root.forParse(p), 0)
 	p.Control.Check()
 	p.endUnits(!ok || p.Pos != p.n)
 	if p.units.memo != nil {

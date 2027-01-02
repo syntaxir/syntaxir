@@ -192,7 +192,7 @@ func RunParseStreamWithBudget(r *Rule, reader io.Reader, emit func(*valueimpl.No
 	p.startMissing(o)
 	o.control.attachMemory(p)
 	p.Control.Check()
-	_, ok := p.Call(r.forParse(p), 0)
+	_, ok := p.ThresholdCall(r.forParse(p), 0)
 	p.Control.Check()
 	atEnd := ok && p.streamAtEnd()
 	p.endUnits(!atEnd)
@@ -553,6 +553,7 @@ func (p *Parser) streamDiscard(keep int) {
 	}
 	s.bs = s.bs[:copy(s.bs, s.bs[n:])]
 	s.base = keep
+	p.starts.drop(keep)
 }
 
 // pruneStreamMemo discards the memo entries before pos and makes pos the floor of the memo, below

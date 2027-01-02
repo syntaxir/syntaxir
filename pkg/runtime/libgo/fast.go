@@ -185,6 +185,13 @@ func (p *Parser) FastSkip(r *Rule, pos int, inner func(p *Parser, pos int)) {
 	p.FastStore(r, pos, false)
 }
 
+// FastFar reports whether the offset pos of the fast tier of Recognize is as many position units past the start
+// begin of the evaluation of a threshold rule as make it long, where it is that many offsets past it, as ThrReach
+// does. The fast tier of Parse holds its positions in units and compares them in place.
+//
+// FastFar is for generated parsers; not a stable API.
+func (p *Parser) FastFar(begin, pos int) bool { return p.far(begin, pos) }
+
 // FastPeek is PeekOrdinary at the offset pos of the fast tier, for a character that the generated
 // code does not read in place.
 //

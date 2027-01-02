@@ -69,6 +69,11 @@ import (
 //   - skipMemo off leaves the memo out of such a call that is not the first at its position.
 //   - storeEnd off stores the start of a call in the memo instead of the position its body ended at.
 //   - silent off keeps the lookahead depth out of the host.
+//   - thrDoor off looks no threshold entry up.
+//   - thrStore off stores none.
+//   - thrReach off takes an evaluation that consumed nothing in its repetition for a long one.
+//   - thrUnits off measures an evaluation in bytes in a parse in code points too.
+//   - thrSpan off takes an evaluation for a long one from 17 position units, not 16.
 //   - wideRead off reads every character in place as one byte, multi-byte and invalid ones too.
 //   - fold off matches a literal of a case-insensitive match without folding the input.
 //
@@ -121,6 +126,7 @@ var fastLowerings = map[string]bool{
 	"sync": true, "readBack": true, "units": true, "poll": true, "nesting": true, "door": true,
 	"doorPoll": true, "doorIndex": true, "doorSync": true, "skipPoll": true, "skipFirst": true, "skipMemo": true,
 	"failDepth": true, "emptyUnit": true, "emptyPoll": true, "emptyWide": true,
+	"thrDoor": true, "thrStore": true, "thrReach": true, "thrUnits": true, "thrSpan": true,
 	"storeEnd": true, "silent": true, "wideRead": true, "fold": true,
 	"restore": true, "setFlag": true, "frameReset": true, "walkCount": true, "shorter": true, "positions": true,
 	"dispatchUncontrolled": true, "dispatchLiterals": true, "decodedText": true,
@@ -149,6 +155,8 @@ type fastFn struct {
 	stretches map[*code.Call]scanStretch
 	// inlined are the calls whose rules are printed in place of the call (inlineCalls).
 	inlined map[*code.Call]*fastFn
+	// outcomes are the outcomes of a call of the rule (singleOutcomes).
+	outcomes outcomes
 }
 
 // fastRuleFunc names the function of the fast tier that calls rule id, and fastBodyFunc the one of
@@ -186,6 +194,8 @@ var fastOps = map[string]bool{
 	// The host reads the whole input in place and tracks nothing, as the exact tier's parser does
 	// (StartFast), so a literal missed in place reads the host's flag as the exact tier does.
 	prim.OpUntrackedInPlace: true,
+	// The end of a repetition of a threshold rule, which the fast tier tests in place (thresholdReach).
+	prim.OpReach: true,
 }
 
 func init() {
@@ -223,6 +233,9 @@ type fastPrinter struct {
 	inlined map[*code.Call]*fastFn
 	texts   []string
 	tmp     int
+	// begin and long are the locals of a threshold rule that hold the start of its evaluation and whether the
+	// evaluation was long.
+	begin, long string
 }
 
 // fastTier prints the fast tier of the recognizer table, whose rules g.rules has printed, and
@@ -264,6 +277,9 @@ func (g *Generator) fastTier() {
 	for _, fn := range funcs {
 		fn.stretches = g.stretches(fn.l.Func)
 		fn.bytes = g.byteReads(fn.l.Func)
+	}
+	for id, fn := range funcs {
+		fn.outcomes = known[id]
 	}
 	// A rule that only code which no path reaches calls has no function.
 	order := []int{}
@@ -543,6 +559,7 @@ func (g *Generator) fastRule(r *common.Rule, fn *fastFn, sub *fastsubset.Analysi
 	if memo {
 		x.store, x.row = freshLocal(fn.l.Func, "store"), row
 	}
+	g.fastThreshold(r, fn, x)
 	text := fp.function(fn, x, nil)
 	m := &g.Methods
 	params := ""
@@ -584,6 +601,7 @@ func (g *Generator) fastPrinter(fn *fastFn, steps map[int]int, scans map[int]pri
 func (fp *fastPrinter) function(fn *fastFn, x *fastExits, label func(string) string) string {
 	l := fn.l
 	a := prim.AttrsOf(l.Func)
+	fp.begin, fp.long = x.begin, x.store
 	t := fp.target()
 	if label == nil {
 		t.Return = x.returns
@@ -592,6 +610,7 @@ func (fp *fastPrinter) function(fn *fastFn, x *fastExits, label func(string) str
 		t.Return = x.inlineReturns
 	}
 	res := bodyIn(l.Module, l.Func, t, l.Vars, label)
+	door := x.door()
 	end := ""
 	if res.End {
 		end = x.exit(true)
@@ -663,6 +682,7 @@ func (fp *fastPrinter) function(fn *fastFn, x *fastExits, label func(string) str
 	if a.Start != "" && named[a.Start] {
 		fmt.Fprintf(m, "\t%s = pos\n", a.Start)
 	}
+	m.WriteString(door)
 	m.WriteString(res.Text)
 	m.WriteString(end)
 	return m.String()
@@ -680,6 +700,10 @@ type fastExits struct {
 	// store is the local that says whether the call stores its result in the memo, and row the rule's
 	// row; empty for a call without a memo door.
 	store, row string
+	// threshold reports that the call is of a threshold rule, whose store is a local that says whether its evaluation
+	// was long, and all that each one is (core.Policy.StoreAll). outcomes are those of the rule.
+	threshold, all bool
+	outcomes       outcomes
 	// inline reports the exits of a body that is printed in its caller, where the end of a success is the
 	// jump to the label done and that of a failure the end of the statements. fail is the label of the failure
 	// that a Return of the body jumps to; failed says that one does, fails that the body can fail, and jumps counts
@@ -702,7 +726,11 @@ func (x *fastExits) exit(ok bool) string {
 	if fastLowerings["nesting"] && (ok || fastLowerings["failDepth"]) {
 		s = leaveRec(x.r)
 	}
-	if x.store != "" {
+	if x.threshold {
+		if fastLowerings["thrStore"] {
+			s += fmt.Sprintf("if %s {\np.Pos = pos\np.FastThreshold(%s, %s, %t)\n}\n", x.store, x.row, x.begin, ok)
+		}
+	} else if x.store != "" {
 		end := ""
 		switch {
 		case ok && fastLowerings["storeEnd"]:
@@ -721,6 +749,64 @@ func (x *fastExits) exit(ok bool) string {
 		return s
 	}
 	return s + fmt.Sprintf("return pos, %t\n", ok)
+}
+
+// fastThreshold makes x the exits of the call of r, whose function is fn, if r is a threshold rule: they store
+// the result of a long evaluation as a threshold entry, as the exact tier's call does (thresholdFolded).
+func (g *Generator) fastThreshold(r *common.Rule, fn *fastFn, x *fastExits) {
+	pol := g.Core().Rules[r.ID].Policy
+	if !pol.Threshold {
+		return
+	}
+	x.threshold, x.all, x.outcomes, x.begins = true, pol.StoreAll, fn.outcomes, true
+	x.store, x.row = freshLocal(fn.l.Func, "long"), fmt.Sprintf("%s[%d]", g.tableVar(), r.ID)
+}
+
+// door returns the statements before the body of a threshold rule, after the locals of the function: the local
+// that says whether the evaluation was long, and the lookup of a threshold entry, at a start that the start table
+// marks. It is empty for any other rule.
+func (x *fastExits) door() string {
+	if !x.threshold {
+		return ""
+	}
+	s := fmt.Sprintf("%s := %t\n", x.store, x.all)
+	if !fastLowerings["thrStore"] {
+		s += "_ = " + x.store + "\n"
+	}
+	if !fastLowerings["thrDoor"] {
+		return s
+	}
+	matched, failed := "return p.Pos, true\n", "return pos, false\n"
+	if x.inline {
+		matched, failed = "pos = p.Pos\ngoto "+x.done+"\n", "goto "+x.fail+"\n"
+	}
+	cases := ""
+	if x.outcomes.matches {
+		cases += "case FastMatched:\n" + matched
+		if x.inline {
+			x.jumps++
+		}
+	}
+	if x.outcomes.fails {
+		cases += "case FastFailed:\n" + failed
+		x.failed = x.failed || x.inline
+	}
+	return s + fmt.Sprintf("if p.ThresholdMarked(pos) {\np.Pos = pos\nswitch p.FastLookup(%s) {\n%s}\n}\n", x.row, cases)
+}
+
+// thresholdReach returns the test at the end of a repetition of a threshold rule that consumed n bytes
+// (Parser.ThrReach): whether the position pos is at least the threshold past the start begin, in the same measure, and
+// the condition far holds, if it is not empty.
+func thresholdReach(long, begin, n, pos, far string) string {
+	span := prim.ThresholdUnits
+	if !fastLowerings["thrSpan"] {
+		span++
+	}
+	consumed := n + " > 0 && "
+	if !fastLowerings["thrReach"] {
+		consumed = n + " >= 0 && "
+	}
+	return fmt.Sprintf("if %s%s-%s >= %d%s {\n%s = true\n}", consumed, pos, begin, span, far, long)
 }
 
 // inlineReturns is returns for a body that is printed in its caller.
@@ -1063,6 +1149,12 @@ func (fp *fastPrinter) op(c *code.Call, args []string) string {
 	switch c.Callee {
 	case prim.OpExpect:
 		return "" // the fast tier keeps no expectations
+	case prim.OpReach:
+		far := fmt.Sprintf(" && !%s && p.FastFar(%s, pos)", fp.long, fp.begin)
+		if !fastLowerings["thrUnits"] {
+			far = ""
+		}
+		return thresholdReach(fp.long, fp.begin, args[0], "pos", far)
 	case prim.OpSilent:
 		// The lookahead depth is the host's, which the memo doors and the walks of sites read.
 		s := c.Imm.(prim.Silence)

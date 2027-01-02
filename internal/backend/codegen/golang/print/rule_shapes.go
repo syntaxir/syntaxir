@@ -118,11 +118,16 @@ func flatExit(r *common.Rule, binds bool) string {
 // flatMethod writes the method name that calls the flat rule r: as invokePlain does if plain
 // (restoring the position and the recovered errors when it fails), otherwise as invoke does. With
 // call the method also counts the unit of the call (callUnit): a call site calls it directly, without
-// the call protocol. A text rule of the Node library, whose body makes no value, ends with its end
-// (finishCall).
-func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool) {
-	observeBody := g.Observability && g.typed() && !g.Plain(r)
-	if g.Observability && !observeBody {
+// the call protocol, and an observed parse reports the call and the evaluation there; a method without
+// call is one that the method of the call runs, which reports them. With fold the method is that of
+// the call of a direct threshold rule and keeps the threshold policy around the body (thresholdFolded),
+// which reports the evaluation after a lookup found nothing. A text rule of the Node library, whose
+// body makes no value, ends with its end (finishCall).
+func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string, plain, call bool, fold *thresholdFold) {
+	observeBody := g.Observability && g.typed() && !g.Plain(r) && fold == nil
+	if g.Observability && fold != nil {
+		name = g.traceCallWrapper(r, name, g.resultType(d), false)
+	} else if g.Observability && !observeBody && call {
 		name = g.tracePlainWrapper(r, name, g.resultType(d))
 	}
 	m := &g.Methods
@@ -132,6 +137,9 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 	}
 	if observeBody {
 		m.WriteString("p.Observation.Evaluated()\n")
+	}
+	if fold != nil {
+		m.WriteString(fold.pre)
 	}
 	restore := plain && d.fail
 	text := !g.typed() && !r.Novalue
@@ -179,7 +187,11 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 		if text {
 			m.WriteString("\tv = " + g.finishCall(r, "nil") + "\n")
 		}
-		m.WriteString(flatExit(r, d.binds) + rewind + "\treturn v, true\n")
+		m.WriteString(flatExit(r, d.binds) + rewind)
+		if fold != nil {
+			m.WriteString(fold.post("true"))
+		}
+		m.WriteString("\treturn v, true\n")
 	}
 	if d.fail {
 		m.WriteString("fail" + ":\n" + leaveRec(r))
@@ -197,7 +209,11 @@ func (g *Generator) flatMethod(r *common.Rule, d *flatRule, name, comment string
 		if d.static == stackRange || d.str != "" {
 			zero = d.static + "{}"
 		}
-		m.WriteString(rewind + "\treturn " + zero + ", false\n")
+		m.WriteString(rewind)
+		if fold != nil {
+			m.WriteString(fold.post("false"))
+		}
+		m.WriteString("\treturn " + zero + ", false\n")
 	}
 	m.WriteString("}\n\n")
 }

@@ -47,9 +47,11 @@ func (g *Generator) typedRuleFunc(r *common.Rule) *flatRule {
 	l := g.planned(spec.Key)
 	g.Cur = r
 	// The body may return for the rule's call only if the call does nothing between the value and its return
-	// (flatMethod), which includes giving back the frames that the body took.
+	// (flatMethod), which includes giving back the frames that the body took and the end of the threshold policy
+	// (thresholdFolded).
 	_, rewind := g.frameMarks(r)
-	return g.execFlatRule(newPrimPrinter(g, false, l), l, flatExit(r, prim.AttrsOf(l.Func).Binds) == "" && rewind == "")
+	returns := flatExit(r, prim.AttrsOf(l.Func).Binds) == "" && rewind == "" && !g.Core().Rules[r.ID].Policy.Threshold
+	return g.execFlatRule(newPrimPrinter(g, false, l), l, returns)
 }
 
 // frameBody prints the body of the typed rule r from Exec IR as the matcher of its frame body, the
@@ -257,6 +259,9 @@ type primPrinter struct {
 	// returned is the operation that makes the function's result of the offsets of a match in the last statement of
 	// its body, if the function returns the result right after it, and nil otherwise (TypedGen.strReturn).
 	returned *code.Call
+	// sizedCells holds the calls of newMatch whose cells keep the width of their range, once traced is set (sized).
+	sizedCells map[*code.Call]bool
+	traced     bool
 }
 
 // newPrimPrinter returns a printer of the lowered function l, a matcher of a frame if frame, with the
@@ -521,7 +526,8 @@ func (g *Generator) operatorsApply(r *common.Rule, co *core.OperatorsRule, v *St
 // with its binding level, and which returns the register. It does what the library's call does for the rule
 // (callBody): the unit of the call, the split memo door of a memoized rule (splitDoor), which only calls
 // without a binding level reach (typed-rules selects no other memoized rule), and the invocation inv<id> as
-// invokePlainBody runs it. The value of the rule is that of its lines as it is.
+// invokePlainBody runs it. The call of a threshold rule, which no binding level reaches either, keeps the
+// threshold policy around the invocation (thresholdFolded). The value of the rule is that of its lines as it is.
 func (g *Generator) operatorsDoor(r *common.Rule, parse string, v *StaticValues) {
 	m := &g.Methods
 	d := &flatRule{static: v.Type}
@@ -538,7 +544,12 @@ func (g *Generator) operatorsDoor(r *common.Rule, parse string, v *StaticValues)
 	if memo {
 		g.splitDoor(r, d, inv+"Outer")
 	}
-	fmt.Fprintf(m, "\treturn %s(p, min)\n}\n\n", inv)
+	if g.Core().Rules[r.ID].Policy.Threshold {
+		fold := g.thresholdFolded(r, d, false)
+		fmt.Fprintf(m, "%s\tv, ok := %s(p, 0)\n%s\treturn v, ok\n}\n\n", fold.pre, inv, fold.post("ok"))
+	} else {
+		fmt.Fprintf(m, "\treturn %s(p, min)\n}\n\n", inv)
+	}
 	if memo {
 		fmt.Fprintf(m, "// %s, called without a binding level\nfunc %sOuter(p *TParser) (%s, bool) { return %[2]s(p, 0) }\n\n", r.Name, inv, v.Type)
 	}

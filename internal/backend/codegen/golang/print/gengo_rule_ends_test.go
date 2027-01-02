@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,6 +43,52 @@ func withoutRuleEnds(opts common.GenOptions) common.GenOptions {
 func TestRuleEnds(t *testing.T) {
 	t.Parallel()
 	codegentest.EachMode(t, testRuleEnds)
+}
+
+// TestRuleEndsThresholdText checks the threshold rules whose value is the text of their match (Threshold
+// Entries in spec/runtime/parsing.md): with rule-ends the method of a call holds the body of the rule, which
+// makes no value, inside the threshold policy, and without it calls the body. The parsers of both return
+// the values and the errors of the engine and count its units.
+func TestRuleEndsThresholdText(t *testing.T) {
+	t.Parallel()
+	codegentest.NeedsBudgetControls(t)
+	i := slices.IndexFunc(codegentest.EqualUnitsCases(), func(c codegentest.Case) bool { return c.Name == "threshold rule, text" })
+	if i < 0 {
+		t.Fatal("no case of threshold text rules")
+	}
+	c := codegentest.EqualUnitsCases()[i]
+	for _, v := range []struct {
+		name string
+		opts common.GenOptions
+		flat bool
+	}{{"off", common.GenOptions{}, false}, {"on", ruleEndOptions(common.GenOptions{}), true}} {
+		t.Run(v.name, func(t *testing.T) {
+			t.Parallel()
+			g, err := parseTest(c.Src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts := v.opts
+			opts.Package = "g"
+			code, err := codegentest.GenerateCode(t, g, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, rule := range []string{"w", "v"} {
+				_, method, ok := strings.Cut(string(code), "// "+rule+", called as by invokePlain")
+				method, _, end := strings.Cut(method, "\n}\n")
+				if !ok || !end || !strings.Contains(method, "p.ThresholdStore(") {
+					t.Fatalf("rule %s has no method that keeps its threshold entries", rule)
+				}
+				if flat := strings.Contains(method, "p.ThrReach("); flat != v.flat {
+					t.Errorf("rule %s: the method holds the body: %v, want %v", rule, flat, v.flat)
+				}
+			}
+			for _, m := range codegentest.GeneratedParsersUnitsMismatches(t, "go", []codegentest.Case{c}, v.opts, nil) {
+				t.Error(m)
+			}
+		})
+	}
 }
 
 func testRuleEnds(t *testing.T) {

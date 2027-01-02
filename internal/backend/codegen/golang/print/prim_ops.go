@@ -101,6 +101,8 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 		return fmt.Sprintf("p.SkipValue(%s)", args[0])
 	case prim.OpSkipEnd:
 		return "p.SkipEnd()"
+	case prim.OpReach:
+		return fmt.Sprintf("p.ThrReach(%s)", args[0])
 	case prim.OpRunWalked:
 		// A walk shorter than RunHotSpan changes nothing. One of fewer bytes is, in either position unit,
 		// so the call is left out; RunWalked counts the characters of the others.
@@ -240,6 +242,9 @@ func (p *primPrinter) op(c *code.Call, args []string) string {
 	case prim.OpStr:
 		return strconv.Quote(string(c.Imm.(prim.Chars)))
 	case prim.OpNewMatch:
+		if p.sized(c) {
+			return fmt.Sprintf("p.NewMatchSizedV(%s, p.Pos, %s, %v)", args[0], args[1], bool(c.Imm.(prim.Own)))
+		}
 		return fmt.Sprintf("p.%s(%s, p.Pos, %s, %v)", g.helper("NewMatch"), args[0], args[1], bool(c.Imm.(prim.Own)))
 	case prim.OpNewTerminalNode:
 		// The node holds positions: At converts the offsets here, where it inlines (Parser.NewTerminal).
