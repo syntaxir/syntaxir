@@ -36,17 +36,18 @@ go run ./cmd/timed -main $MAIN -parts settings -settings typed-lowering -rounds 
 ```
 
 Each row parses with the parser of the profile, with the setting changed, and with a second copy of the parser of the
-profile as the control, in rotated rounds of one second, one fresh process for each. In the runs below the profile had
-the setting off. On a revision that has it on, the changed arm is the parser without it, `typed-lowering=off`, and the
-ratio that the command prints is off to on: above 1, the setting makes the parser faster. The off form is
-`-no-opt typed-lowering`.
+profile as the control, in rotated rounds of one second, one fresh process for each. The command times every profile;
+`-profiles size` times the size profile alone. In the runs of the speed and memory profiles below, the profile had the
+setting off. On a revision that has it on, as in the run of the size profile, the changed arm is the parser without it,
+`typed-lowering=off`, and the ratio that the command prints is off to on: above 1, the setting makes the parser faster.
+The off form is `-no-opt typed-lowering`.
 
 ## Results
 
 Times are on an Apple M5 Max with Go 1.27.4, 20 rounds, `ParseValue`. JSON, CSV and XML are inputs scaled up from the
-files of the corpus. The ratio is on to off: the median of the ratios of the rounds, with the 95% interval of that
-median. A row counts as faster only if the interval does not hold 1, the effect is larger than the difference between
-the two copies without the setting, and those two differ by at most 1.5%.
+files of the corpus. In the speed and memory profiles, the ratio is on to off: the median of the ratios of the rounds,
+with the 95% interval of that median. A row counts as faster only if the interval does not hold 1, the effect is larger
+than the difference between the two copies without the setting, and those two differ by at most 1.5%.
 
 | Profile | Grammar | On / off | 95% interval | Control / off |
 |:--|:--|--:|:--|--:|
@@ -60,10 +61,27 @@ the two copies without the setting, and those two differ by at most 1.5%.
   setting is 1.0009 over all rows, as a geometric mean.
 - The memory profile was timed on 2026-12-29 on main at `d509a95f6d`, with 0.9921 for the same mean. CSV has no row
   there: its two copies without the setting differ by 1.9%.
-- No claim is made for YAML, CEL, CUE, Go, Python, TypeScript, DuckDB and the streamed CSV. Their differences are small
-  against the spread of the run, and none of them is slower beyond it.
-- **The time in the size profile has not been measured.** The setting is on there because the lowering is the same and
-  the programs grow by at most 1.1%, not because a time shows a gain.
+- No claim is made in these two profiles for YAML, CEL, CUE, Go, Python, TypeScript, DuckDB and the streamed CSV. Their
+  differences are small against the spread of the run, and none of them is slower beyond it.
+
+The size profile was timed on 2027-01-02 at `a2c6abe8bc`, with the setting on in the profile, over 12 rows: the ten
+grammars, and CSV parsed incrementally and as a stream. Without the setting the parsers take 1.110 times as long, as a
+geometric mean, and the ratio of the control to the profile's parser is 0.9992. Six rows are faster with the setting,
+and none is slower. The ratio here is that of the medians of the two parsers over the rounds, on to off, with its 95%
+interval, and the control is compared with the parser that has the setting:
+
+| Profile | Grammar | On / off | 95% interval | Control / on |
+|:--|:--|--:|:--|--:|
+| size | JSON | 0.706 | 0.702 to 0.712 | 1.002 |
+| size | CSV | 0.647 | 0.644 to 0.652 | 0.998 |
+| size | XML | 0.684 | 0.679 to 0.686 | 1.003 |
+| size | YAML | 0.979 | 0.974 to 0.984 | 0.999 |
+| size | CEL | 0.973 | 0.969 to 0.980 | 0.999 |
+| size | TypeScript | 0.994 | 0.986 to 0.998 | 1.003 |
+
+No claim is made there for CUE, Go, Python, DuckDB and the incremental and streamed CSV: the intervals of their ratios
+hold 1. Without the setting, a pass allocates 1.008 times the bytes in 1.039 times the allocations, as geometric means
+over the 12 rows.
 
 ### Costs
 
@@ -113,21 +131,23 @@ Its largest step on the ten grammars is 2,304 to 2,688 bytes, of Go in the speed
 to 352 bytes, of TypeScript. `Memory` does not count it ([record
 102](../../design/records/102-typed-lowering.md#limitations) has the table).
 
-The same state is the 4.6% more bytes in the speed profile and 6.0% in the memory profile, about 1 KB, that CEL
-allocated per pass in the timed runs: 8 inputs of at most 112 bytes, each with its own state. Measured again on
-2027-01-01, a parse of a CEL input allocates about 128 bytes more in the speed and size profiles and about 48 in the
-memory profile, where the chunks have since become empty. The amount is the same for 1 copy of the input and for 256,
-so it is 8% for the smallest input and about 0.1% or less for 256 copies. One run with the setting and one without it
-gave 34 to 38 KB more for the 256 copies of one input, which their repeats did not.
+The same state is the 4.6% more bytes in the speed profile, 4.9% in the size profile and 6.0% in the memory profile,
+about 1 KB, that CEL allocated per pass in the timed runs: 8 inputs of at most 112 bytes, each with its own state.
+Measured again on 2027-01-01, a parse of a CEL input allocates about 128 bytes more in the speed and size profiles and
+about 48 in the memory profile, where the chunks have since become empty. The amount is the same for 1 copy of the input
+and for 256, so it is 8% for the smallest input and about 0.1% or less for 256 copies. One run with the setting and one
+without it gave 34 to 38 KB more for the 256 copies of one input, which their repeats did not.
 
 **The result holds no more heap.** With the setting on and off, the live heap that the result holds, measured as what
 its release frees, is equal to the byte: for each input of CUE and CEL that parses, for 1, 4, 16, 64 and 256 copies of
 it, in all three profiles. The timed run of the memory profile gave 7,944 bytes off and 13,216 on for CUE. That
 difference is not the parser's. The measurement takes the growth of the whole heap during the parse, and the process at
-times allocates 5,320 bytes of its own in that span, in the same objects with the setting on and off; 13,216 is 7,896,
-a usual value of the parser without the setting, and those 5,320. Thirty fresh processes each, and twenty at the
-revision of the timed run, gave 7,848 to 8,024 bytes with both forms. The other rows allocated at most 0.1% more and
-retained at most 0.4% more in the timed runs.
+times allocates 5,320 bytes of its own in that span, in the same objects with the setting on and off; 13,216 is 7,896, a
+usual value of the parser without the setting, and those 5,320. Thirty fresh processes each, and twenty at the revision
+of the timed run, gave 7,848 to 8,024 bytes with both forms. In the timed runs of the speed and memory profiles, the
+other rows allocated at most 0.1% more and retained at most 0.4% more. In the size profile, a pass of Go allocated 2.5%
+more (1,017 bytes), of TypeScript 1.6% (757 bytes) and of CUE 0.6% (144 bytes), the other rows but CEL at most 109 bytes
+more, and no row retained more than 16 bytes more.
 
 ## Correctness and Tradeoffs
 
@@ -140,13 +160,11 @@ the scratch stacks of the lowered table, and the proof shows that the check suff
 
 ## Decision and Limits
 
-On in every profile. It takes about a third off the time of `ParseValue` on JSON and XML in the speed and memory
-profiles and on CSV in the speed profile, for the costs above. The rise of counted `Memory` is accepted, which replaces
-the condition of record 102's stage 3 that the least `Memory` on reader input does not rise: the alternative, lists
-made as early as in the dynamic form, brings back the copies that the setting removes.
+On in every profile. It takes 29% to 36% off the time of `ParseValue` on JSON and XML in every profile and on CSV in the
+speed and size profiles, for the costs above. The rise of counted `Memory` is accepted, which replaces the condition of
+record 102's stage 3 that the least `Memory` on reader input does not rise: the alternative, lists made as early as in
+the dynamic form, brings back the copies that the setting removes.
 
 `-no-opt typed-lowering` gives the parser without it, which is the form that the rules outside the setting's scope use
 and the one that the parity tests compare with. It is the choice where the least count of `Memory` on deeply nested
 lists matters more than time.
-
-Measure the time in the size profile before drawing a conclusion from it.

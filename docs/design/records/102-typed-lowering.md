@@ -846,7 +846,7 @@ A setting under [record 080](080-optimization-management.md), as the owner decid
 | Setting | `typed-lowering`, kind `backend` |
 | Mechanism | A new mechanism of the A series, "Typed Value Registers", page and log with the first stage |
 | Default | On in `speed`, `memory` and `size` (amended 2027-01-01; off while the stages landed) |
-| Lifecycle state | Adopted, by [optimization record 256](../../optimizations/logs/256-typed-value-registers-by-default.md). The time in the size profile is not measured |
+| Lifecycle state | Adopted, by [optimization record 256](../../optimizations/logs/256-typed-value-registers-by-default.md). It is timed in all three profiles |
 | Objective | Speed and bytes of typed parses |
 | Axes | Instructions retired, instructions per value, time, allocations, bytes allocated, `Memory`, retained heap, generated code size, compile time |
 | Backends | Typed Go: both tiers |
@@ -1446,8 +1446,10 @@ by the window):
 - CSV typed reaches about 1.5× `encoding/csv`, inside the 2.0× target, which nothing else in flight reaches.
 
 **Window.** Typed `ParseValue` on the witnesses, on and off, with the board's method, in the window of the train that
-carries stage 3. The window's log sets the lifecycle state and the profile values. (Amended 2027-01-01: the speed and
-memory profiles are timed, the size profile is not.)
+carries stage 3. The window's log sets the lifecycle state and the profile values. (Amended 2027-01-02: all three
+profiles are timed. In the size profile, the parsers without the setting take 1.110 times as long over 12 rows, as a
+geometric mean. Six rows are faster with it, by the ratio of on to off: JSON 0.706, CSV 0.647, XML 0.684, YAML 0.979,
+CEL 0.973 and TypeScript 0.994. The other six have no claim.)
 
 The expected figures above were written before the prototype; stage 0 replaces them.
 
