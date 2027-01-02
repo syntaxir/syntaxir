@@ -3700,7 +3700,8 @@ hold as the table states them when the start rule calls, directly or through
 other rules, no threshold rule but scan-only ones and no rule that is covered by
 records and reads a variable. When it calls another, the bounds of the table
 hold for the cost of the parse apart from the evaluations of the bodies of these
-rules, and no bound of the cost of those evaluations together is promised.
+rules, and no bound of the cost of those evaluations together is promised. The
+classification does not tell the two cases apart.
 
 The constant c depends only on the grammar and on the backend. K is the greatest
 of three numbers, each the largest number of distinct combinations of the values

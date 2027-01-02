@@ -184,12 +184,15 @@ proportion to the steps plus the input. No class promises a number of seconds or
 | With missing-token insertion | Nothing |
 
 **An exception for documents.** Some rules that call no other rule can be evaluated again and again from one position.
-An example is a rule that repeats without an upper bound and has an action, as `rule word = x:[a-z]+ => text($x)`, or an
-Operators Rule that calls no rule. [Classification](../../spec/runtime/parsing.md#classification) calls them threshold
-rules and names the exceptions. A parse of a whole input or a stream stores the results of their long evaluations, and
-the promises cover them. A `Document` can miss a stored result and evaluate the rule again. So when the start rule
-reaches one that is no exception, the promise for a `Document` can leave out the cost of evaluating these rules, and the
-linter does not say so. Keep the compute limit on, which stops a parse of any class.
+An example is a rule that repeats without an upper bound and has an action, as `rule word = x:[a-z]+ => text($x)`, or
+an Operators Rule that calls no rule. [Classification](../../spec/runtime/parsing.md#classification) calls them
+threshold rules and names the exceptions. A rule whose repetitions keep records, and so is no threshold rule, belongs
+here too when it reads a variable, as `indent = s:" "* #atomic {len($s) == n}`. Only a `Document` can evaluate such a
+rule again without a bound. A parse of a whole input or a stream stores the results of the long evaluations of
+threshold rules, and the promises cover them. A `Document` can miss a stored result and evaluate the rule again. So
+when the start rule reaches one of either kind that is no exception, the promise for a `Document` can leave out the
+cost of evaluating these rules, and the linter does not say so. Keep the compute limit on, which stops a parse of any
+class.
 
 ## Reporting Commit Sites
 

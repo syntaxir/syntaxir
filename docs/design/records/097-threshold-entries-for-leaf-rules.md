@@ -135,19 +135,23 @@ depends on the number.
 ### The Value of `T`
 
 The linear bound holds for every fixed `T`, 1 included, which stores every evaluation with a repetition that consumed
-input. It needs a `T` that does not grow with the input. `T` enters only the constant of an evaluation that is not long,
-the `C` of [Proof](#proof). Each of its repetitions without an upper bound makes fewer than `T + 2` iterations, so `C`
-is at most a constant of the grammar times `(T + 2)^d`, where `d` is the depth at which the repetitions of the body
-nest, lookaheads included and an Operators Rule counted as one level. The bound has `C` times `L + 1` for each call of a
-threshold rule. The other part of the bound, the first evaluation from each start, does not depend on `T`. So no part of
-the guarantee selects 16.
+input. It needs a `T` that does not grow with the input. `T` enters only the constant of an evaluation that is not
+long, the `C` of [Proof](#proof), which depends on the grammar and on `T` alone. Each of its repetitions without an
+upper bound makes fewer than `T + 2` iterations, so the matching takes at most a constant of the grammar times
+`(T + 2)^d` steps, where `d` is the depth at which the repetitions of the body nest, lookaheads included and an
+Operators Rule counted as one level. An action adds the cost of its operations on what the evaluation matched. That is
+bounded too, but not by this power: a fold that doubles its accumulator is exponential in `T`. The bound has `C` times
+`L + 1` for each call of a threshold rule. The other part of the bound, the first evaluation from each start, does not
+depend on `T`. So no part of the guarantee selects 16.
 
 What `T` balances is the cost of an entry against the cost of evaluating again:
 
-- *A larger `T`* makes the worst case dearer: every further call at a start evaluates up to `T` units again.
+- *A larger `T`* makes the worst case dearer: every further call at a start evaluates again what lies below `T`, at a
+  cost of up to `C`.
 - *A smaller `T`* stores more entries. Each one costs a store, whether or not a call comes back for it, and about 44
-  bytes: a cell of 24 and 20 for its slot and its place in the map. Evaluations that follow each other therefore take at
-  most `44 / T` bytes for each unit of input, 2.75 at 16, for each combination of variables and states at a start.
+  bytes: a cell of 24 and 20 for its slot and its place in the map. Evaluations that follow each other and each match
+  `T` units or more therefore take at most `44 / T` bytes for each unit of input, 2.75 at 16, for each combination of
+  variables and states at a start.
 
 The costs of one call, in instructions, for three synthetic threshold rules, `("  " @error("b"))*`, a trivia rule of
 blanks and comments with an attribute, and `("a" / "-")+` with its list. Ten alternatives of one rule call them at one
@@ -447,11 +451,12 @@ that the classifier accepts today (Decision 3).
 The proof gains one property beside (R4) of its Setting and one lemma, and no other lemma changes its form. The
 changes land with or after the revision of the proof that states step 1 in terms of `m(p)`.
 
-**(R4′)** In a parse that is not a Document parse, for every threshold rule and every position `p`, all the evaluations
-of calls of the rule at `p` but a constant number take at most a constant number of steps each, and each step costs at
-most a constant times `L + 1`. Each of the others takes at most a constant factor of the steps, and costs at most a
-constant factor, of what the first evaluation of the rule at `p` would without entries. Each call that takes an entry
-takes a constant number of steps and costs at most a constant and the size of its key.
+**(R4′)** In a parse that is not a Document parse, for every threshold rule and every position `p`, all the
+evaluations of calls of the rule at `p` with one binding level and one combination of the values of the variables that
+it reads but a constant number take at most a constant number of steps each, and each step costs at most a constant
+times `L + 1`. Each of the others takes at most a constant factor of the steps, and costs at most a constant factor,
+of what the first evaluation of the rule at `p` would without entries. Each call that takes an entry takes a constant
+number of steps and costs at most a constant and the size of its key.
 
 The number of steps is stated beside the cost because the cost alone does not bound it: a constant times `L + 1` would
 allow a number of steps that grows with a string.
