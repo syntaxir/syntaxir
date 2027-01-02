@@ -13,8 +13,8 @@ The contract of each operation is that of its declaration in the Flow dialect, w
 the Exec stage and the backends rely on.
 
 A function lowered with logical units counts [compute units](../runtime/parsing.md#compute-units): each operation counts
-the logical events that it makes, such as the input a terminal advances over, a call with its key, a syntax error built
-or a suffix copy, and nothing else.
+the logical events that it makes, such as the input a terminal advances over, a call with its key, a syntax error built,
+a suffix copy or a record that a walk takes, and nothing else.
 
 | Operation | Operands | Results | Immediate | Contract |
 |:--|:--|:--|:--|:--|
@@ -62,7 +62,7 @@ or a suffix copy, and nothing else.
 | `flow.recLen` |  | int |  | Returns the number of recovered errors. |
 | `flow.kidsLen` |  | int |  | Returns the height of the stack of gathered values. |
 | `flow.streamOn` |  | bool |  | Reports that the invocation delivers the elements of its #stream repetition: a stream parse with a callback, at the top call of its start rule. |
-| `flow.skipHit` |  | bool |  | Ends the iteration of the walk before, if any, and reports whether the walk has a record of the position for its key; it then takes the rest of the walk from the record, which moves the position to its end, records the recorded expectations again and binds the variables that the element of a keyed run site binds, and the walk stops. A walk begun with Build takes no record without values. |
+| `flow.skipHit` |  | bool |  | Ends the iteration of the walk before, if any, and reports whether the walk has a record of the position for its key; it then takes the rest of the walk from the record, which moves the position to its end, records the recorded expectations again and binds the variables that the element of a keyed run site binds, and the walk stops. A walk begun with Build takes no record without values. It counts the key at a lookup where the element binds a variable of it, and one unit for a record taken at a site without a key that ends past the position ([compute units](../runtime/parsing.md#compute-units)). |
 | `flow.runHot` |  | bool | `site` | Reports whether the walks of the run site keep records, separately inside and outside lookaheads; a walk of a site that is not hot is an ordinary repetition, which flow.runWalked ends. Testing whether the site is hot is free ([Run Sites](../runtime/parsing.md#run-sites)). |
 | `flow.skipKids` |  | vals |  | Ends the walk begun with Build as flow.skipEnd does, and returns the child list of the values of its iterations, then those of the record it took, as flow.kids does for a repetition without records. |
 | `flow.scanReach` | start int, count int | int | `site` | For a walk of the scan site that began at start and has matched ScanHotSpan characters, count of them: at a hot site with a record of start it moves the position to the recorded end and returns the recorded count; otherwise it returns count. At a hot site it charges a unit for the lookup and one more for the record that it finds; at a site that is not hot it charges nothing ([Scan Sites](../runtime/parsing.md#scan-sites)). |

@@ -808,10 +808,10 @@ By [Cost](../runtime/parsing.md#cost), each backend charges at most $u_b$
 units for each unit of the cost of a parse (a call, a character that a terminal
 matches or rejects, an iteration, an operator applied and each value that an
 action builds), with the steps that records add counted as the scope counts
-them; a walk that takes the rest of a walk from a record charges nothing for
-what it skips, so the records only lower the charges of $G$. Without records it
-charges at least one unit for each unit of the cost, which gives the bound on
-$U_b(V)$ above. The units that it charges for the
+them, the unit of a record that a walk takes among them; a walk that takes the
+rest of a walk from a record charges nothing for what it skips, so the records
+only lower the other charges of $G$. Without records it charges at least one unit
+for each unit of the cost, which gives the bound on $U_b(V)$ above. The units that it charges for the
 input as a whole, before the parse, are the same for $G$ and $V$; call them
 $I_b$. So
 $U'_b(G) \le u_b (C'_G - S_G) + u_b S^R_G + I_b \le 3A\,u_b (C^\circ_V - S^\circ_V) + u_b S^R_G + I_b \le 3A\,u_b\,U_b(V) + u_b S^R_G$,

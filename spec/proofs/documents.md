@@ -961,21 +961,22 @@ Each evaluated iteration but the last of its repetition advances the position.
 Charge it to the first step of its own body evaluation, outside the calls
 within it, by which it advances: a terminal, which counts at least one unit; a
 call, which counts one; a recorded iteration of a resumed run, which is one of
-the $R$ reused iterations; or a walk of a run site, a skip run or a scan site
-that takes a record and so ends its repetition. Within one body evaluation the
+the $R$ reused iterations; or a walk of a run site or a skip run that takes a
+record with an iteration that advanced, which counts at least one, for the record
+or for its key ([Compute Units](../runtime/parsing.md#compute-units)). A walk of a
+scan site takes a record only after its terminals have advanced. Within one body evaluation the
 repetitions that contain a step are nested, one of each depth at most, and the
 step lies in at most one iteration of each, so each unit and each reused
-iteration is charged by at most one iteration of each depth. A walk ends its
-repetition, so it is charged at most once for each entry. With $N_j$ the units
+iteration is charged by at most one iteration of each depth. With $N_j$ the units
 and reused iterations charged by iterations of depth $j$, so that
 $\sum_j N_j \le d \cdot (U + R)$, the iterations of depth $j$ are at most the
-charged ones, $N_j + E_j$, plus one last iteration for each entry:
+$N_j$ charged ones, plus one last iteration for each entry:
 
-$$I_j \le N_j + 2 E_j \le N_j + 2b \cdot I_{j-1}.$$
+$$I_j \le N_j + E_j \le N_j + b \cdot I_{j-1}.$$
 
 By induction on $j$,
-$I_j \le \sum_{i \le j} (2b)^{j-i} N_i + (2b)^j A$, and summing over
-$1 \le j \le d$ with $B = \sum_{k=0}^{d} (2b)^k$,
+$I_j \le \sum_{i \le j} b^{j-i} N_i + b^j A$, and summing over
+$1 \le j \le d$ with $B = \sum_{k=0}^{d} b^k$,
 $I \le B \cdot (d \cdot (U + R) + A) \le B (d + 1) \cdot (U + R)$.
 
 *Events and their work.* By (W1) the work of the parse other than that of the

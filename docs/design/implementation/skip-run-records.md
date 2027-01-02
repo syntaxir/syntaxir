@@ -40,7 +40,8 @@ parse may resume a run of the Document uses no slot, and every other walk walks 
 
 The [parsing specification](../../../spec/runtime/parsing.md#skip-runs) defines the sites, the slots and the records,
 and a walk that takes the rest of the walk from a record neither performs nor counts the iterations and the input that
-it skips ([Compute Units](../../../spec/runtime/parsing.md#compute-units)). A parser without records would count
+it skips, but counts one unit for a record that holds an iteration that advanced ([Compute
+Units](../../../spec/runtime/parsing.md#compute-units)). A parser without records would count
 differently, so it is not a maintained form of the same contract. The tests compare against parses with records
 disabled, a setting of each parse that only the tests use, and mutate the runtimes to never record or to store records
 early.

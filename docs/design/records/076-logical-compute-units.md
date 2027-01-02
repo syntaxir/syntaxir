@@ -119,6 +119,7 @@ call. A unit that bounds neither kind defends against nothing and only costs tim
 | --- | --- | --- |
 | Call of a rule, including a call answered from the memo, a call of a value-free twin, the entry call and a step of a growing left-recursive rule | 1 | Calls that memoization does not share: exponential backtracking in rules without a memo, call storms at one position, and growth of left recursion |
 | Key of a call of a rule that a parse from scratch memoizes, and the key of a walk of a [run site](../../../spec/runtime/parsing.md#run-sites) keyed by variables (see [Keys of Walks](#keys-of-walks)) | 1 for each variable of the key, plus the UTF-8 bytes of each string value among them | Long string keys hashed and compared on every call or lookup |
+| A walk of a skip run, or of a run site without a key, that takes a record holding an iteration that advanced (amended 2027-01-03, see [Records Taken](#records-taken)) | 1 | Repetitions that nest, whose walks take a record at each position for each position of an outer repetition |
 | Input that a terminal advances over: a literal, a character class, `.`, or a fused scan, including inside a lookahead and inside an alternative that later fails | 1 for each position unit advanced, counted again each time backtracking returns before it and a terminal advances over it again | Backtracking that re-examines input (quadratic and worse re-scans) and long scans |
 | A value that an action, a predicate or a binding builds | 1 for each element of a list and each byte of a string that it builds | Values that grow faster than the input, such as a concatenation in a repetition |
 | A comparison of strings by an action, a predicate or a binding | The length in bytes of the shorter operand | Repeated comparison of long equal strings |
@@ -158,6 +159,50 @@ agrees on it.
 This changes the Go library, whose skip runs read, hash and charge the key at every hit and every visit today,
 whatever the site. The prototype of step 2 implements the change.
 
+#### Records Taken
+
+(Added 2027-01-03.) This record first counted nothing for a walk that takes the rest of its walk from a record. That
+left work without an event. In
+
+```
+@start
+rule main = (r "!" / [abcd])* $$
+rule r = (("ab")* ("cd")*)#repeat(0,1000000000)
+```
+
+the repetition of `r` has a maximum, so it is no run site and keeps no records, and the two repetitions in it are run
+sites. Once both are hot, each of its iterations advances by the records of these sites alone. On `abcd` repeated, `r`
+is called at every position and makes an iteration for each `abcd` up to the end, so the steps grow with the square of
+the input, and they counted nothing.
+
+A walk of a skip run, or of a run site without a key, therefore counts one unit when it takes a record that holds an
+iteration that advanced. These are the records that end past their position:
+
+- each position that a walk records is the start of an iteration or the position where the walk ended;
+- an iteration that did not advance ends its walk, so a record that holds one that advanced ends past its position, also
+  where a later part of the walk came from another record or its last iteration was empty;
+- the record of the position where the walk ended holds a failure or an empty match, and ends there.
+
+Taking a record of the last kind counts nothing. It ends the walk as the attempt that it replaces would, once for each
+time the repetition is entered, which the enclosing events bound.
+
+A walk with a key counts the key before it can take a record, when the walk starts or at the lookup. A key has at least
+one variable, so each such walk counts at least one unit, and the take counts nothing more.
+
+Alternatives considered:
+
+- **Count the iterations that the record holds.** The total would be that of a parse without records, and the steps that
+  the records save would count as if they were made.
+- **Count the key at the take instead of the walk.** The reading and hashing of the key at each lookup that finds no
+  record would then have no event.
+- **Count every take.** A walk that takes the record of a failed attempt would count more than one that makes the
+  attempt.
+
+The units of a parse now depend on which walks take a record, so the walk at which a run site turns hot is normative:
+the specification states it in full, with the length of 64 position units ([Run
+Sites](../../../spec/runtime/parsing.md#run-sites)). It was described before as one way to do it. The rule itself is
+the one that every backend followed.
+
 ### Work That Is Not an Event
 
 Each item below is bounded by the events above, times a constant of the grammar. This bound is the obligation that the
@@ -168,7 +213,8 @@ proofs update carries.
   and a hit counts only the call and its key. The total is therefore defined by the plain evaluation together with
   the store policy of the memo, which becomes normative (see [Memo Policy](#memo-policy)).
 - **Iterations of repetitions.** Every iteration but the last of each repetition advances the position. It does so by
-  a terminal or a call, which are counted, or by the take of a record, which ends the walk. The last
+  a terminal, a call or a walk inside it that takes a record, which are counted, or takes a record itself, which ends
+  the walk. The last
   iteration happens once for each time the repetition is entered. Entries are bounded by the evaluations and
   iterations of the enclosing expression, whose nesting is a constant of the grammar.
 - **Operators of an Operators Rule.** They are tried and applied at most a constant of the grammar times for each
@@ -177,8 +223,9 @@ proofs update carries.
   grammar for each body evaluation or iteration. The input that a retried alternative advances over again is counted.
 - **Lookups and records of skip runs, run sites and scan sites.** There is at most one lookup for each iteration and
   one take for each repetition entry. The iterations and characters that a take skips are not done, so they are not
-  counted. The key of a keyed walk is the one exception, an event of its own ([Keys of Walks](#keys-of-walks)),
-  because its size depends on string values.
+  counted. Two events are exceptions: the key of a keyed walk ([Keys of Walks](#keys-of-walks)), because its size
+  depends on string values, and a record taken at a site without a key ([Records Taken](#records-taken)), because a
+  repetition can advance by such records alone.
 - **Runtime-built values, captures, the gathering and taking off of lists, typed conversion and storage growth.** These
   already charge nothing.
 - **Expectations.** Recording, merging, keeping and copying the expected items is at most a constant of the grammar for

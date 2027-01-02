@@ -762,19 +762,20 @@ rules are memoized at every call, as before. The policy itself, the test for lon
 unchanged for the rules that remain.
 
 **Measured.** In `e = "(" e? (r ")")?` on `(` k times and 4k characters that `r` matches, every level of the nest
-calls `r` at one start. Walking to a record and taking it count no unit here. The least `Compute` limit under which
-the parse completes, for each character, without the policy:
+calls `r` at one start. The start rule is `e x*` with `x = .`. The characters are `-a` repeated, and `aaa` and a CR
+repeated for the CSV rule. A walk that takes a record counts one unit here. The least `Compute` limit under which the
+parse completes, for each character, without the policy:
 
 | `r` | k = 100 | k = 200 | k = 400 |
 |:--|--:|--:|--:|
-| `field` of the CSV grammar, covered | 6.65 | 6.65 | 6.66 |
-| `([a-y]+ / "-" [a-y])*`, covered | 5.41 | 5.40 | 5.40 |
-| `(([a-y]+ / "-" [a-y])+) #atomic`, covered | 5.79 | 5.79 | 5.80 |
-| `("a" / "-")+`, a threshold rule: a minimum of 1 and a list | 82.2 | 162.2 | 322.2 |
-| The same, recognized without values | 5.60 | 5.60 | 5.60 |
+| `field` of the CSV grammar, covered | 6.97 | 6.98 | 6.99 |
+| `([a-y]+ / "-" [a-y])*`, covered | 5.60 | 5.60 | 5.60 |
+| `(([a-y]+ / "-" [a-y])+) #atomic`, covered | 5.98 | 5.99 | 6.00 |
+| `("a" / "-")+`, a threshold rule: a minimum of 1 and a list | 82.4 | 162.4 | 322.4 |
+| The same, recognized without values | 5.79 | 5.79 | 5.80 |
 
 The fourth row is what an entry is for. The fifth is the same rule where its value is not used, and it needs no entry:
-the records of its run site bound it without the policy, at 5.60. Its value-free twin is a threshold rule all the
+the records of its run site bound it without the policy, at 5.80. Its value-free twin is a threshold rule all the
 same, by the definition, so with the policy entries answer the later calls and it counts fewer units. The classifier
 does not call that grammar Linear today.
 

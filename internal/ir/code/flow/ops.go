@@ -433,8 +433,9 @@ unit for the record, or notes that it walked at a site that is not hot, which is
 position for its key; it then takes the rest of the walk from the record, which moves the position to its
 end, records the recorded expectations again, binds the variables that the element of a keyed run site
 binds to the recorded values, and the walk stops. A walk begun with Build takes no record without values.
-In a recording walk it charges a unit for the lookup and one more when the slot is recorded
-(spec/runtime/parsing.md#skip-runs), besides the expectations and the key.`})
+It counts the key at a lookup where the element binds a variable of it, and one unit for a record taken
+at a site without a key that ends past the position (spec/runtime/parsing.md#compute-units). Looking a
+slot up and recording it count nothing.`})
 	withImm(op(&code.Op{Name: OpRunHot, Results: []code.Type{b}, Laws: []string{pure},
 		Contract: `Reports whether the walks of the run site keep records, separately inside and outside lookaheads. A
 walk of a site that is not hot is an ordinary repetition, which flow.runWalked ends. Testing whether the

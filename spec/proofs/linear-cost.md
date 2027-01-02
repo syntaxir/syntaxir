@@ -22579,9 +22579,10 @@ length $l$ has at most $4l$ bytes in UTF-8. The rows of the table of
    and a walk makes at most a constant number of lookups besides one for each
    iteration that it evaluates, which is an activation. Each key counts at most a
    constant times $L + 1$, so these units are at most a constant times
-   $A (L + 1)$. The bound holds as well with a rule that counts at most one unit
-   and the size of the key of the walk for a record that a walk takes, since a walk
-   takes at most one.
+   $A (L + 1)$. A walk of a site without a key, one of a skip run included, counts
+   at most one unit more, for a record that it takes with an iteration that advanced.
+   A walk takes at most one record, so these units are at most one for each walk, at
+   most a constant times $A$.
 4. *Terminals.* The input that a terminal advances over is input that it examines,
    which $C_{\mathrm{in}}$ counts, with at most a constant number of position units
    for each character.
