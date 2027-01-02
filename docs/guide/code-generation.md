@@ -415,8 +415,13 @@ No profile changes what a parser returns. The measurements are in [optimization 
 - A parse with a finite `Memory` limit does not use the second copy. It runs as if the setting were off.
 
 A grammar with a construct that the copy does not support, such as an Operators Rule or a variable, has none for
-that entry point, and the comment of the generated function names the construct. The figures are in
-[optimization record 212](../optimizations/logs/212-the-go-fast-tier-setting.md).
+that entry point, and the comment of the generated function names the construct. Other choices of the generation do
+the same:
+
+- The copy of `Parse` needs the setting `rule-ends`, so with `-no-opt rule-ends` `Parse` has none.
+- With `-document`, `Parse` and `Recognize` of the generated package have none. `ParseValue` keeps its own.
+
+The figures are in [optimization record 212](../optimizations/logs/212-the-go-fast-tier-setting.md).
 
 A flag never overrides soundness: whether an optimization applies to a parser is decided by the generator, and `-opt`
 never turns on a pass for a parser that it is unsound for. `-no-opt guards` also leaves out the guarded classes, which need guards.

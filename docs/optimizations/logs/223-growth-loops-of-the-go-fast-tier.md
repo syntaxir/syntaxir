@@ -1,6 +1,6 @@
 # 223. Growth Loops of the Go Fast Tier
 
-- **Status**: Experiment
+- **Status**: Adopted with [record 212](212-the-go-fast-tier-setting.md)
 - **Date**: 2026-12-28
 - **Mechanisms**: [G480](../mechanisms/G480-two-tier-go-recognize.md)
 - **Flags**: `go-fast-tier`

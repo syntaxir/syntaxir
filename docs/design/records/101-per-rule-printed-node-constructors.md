@@ -437,8 +437,8 @@ Neither mechanism is a representation, so each has a control under
 | Witnesses | The corpus grammars and the rule-end matrix of [Testing](#testing) | The corpus grammars whose actions concatenate repetitions |
 | Acts with | None | `concat-fusion`: the segment form applies only to a repetition that a fused concat reads, which the registry entry and the setting's documentation declare |
 
-The fast tier of record 092 uses the constructors whether `rule-ends` is on or off, since its `Parse` stage has no
-general end of its own. The expected values are expectations; the record of each stage's window sets them.
+The `Parse` stage of the fast tier of record 092 has no general end of its own, so it is printed only with
+`rule-ends` on: with the setting off, `Parse` has no fast tier. The expected values are expectations; the record of each stage's window sets them.
 
 ### Compatibility and Backend Support
 
