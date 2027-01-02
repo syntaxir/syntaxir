@@ -362,8 +362,8 @@ func (t *memoTable[V]) reset(b *keepBudget) {
 
 const memoSlotBytes = uint64(unsafe.Sizeof(uint64(0)))
 
-// tableBytes returns the memory count of the table: the slots it has taken, whichever part holds them, its chunks in use, and the
-// hash indexes of long chains.
+// tableBytes returns the memory count of the table: the slots it has taken, whichever part holds them, its chunks
+// in use, and the hash indexes of long chains.
 func (t *memoTable[V]) tableBytes() uint64 {
 	return t.slotBytes + t.few.bytes() + t.doc.bytes() + t.indexBytes + t.cells.bytes() + t.vals.bytes() + t.exts.bytes() + t.rares.bytes()
 }
