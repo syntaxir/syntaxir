@@ -16,12 +16,14 @@ For an edit of `[start, end)`, and a memo entry that examined `[from, examined)`
 
 Consequences, all of which can be read off the numbers in the next section:
 
-- **Reuse is per rule call.** Only rule results are memoized, so the unit of reuse is a rule. A rule whose
-  range contains the edit runs again as a whole, so a grammar written as one big rule reuses nothing by memo entries. It
-  still reuses what its long repetitions resume (see below): with a flat repetition, nearly the whole file. `Document` memoizes every rule call, even those an ordinary `Parse` does not (rules that
-  call no rule, and rules referenced only once), precisely so that these small rules can be reused. The exception is the
-  rules of a left-recursive cycle other than its leader, the rule that grows the seed: their results depend on the
-  growing match, so no parse memoizes them.
+- **Reuse is per rule call.** Only rule results are memoized, so the unit of reuse is a rule. A rule whose range
+  contains the edit runs again as a whole, so a grammar written as one big rule reuses nothing by memo entries. It
+  still reuses what its long repetitions resume (see below): with a flat repetition, nearly the whole file. `Document`
+  memoizes every rule call, even those an ordinary `Parse` does not (rules that call no rule, and rules referenced
+  only once), precisely so that these small rules can be reused. Where the value of a blank, a comment or a keyword is
+  discarded, it keeps only the matches of 16 characters or more: a short one is read again when the rule around it
+  runs. The exception is the rules of a left-recursive cycle other than its leader, the rule that grows the seed:
+  their results depend on the growing match, so no parse memoizes them.
 - **Every ancestor of the edit runs again**, because it examined the edit. For a flat list of lines that is `main`, the
   line, and the rule inside it that contains the change: 3 evaluations, however large the file.
 - **Looking ahead widens the range.** The range includes the character after a token (the check that ended a `+` or

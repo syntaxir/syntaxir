@@ -74,7 +74,7 @@ and find.
   a threshold rule change: a call that takes a threshold entry makes no walk, so the sites of such a rule make fewer
   walks and fewer records, and the units that their walks count change with that
   ([Compute Units](#compute-units)).
-- A change to Documents, which memoize these rules at every call.
+- A bound for the threshold rules of a Document, which looks them up at every call; decision 6 states what it stores.
 
 ## Design
 
@@ -311,8 +311,9 @@ that property in several places. Each is read as follows.
 - **Observed parses.** Tracing, profiles and the recording of expectations do not change which evaluations store or
   which calls take an entry, as they do not change the memo of an ordinary parse. A trace shows a call that an entry
   answers as a call that the memo answers.
-- **Documents.** Unchanged. A Document memoizes every transient rule at every call, the threshold rules among them,
-  and looks them up by the same key. A Document keeps no threshold entry and no start table, and no bound is promised
+- **Documents.** A Document memoizes every transient rule at every call, the threshold rules among them,
+  and looks them up by the same key. Of the value-less lexical twins it stores only the evaluations that go far
+  (decision 6). A Document keeps no threshold entry and no start table, and no bound is promised
   for a threshold rule there that is not scan-only (decision 6).
 - **Missing-token insertion.** A parse that inserts missing tokens keeps no threshold entries, as it keeps no
   records of scan sites.
@@ -557,6 +558,24 @@ The owner decided the cases that the proof of linear cost raised afterwards:
    the memo was last dropped, in parses of texts that the Document no longer has.
 
    A comparison of the strings in the key that no unit counts stays rejected, since its cost grows with the strings.
+
+   **Value-less lexical twins.** A Document stores an evaluation of a value-less lexical twin
+   ([Evaluations of Rules](../../../spec/runtime/parsing.md#evaluations-of-rules)) from a start `s` only when it matched
+   and its end is at `s + T` or later, or when the twin is a threshold rule and the evaluation is long, match or
+   failure. Most entries of a Document belonged to such twins, and a blank or a keyword costs less to read again than
+   its entry costs to keep. The entry is an ordinary one of the Document's memo, looked up at every call.
+
+   Both conditions are needed. Blanks and comments are mostly covered by records, so they are no threshold rules. Their
+   records bound their evaluations within a parse, but they end with the parse, and a parse that inserts missing tokens
+   keeps none of scan sites; the first condition keeps a long comment from being read again after every edit beside it.
+   It needs two positions that the call holds, so the bodies of covered rules get no test. The second condition keeps
+   the long failures of threshold twins, which no record covers.
+
+   No start table is needed: such a twin reads no variable, so its key counts nothing and a table would decide no unit,
+   and it would have to move with every edit. Rejected: storing none of these evaluations, which reads a long comment
+   again at every edit beside it; entries that live for one parse, which do the same; a test on the examined length,
+   which is hard to keep normative; and the test for a long evaluation in every such twin, which ordinary parses would
+   pay for.
 7. **The unit of the start table and the exact test.** The table has one bit for each unit by which the backend
    addresses its input, and a backend that addresses by offsets tests for a long evaluation exactly, as
    [The Start Table](#the-start-table) states. Rejected: a table in position units on every backend, which would
@@ -569,11 +588,10 @@ The owner decided the cases that the proof of linear cost raised afterwards:
 
 - Time is not measured; [Remaining cost](#amendment-rules-covered-by-records) counts instructions. The estimate of
   entries is static and uses approximations of the trivia rules.
-- If Documents stop memoizing the twins of lexical rules that build no value, those twins have no bound on their
-  evaluations from one start in a Document, unless the Document keeps the entries of their long evaluations, as an
-  ordinary parse does. The threshold is exact, unlike a threshold on the examined length, which was rejected for
-  Documents because it is hard to keep normative. This record changes nothing for Documents: the change that takes
-  these twins out of the memo has to specify those entries, or another bound.
+- A Document stores no long failure of a value-less lexical twin that is covered by records, such as that of a comment
+  without an end. The records of its sites bound its evaluations within a parse. A parse that inserts missing tokens
+  keeps no records of scan sites, so there each call repeats the walk, as in an ordinary parse that inserts, and each
+  parse after an edit makes it again.
 - With the classifier change, the bound on the starts that reach one position has to be read again for the nests
   that the change admits, as it was for scan-only rules.
 - A threshold rule that reads variables keeps one entry for each combination of values at a start. The class
