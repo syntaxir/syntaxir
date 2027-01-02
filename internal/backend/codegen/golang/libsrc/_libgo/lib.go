@@ -232,6 +232,9 @@ type Rule struct {
 	// Threshold means the rule is a threshold rule: a parse that reads no Document and inserts no
 	// missing token keeps threshold entries of it (threshold.go).
 	Threshold bool
+	// Lexical means the rule is a value-less lexical twin: a value-free twin that only Documents memoize,
+	// whose result depends on nothing but the text. A Document stores only its evaluations that go far.
+	Lexical bool
 	// StoreAll makes every evaluation of the threshold rule long, so that each stores: the
 	// experiment control of the threshold policy, which the generator decides for each rule.
 	StoreAll bool

@@ -27,6 +27,9 @@ type RuleSpec struct {
 	Threshold bool
 	// StoreAll: every evaluation of the threshold rule is long (the experiment control of the policy).
 	StoreAll bool
+	// Lexical: it is a value-less lexical twin, of which a Document parse stores only the evaluations
+	// that go far. Such a rule is memoized only by a Document parse (DocMemo without Memo).
+	Lexical bool
 	// StreamStart: it is the start rule of the parse, if that is a stream parse (Config.Stream).
 	StreamStart bool
 	// Captures is the number of the rule's capture names; a rule without any is plain.
@@ -147,6 +150,10 @@ func (m *Model) callRule(o *code.Op, args []any) ([]any, bool) {
 		})
 	case "rule.positional":
 		return flag(func(s RuleSpec) bool { return s.Positional })
+	case "rule.lexical":
+		return flag(func(s RuleSpec) bool { return s.Lexical })
+	case "rule.reaches":
+		return flag(func(s RuleSpec) bool { return s.Threshold })
 	case "rule.threshold":
 		return flag(func(s RuleSpec) bool {
 			return s.Threshold && !m.cfg.Document && !m.cfg.Missing && !(m.cfg.Stream && s.StreamStart)

@@ -322,7 +322,8 @@ normative, and the same on every backend:
 
 - the results that a parse stores, under the rules of
   [Evaluations of Rules](parsing.md#evaluations-of-rules) and the transient
-  rules that only a Document memoizes ([Reuse Model](#reuse-model));
+  rules that only a Document memoizes, the value-less lexical twins among them
+  only where their evaluation goes far ([Reuse Model](#reuse-model));
 - the examined range that each entry records, as [Reuse Model](#reuse-model)
   defines it;
 - what each edit does to an entry: keep it, shift it or drop it
@@ -464,7 +465,23 @@ memoizes the rules that the first exception there leaves unmemoized in an
 ordinary parse (the transient rules); since a leader is memoized in every
 case, no leader is memoized only by a Document. A Document memoizes the
 [threshold rules](parsing.md#threshold-entries) at every call with them, and
-keeps no threshold entry and no start table. The key of a transient rule
+keeps no threshold entry and no start table. Of a
+[value-less lexical twin](parsing.md#evaluations-of-rules), which is such a
+rule too, a parse stores an evaluation from a start `s` only when it **goes
+far**, that is, when one of these holds, with the T of
+[threshold entries](parsing.md#threshold-entries), 16 position units:
+
+- the evaluation matched and its end is at `s + T` or later;
+- the twin is a threshold rule and the evaluation is long, whether it matched
+  or failed.
+
+Every other evaluation of such a twin leaves no entry, and the next call there
+evaluates the twin again. Every call of the twin looks its entry up, as a call
+of any other memoized rule, and edits treat the entry as any other. An
+evaluation that matched T units or more is stored also where the records of its
+sites cover it, because those records end with the parse and the entry does
+not: a later parse reads a long comment again only after an edit in its
+examined range, or once the entry lags behind by more than 128 edits. The key of a transient rule
 holds, for each string variable that the rule reads, the assignment that bound
 its value: each assignment of a string that changes the variable is one of its
 own over the life of the Document, and backtracking restores the assignments of

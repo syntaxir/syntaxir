@@ -1356,6 +1356,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	var ok bool
 	var fm uint64
 	_ = fm
+	var kept []ExpID
 	start := p.Pos
 	env := p.memoEnv(r)
 	var c ctxCallState
@@ -1440,6 +1441,9 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 	p.ctxPush(&c)
 	c.outerReads, p.readSeed = p.readSeed, false
 	m := p.Isolate(start)
+	if (p.Document != nil) && r.Lexical {
+		p.thrEnter(r, start)
+	}
 	if r.Leader {
 		v, ok = p.grow(r, min)
 	} else {
@@ -1453,9 +1457,12 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 		}
 	}
 	far, inner := p.Unisolate(m)
-	kept := p.Keep(inner)
+	short := (p.Document != nil) && r.Lexical && !(ok && p.farFrom(start)) && !(r.Threshold && p.thrLong)
+	if !short {
+		kept = p.Keep(inner)
+	}
 	store := p.ctxPop(&c)
-	if store == storeMemo {
+	if store == storeMemo && !short {
 		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)
@@ -1479,7 +1486,7 @@ func (p *Parser) callMemo(r *Rule, min int) (*valueimpl.Node, bool) {
 			}
 		}
 		p.memoStore(r.Id, min, env, (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r)), &draft)
-	} else if store == storeCtx {
+	} else if store == storeCtx && !short {
 		if !((p.Document != nil) && (r.DocMemo && !r.Memo && !r.Leader && !p.insertsRule(r))) {
 			if (len(p.Recovered) - rec) > 0 {
 				p.Units += uint64(len(p.Recovered) - rec)

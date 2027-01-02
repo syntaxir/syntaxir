@@ -1041,6 +1041,12 @@ var tsTarget = &Target{
 			return "this.recovered.length - " + a[0]
 		case "seen.defers":
 			return "this.deferMemo"
+		case "rule.lexical":
+			return a[0] + ".lexical"
+		case "rule.reaches":
+			return a[0] + ".threshold"
+		case "thr.far":
+			return "this.thrFar(" + a[0] + ")"
 		case "rule.threshold":
 			return "this.thresholdRule(" + a[0] + ")"
 		case "thr.enter":

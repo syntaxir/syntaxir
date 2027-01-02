@@ -98,6 +98,22 @@ func (p *Parser) confRuleThreshold(r *Rule) bool {
 	return res
 }
 
+// confRuleLexical runs rule.lexical for the conformance suite.
+// Printed from Exec IR function confRuleLexical of internal/ir/code/exec/compose.
+func (p *Parser) confRuleLexical(r *Rule) bool {
+	var res bool
+	res = r.Lexical
+	return res
+}
+
+// confRuleReaches runs rule.reaches for the conformance suite.
+// Printed from Exec IR function confRuleReaches of internal/ir/code/exec/compose.
+func (p *Parser) confRuleReaches(r *Rule) bool {
+	var res bool
+	res = r.Threshold
+	return res
+}
+
 // confThrEnter runs thr.enter for the conformance suite.
 // Printed from Exec IR function confThrEnter of internal/ir/code/exec/compose.
 func (p *Parser) confThrEnter(r *Rule, start int) {
@@ -115,6 +131,14 @@ func (p *Parser) confThrReach(n int) {
 func (p *Parser) confThrLong() bool {
 	var r bool
 	r = p.thrLong
+	return r
+}
+
+// confThrFar runs thr.far for the conformance suite.
+// Printed from Exec IR function confThrFar of internal/ir/code/exec/compose.
+func (p *Parser) confThrFar(start int) bool {
+	var r bool
+	r = p.thrFar(start)
 	return r
 }
 

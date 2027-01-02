@@ -268,6 +268,9 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 	oldExamined, oldLow := p.Hw, p.lw
 	p.Hw, p.lw = start, start
 	m := p.Isolate(start)
+	if r.Lexical {
+		p.thrEnter(r, start)
+	}
 	st.start, st.min, st.key, st.ctx, st.rec, st.exp = start, min, env, c, rec, m
 	st.examined, st.low = oldExamined, oldLow
 	st.missing = p.missingMark()
@@ -280,6 +283,7 @@ func (p *Parser) CallBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bo
 //
 // Printed from Exec IR function callEnd of internal/ir/code/exec/compose, specialized for document, missing, units.
 func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*valueimpl.Node, bool) {
+	var kept []ExpID
 	start := st.start
 	min := st.min
 	env := st.key
@@ -295,12 +299,15 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 		}
 	}
 	far, inner := p.Unisolate(m)
-	kept := p.Keep(inner)
+	short := r.Lexical && !(ok && p.thrFar(start)) && !(r.Threshold && p.thrLong)
+	if !short {
+		kept = p.Keep(inner)
+	}
 	store := storeMemo
 	if c.ctx {
 		store = p.ctxPop(&c)
 	}
-	if store == storeMemo {
+	if store == storeMemo && !short {
 		if (len(p.Recovered) - rec) > 0 {
 			p.SpendN(uint64(len(p.Recovered) - rec))
 			p.CheckUnits()
@@ -317,7 +324,7 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 			p.releaseGrown(c.ctx)
 		}
 		p.memoStore(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: p.docOnlyMemo(r)}, &draft)
-	} else if store == storeCtx {
+	} else if store == storeCtx && !short {
 		if (len(p.Recovered) - rec) > 0 {
 			p.SpendN(uint64(len(p.Recovered) - rec))
 			p.CheckUnits()

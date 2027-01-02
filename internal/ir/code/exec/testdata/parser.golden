@@ -769,6 +769,18 @@ op rule.docOnlyMemo(r Rule) bool
   contract:
     // Reports whether a Document parse memoizes the rule and a parse from scratch does not; never for an inserting rule in a parse in the missing-token mode.
 
+op rule.lexical(r Rule) bool
+  component rules
+  cost <= 0
+  contract:
+    // Reports whether the rule is a value-less lexical twin, of which a Document parse stores only the evaluations that go far. Only a Document parse memoizes such a rule (rule.docOnlyMemo).
+
+op rule.reaches(r Rule) bool
+  component rules
+  cost <= 0
+  contract:
+    // Reports whether the rule is a threshold rule, whether or not the parse keeps threshold entries of it: its body records what makes its evaluation long (thr.reach).
+
 op rule.positional(r Rule) bool
   component rules
   cost <= 0
@@ -835,6 +847,15 @@ op thr.long() bool
   cost <= 0
   contract:
     // Reports whether the evaluation that the last thr.enter began is long.
+
+op thr.far(start int) bool
+  component threshold
+  reads pos
+  cost <= 0
+  contract:
+    // Reports whether the position is 16 position units or more past start.
+  requires:
+    // start >= 0, and the parse holds the input from start to the position.
 
 op thr.marked(pos int) bool
   component threshold

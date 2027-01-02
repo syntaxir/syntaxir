@@ -33,6 +33,9 @@ type Compiler struct {
 	errs    diagnostic.ErrorList
 	rule    *Rule
 	descIDs map[string]program.ExpID
+	// lexical holds the rules whose twins, when they are transient, are value-less lexical rules
+	// (lexicalRules), taken before a program that builds no tree clears the twins of rules.
+	lexical map[*Rule]bool
 }
 
 // desc returns the index of an expectation string (adding it to Model.DescTable).
@@ -178,6 +181,7 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 		r.Transient, r.Rec, r.Vars = rf.Transient, rf.Rec, rf.Vars
 		r.TwinOK = twin
 	}
+	c.lexical = c.lexicalRules(control)
 	if flags == nil && prog.HasMissing {
 		prog.InsertionFlags = insertionFlags(prog, facts, opts, control)
 	}
@@ -218,6 +222,7 @@ func CheckCanonical(g, normalized *ast.Grammar, starts []string, defaultStart st
 	if len(c.errs) == 0 {
 		c.markTextCaptures(control)
 		compileTwins()
+		c.markLexicalTwins(control)
 	}
 	control.Check()
 	if len(c.errs) > 0 {

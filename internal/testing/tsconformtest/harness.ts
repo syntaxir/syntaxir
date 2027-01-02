@@ -112,6 +112,7 @@ interface RuleSpec {
   rec: boolean;
   threshold: boolean;
   storeAll: boolean;
+  lexical: boolean;
   captures: number;
   seen: number;
   body?: EvalSpec[];
@@ -547,6 +548,7 @@ class RuleM extends Exec {
       r.rec = s.rec;
       r.threshold = s.threshold;
       r.storeAll = s.storeAll;
+      r.lexical = s.lexical;
       r.body = (P: p.Parser, min: number) => this.evaluate(i, s, P, min);
       return r;
     });

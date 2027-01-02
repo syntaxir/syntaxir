@@ -3020,15 +3020,15 @@ var rulesSpec = [...]ruleSpec{
 	{"kw_while", &sh63, rt.RuleDocMemo, 0, 0, 0},
 	{"kw_return", &sh63, rt.RuleDocMemo, 0, 0, 0},
 	{"ws", &sh62, rt.RuleDocMemo, 0, 0, 0},
-	{"ws", &sh62, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
-	{"kw_let", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
-	{"kw_if", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
-	{"kw_else", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
-	{"kw_while", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
-	{"kw_return", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
-	{"kw_fn", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
-	{"keyword", &sh63, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
-	{"idchar", &sh62, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
+	{"ws", &sh62, rt.RuleNovalue | rt.RuleDocMemo | rt.RuleLexical, 0, 0, 0},
+	{"kw_let", &sh63, rt.RuleNovalue | rt.RuleDocMemo | rt.RuleLexical, 0, 0, 0},
+	{"kw_if", &sh63, rt.RuleNovalue | rt.RuleDocMemo | rt.RuleLexical, 0, 0, 0},
+	{"kw_else", &sh63, rt.RuleNovalue | rt.RuleDocMemo | rt.RuleLexical, 0, 0, 0},
+	{"kw_while", &sh63, rt.RuleNovalue | rt.RuleDocMemo | rt.RuleLexical, 0, 0, 0},
+	{"kw_return", &sh63, rt.RuleNovalue | rt.RuleDocMemo | rt.RuleLexical, 0, 0, 0},
+	{"kw_fn", &sh63, rt.RuleNovalue | rt.RuleDocMemo | rt.RuleLexical, 0, 0, 0},
+	{"keyword", &sh63, rt.RuleNovalue | rt.RuleDocMemo | rt.RuleLexical, 0, 0, 0},
+	{"idchar", &sh62, rt.RuleNovalue | rt.RuleDocMemo | rt.RuleLexical, 0, 0, 0},
 }
 
 var rulesStrs = [...][]string{
@@ -10225,4 +10225,4 @@ fail:
 
 const _ = types.SXIRSchema_0aceccb5ad4f4d0c
 
-const _ = rt.Protocol136
+const _ = rt.Protocol137

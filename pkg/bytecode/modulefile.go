@@ -93,6 +93,7 @@ func (w *Encoder) WriteModule(m *Module) {
 		w.Bool(r.Step)
 		w.Bool(r.Threshold)
 		w.Bool(r.StoreAll)
+		w.Bool(r.Lexical)
 		w.Bool(r.Value != nil)
 		if r.Value != nil {
 			w.flowImm(FlowImmShape, *r.Value)
@@ -587,7 +588,7 @@ func (r *Decoder) ReadModule() *Module {
 		ri := RuleInfo{
 			Name: int(r.int32()), Scope: r.ints(), Action: int(r.int32()),
 			NodeType: int(r.int32()),
-			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(), FreshFrame: r.Bool(), Step: r.Bool(), Threshold: r.Bool(), StoreAll: r.Bool(),
+			Memo:     r.Bool(), Leader: r.Bool(), Member: r.Bool(), Cycle: int(r.int32()), PositionDependent: r.Bool(), OperatorsRule: int(r.int32()), ValueFreeTwin: r.Bool(), Transient: r.Bool(), Rec: r.Bool(), Where: int(r.int32()), Splice: r.Bool(), Missing: r.Bool(), Plain: r.Bool(), FreshFrame: r.Bool(), Step: r.Bool(), Threshold: r.Bool(), StoreAll: r.Bool(), Lexical: r.Bool(),
 		}
 		if r.Bool() && r.Err == nil {
 			if x, ok := r.flowImm(FlowImmShape).(FlowShapeOf); ok {
@@ -1089,6 +1090,10 @@ func ValidateModule(m *Module, fieldType func(text string) error) error {
 			// A threshold rule calls no rule, so it is on no cycle, and an incremental parse memoizes
 			// it; its calls keep the isolation that the plain and the step routes leave out.
 			fail("rule %s is a threshold rule but is on a cycle, is not transient, or is plain or a step rule", m.Strings[r.Name])
+		}
+		if err == nil && r.Lexical && (r.Leader || r.Member || !r.Memo || !r.Transient || !r.ValueFreeTwin || r.Missing || len(r.Vars) > 0) {
+			// The result of such a rule depends on nothing but the text, and holds no value.
+			fail("rule %s is a lexical twin but is on a cycle, is not transient, makes a value, can insert a token or reads a variable", m.Strings[r.Name])
 		}
 		if err == nil && r.StoreAll && !r.Threshold {
 			fail("rule %s stores every evaluation but is no threshold rule", m.Strings[r.Name])

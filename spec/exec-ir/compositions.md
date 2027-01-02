@@ -28,6 +28,13 @@ A call tests `rule.threshold` only where its rule can be a threshold rule: `thre
 are the calls of the threshold rules, and of the callers that do not know their rule, such as the entry of a parse.
 `call` and `engineCall`, the calls of every other rule, test nothing of the policy.
 
+A call of a value-less lexical twin (`rule.lexical`) in a Document parse looks its key up as the call of every rule
+that a Document memoizes does, and stores its result only if the evaluation
+[goes far](../runtime/documents.md#reuse-model): it matched and its end is 16 position units or more past its start
+(`thr.far`), or the twin is a threshold rule (`rule.reaches`) and the evaluation was long (`thr.long`), whether or not
+it matched. An evaluation that it does not store keeps nothing: no copy of its expectations and no recovered error.
+`memoized` and `callEnd` are the only compositions that test it.
+
 | Declaration | Meaning |
 |:--|:--|
 | `func firstCall(r Rule) bool` | Records a call of the memoized rule r at the position and reports whether its memoization is deferred, so that the call is not memoized: in a parse that defers memoization (seen.defers), for a rule with a seen index (rule.seen), as seen.first decides. A result is reused only when a rule is called again at a position, which is rare, so deferring memoization to the second call saves a memo entry for each position where the rule is called once, and evaluates the body of a rule at most twice per position, binding level and combination of variable values. |

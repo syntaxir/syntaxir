@@ -93,7 +93,7 @@ func scriptRules(rules []*Rule, cfg ref.Config, eval func(index int64, p *Parser
 		}
 		r.Id, r.Name = i, ref.RuleName(int64(i))
 		r.Memo, r.DocMemo, r.Leader, r.Positional, r.Rec = s.Memo, s.DocMemo, s.Leader, s.Positional, s.Rec
-		r.Threshold, r.StoreAll = s.Threshold, s.StoreAll
+		r.Threshold, r.StoreAll, r.Lexical = s.Threshold, s.StoreAll, s.Lexical
 		r.Missing = i < len(cfg.MissingRules) && cfg.MissingRules[i]
 		r.Seen = int(ref.SeenIndex(cfg.RuleSpecs, int64(i)))
 		r.Scope = nil
@@ -236,6 +236,13 @@ func (m *ruleMachine) Call(o *code.Op, args []any) (res []any) {
 		return nil
 	case "thr.long":
 		return []any{p.confThrLong()}
+	case "rule.lexical":
+		return []any{p.confRuleLexical(rule())}
+	case "rule.reaches":
+		return []any{p.confRuleReaches(rule())}
+	case "thr.far":
+		p.Pos = int(m.regs[exec.Pos].(int64))
+		return []any{p.confThrFar(int(args[0].(int64)))}
 	case "thr.marked":
 		return []any{p.confThrMarked(int(args[0].(int64)))}
 	case "thr.mark":
@@ -249,7 +256,7 @@ func (m *ruleMachine) Call(o *code.Op, args []any) (res []any) {
 var ruleLibOps = append([]string{"rule.memo", "rule.leader", "rule.plain", "rule.docMemo", "rule.docOnlyMemo",
 	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers", "depth.enter", "depth.exit", "depth.current",
 	"rec.mark", "rec.truncate", "missing.active", "missing.mark",
-	"rule.threshold", "thr.enter", "thr.reach", "thr.long", "thr.marked", "thr.mark"}, conform.DocOps...)
+	"rule.threshold", "rule.lexical", "rule.reaches", "thr.enter", "thr.reach", "thr.long", "thr.far", "thr.marked", "thr.mark"}, conform.DocOps...)
 
 // ruleSuites are the suites of the library's operations of the rules. The controlled suite checks the
 // charges against the cost bounds, but not to the unit: the library's call charges the unit of a call
@@ -332,6 +339,14 @@ func TestExecConformanceRuleDetectsBrokenLib(t *testing.T) {
 			m.p.Pos = int(m.regs[exec.Pos].(int64)) - 1
 			m.p.confThrReach(int(args[0].(int64)))
 			return nil
+		},
+		"thr.far is long one unit late": func(m *ruleMachine, args []any) []any {
+			m.p.Pos = int(m.regs[exec.Pos].(int64)) - 1
+			return []any{m.p.confThrFar(int(args[0].(int64)))}
+		},
+		"rule.lexical is false": func(m *ruleMachine, args []any) []any { return []any{false} },
+		"rule.reaches holds only where the parse keeps threshold entries": func(m *ruleMachine, args []any) []any {
+			return []any{m.p.confRuleThreshold(args[0].(*Rule))}
 		},
 		"thr.long is negated": func(m *ruleMachine, args []any) []any { return []any{!m.p.confThrLong()} },
 		"thr.marked reads by the word": func(m *ruleMachine, args []any) []any {

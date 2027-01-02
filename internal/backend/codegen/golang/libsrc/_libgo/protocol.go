@@ -30,7 +30,11 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // valueimpl's testdata/representation.golden records), valueimpl replaces its constant with the one of
 // that version, and the library refers to the new constant.
 
-// Protocol136 is declared because the library implements protocol version 136. Version 136 adds
+// Protocol137 is declared because the library implements protocol version 137. Version 137 adds the flag
+// RuleLexical of a RuleSpec, of a value-less lexical twin: a Document stores only its evaluations that go
+// far. A Document parser of an earlier version stores every evaluation of it, so it counts other units than
+// the engine.
+// Version 136 adds
 // the threshold policy of the rules that call no rule: the flags RuleThreshold and RuleStoreAll of a
 // RuleSpec, Parser.ThresholdRule, ThresholdCall, which calls a threshold rule in place of Call, and
 // the parts of that call that a generated call runs around its own evaluation of the rule
@@ -265,7 +269,7 @@ import "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // OpenFrame and FreshFrame, which generated code calls for such a scope. The flags of a RuleSpec
 // widened to 16 bits for RuleFreshFrame, so the rule table of a parser of an earlier version does
 // not fit NewRules.
-const Protocol136 = 136
+const Protocol137 = 137
 
 // The node representation of protocol version 135, which value/impl must serve.
 const _ = valueimpl.Protocol135

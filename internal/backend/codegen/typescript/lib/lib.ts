@@ -1347,6 +1347,9 @@ export interface Rule {
   // docMemo means Document parses memoize the rule, transient or not, as they do for a leader and
   // for a rule marked for memoization.
   docMemo: boolean;
+  // lexical means the rule is a value-less lexical twin: a value-free twin that only Documents memoize,
+  // whose result depends on nothing but the text. A Document stores only its evaluations that go far.
+  lexical: boolean;
   // threshold means the rule is a threshold rule: it calls no rule, and a parse that reads no Document
   // and inserts no missing token stores the result of an evaluation of it exactly when the evaluation
   // is long (Parser.thresholdRule). storeAll makes every evaluation of it long, as the experiment
@@ -1427,6 +1430,7 @@ export function mkRule(
     nodeType: "",
     opNodeType: "",
     docMemo: false,
+    lexical: false,
     threshold: false,
     storeAll: false,
     positional: false,
@@ -6110,6 +6114,11 @@ export class Parser {
   // progress is long if n > 0 and the position is the threshold or more past its start.
   thrReach(n: number): void {
     if (n > 0 && this.pos - this.thrStart >= thresholdUnits) this.thrLong = true;
+  }
+
+  // thrFar is thr.far: whether the position is the threshold or more past start.
+  thrFar(start: number): boolean {
+    return this.pos - start >= thresholdUnits;
   }
 
   // thrMarked is thr.marked: whether the start table marks pos.

@@ -959,6 +959,9 @@ func (g *Generator) rules() {
 			if g.Document && (r.Leader || r.Memo) {
 				flags = append(flags, "RuleDocMemo")
 			}
+			if g.Document && r.Lexical {
+				flags = append(flags, "RuleLexical")
+			}
 			if g.Document && r.Positional {
 				flags = append(flags, "RulePositional")
 			}

@@ -210,7 +210,7 @@ func runtimeRule(r *check.Rule) *program.Rule {
 		NodeType: r.NodeType, OpNodeType: r.OpNodeType, Memo: r.Memo, Missing: r.Missing,
 		Leader: r.Leader, Member: r.Member, Cycle: r.Cycle,
 		Stream: r.Stream, Positional: r.Positional, Vars: r.Vars,
-		Transient: r.Transient, Threshold: r.Threshold, Seen: r.Seen, Rec: r.Rec, Novalue: r.Novalue,
+		Transient: r.Transient, Lexical: r.Lexical, Threshold: r.Threshold, Seen: r.Seen, Rec: r.Rec, Novalue: r.Novalue,
 	}
 }
 

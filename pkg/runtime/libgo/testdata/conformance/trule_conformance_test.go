@@ -213,6 +213,13 @@ func (m *typedRuleMachine) Call(o *code.Op, args []any) (res []any) {
 		return nil
 	case "thr.long":
 		return []any{p.confThrLong()}
+	case "rule.lexical":
+		return []any{p.confRuleLexical(rule())}
+	case "rule.reaches":
+		return []any{p.confRuleReaches(rule())}
+	case "thr.far":
+		p.Pos = int(m.regs[exec.Pos].(int64))
+		return []any{p.confThrFar(int(args[0].(int64)))}
 	case "thr.marked":
 		return []any{p.confThrMarked(int(args[0].(int64)))}
 	case "thr.mark":
@@ -288,7 +295,13 @@ func TestExecConformanceTypedRuleDetectsBrokenLib(t *testing.T) {
 			m.tp.confThrReach(int(args[0].(int64)))
 			return nil
 		},
-		"thr.long is negated": func(m *typedRuleMachine, args []any) []any { return []any{!m.tp.confThrLong()} },
+		"thr.far is long one unit late": func(m *typedRuleMachine, args []any) []any {
+			m.tp.Pos = int(m.regs[exec.Pos].(int64)) - 1
+			return []any{m.tp.confThrFar(int(args[0].(int64)))}
+		},
+		"rule.lexical is false": func(m *typedRuleMachine, args []any) []any { return []any{false} },
+		"rule.reaches is false": func(m *typedRuleMachine, args []any) []any { return []any{false} },
+		"thr.long is negated":   func(m *typedRuleMachine, args []any) []any { return []any{!m.tp.confThrLong()} },
 		"thr.marked reads by the word": func(m *typedRuleMachine, args []any) []any {
 			pos := int(args[0].(int64))
 			for at := pos &^ 63; at <= pos|63; at++ {

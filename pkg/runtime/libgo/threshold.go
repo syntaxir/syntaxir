@@ -94,6 +94,9 @@ func (p *Parser) far(start, pos int) bool {
 	return utf8.RuneCountInString(p.Src[start:pos]) >= thresholdUnits
 }
 
+// farFrom is thr.far: whether the position is the threshold or more position units past start.
+func (p *Parser) farFrom(start int) bool { return p.Pos-start >= thresholdUnits && p.far(start, p.Pos) }
+
 // thrMarked is thr.marked.
 func (p *Parser) thrMarked(pos int) bool { return p.starts.marked(pos) }
 

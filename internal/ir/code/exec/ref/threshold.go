@@ -25,7 +25,7 @@ type thrState struct {
 // allowsThr reports whether a call of an operation of the threshold policy meets its precondition.
 func (m *Model) allowsThr(o *code.Op, args []any) (allowed, ok bool) {
 	switch o.Name {
-	case "thr.mark", "thr.marked":
+	case "thr.mark", "thr.marked", "thr.far":
 		return args[0].(int64) >= 0, true
 	}
 	return false, false
@@ -42,6 +42,8 @@ func (m *Model) callThr(o *code.Op, args []any) ([]any, bool) {
 		return nil, true
 	case "thr.long":
 		return []any{m.thr.long}, true
+	case "thr.far":
+		return []any{m.regs["pos"].(int64)-args[0].(int64) >= ThresholdUnits}, true
 	case "thr.marked":
 		return []any{m.thr.marked[args[0].(int64)]}, true
 	case "thr.mark":

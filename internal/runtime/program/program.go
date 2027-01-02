@@ -105,6 +105,10 @@ type Rule struct {
 	Vars []string
 	// Transient reports that the rule is memoized only by the incremental Document.
 	Transient bool
+	// Lexical reports a value-less lexical twin, a transient value-free twin whose result depends on
+	// nothing but the text: a Document stores only its evaluations that go far
+	// (spec/runtime/documents.md, Reuse Model).
+	Lexical bool
 	// Threshold reports a threshold rule: a transient rule that calls no rule, whose evaluations that
 	// go far a parse outside a Document stores (spec/runtime/parsing.md, Evaluations of Rules).
 	Threshold bool

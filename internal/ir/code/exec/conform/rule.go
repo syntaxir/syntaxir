@@ -39,9 +39,10 @@ var RuleOps = []string{
 }
 
 // ThrOps are the operations of the threshold policy (spec/runtime/parsing.md, Threshold Entries): the
-// descriptor of a rule that tells whether the parse keeps threshold entries of it, the evaluation in
-// progress and the start table.
-var ThrOps = []string{"rule.threshold", "thr.enter", "thr.reach", "thr.long", "thr.marked", "thr.mark"}
+// descriptors of a rule that tell whether the parse keeps threshold entries of it, whether it is a
+// value-less lexical twin and whether it is a threshold rule, the evaluation in progress, the test of a
+// distance and the start table.
+var ThrOps = []string{"rule.threshold", "rule.lexical", "rule.reaches", "thr.enter", "thr.reach", "thr.long", "thr.far", "thr.marked", "thr.mark"}
 
 // RuleRunOp is the operation that runs the invocation of a rule's body that a generated call passes
 // (BodyOp), which only a target whose generated calls pass invocations provides.
@@ -328,6 +329,41 @@ func RuleCases() []Case {
 	add("thr_rules_missing", missing, func(b *code.Builder) {
 		b.Assert(code.C("missing.active"), "the parse is in the missing-token mode")
 		thresholds(b, false, false, false, false)
+	})
+
+	// What the grammar says of a rule is the same in every parse: whether it is a value-less lexical twin,
+	// and whether it is a threshold rule.
+	for _, doc := range []bool{false, true} {
+		cfg := RuleConfig(ref.RuleSpec{DocMemo: true, Lexical: true}, ref.RuleSpec{DocMemo: true, Lexical: true, Threshold: true},
+			ref.RuleSpec{DocMemo: true, Threshold: true}, ref.RuleSpec{DocMemo: true})
+		cfg.Document = doc
+		add(fmt.Sprint("thr_lexical_document_", doc), cfg, func(b *code.Builder) {
+			for k, w := range []struct{ lexical, reaches bool }{{true, false}, {true, true}, {false, true}, {false, false}} {
+				for _, x := range []struct {
+					op   string
+					want bool
+				}{{"rule.lexical", w.lexical}, {"rule.reaches", w.reaches}} {
+					var e code.Expr = code.C(x.op, rule(int64(k)))
+					if !x.want {
+						e = code.Not(e)
+					}
+					b.Assert(e, fmt.Sprintf("rule %d: %s is %t", k, x.op, x.want))
+				}
+			}
+		})
+	}
+	add("thr_far", thr(false), func(b *code.Builder) {
+		for _, c := range []struct {
+			start, pos int64
+			want       bool
+		}{{3, 3, false}, {3, 18, false}, {3, 19, true}, {3, 20, true}, {0, 15, false}, {0, 16, true}, {40, 120, true}} {
+			b.SetReg(exec.Pos, i(c.pos))
+			var e code.Expr = code.C("thr.far", i(c.start))
+			if !c.want {
+				e = code.Not(e)
+			}
+			b.Assert(e, fmt.Sprintf("the position %d is 16 units or more past %d: %t", c.pos, c.start, c.want))
+		}
 	})
 
 	// An evaluation is long once a repetition that consumed input, or a skip, an operand or an

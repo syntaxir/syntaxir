@@ -144,6 +144,8 @@ time: for it the operation reports false and clears the mark that says so.`})
 		{"rule.plain", "Reports whether the rule has no captures, so that its plain body serves its invocation."},
 		{"rule.docMemo", "Reports whether a Document parse memoizes the rule. A Document parse in the missing-token mode memoizes no inserting rule other than a leader, whose growth keeps its seed in the memo."},
 		{"rule.docOnlyMemo", "Reports whether a Document parse memoizes the rule and a parse from scratch does not; never for an inserting rule in a parse in the missing-token mode."},
+		{"rule.lexical", "Reports whether the rule is a value-less lexical twin, of which a Document parse stores only the evaluations that go far. Only a Document parse memoizes such a rule (rule.docOnlyMemo)."},
+		{"rule.reaches", "Reports whether the rule is a threshold rule, whether or not the parse keeps threshold entries of it: its body records what makes its evaluation long (thr.reach)."},
 		{"rule.positional", "Reports whether the results of the rule may depend on positions, not only on the input they examine."},
 		{"rule.cyclic", "Reports whether the rule is on a cycle of the call graph, so that a parse that counts compute units checks them at the entry of each call of the rule."},
 		{"rule.novalue", "Reports whether the rule makes no value: its calls return the null value."},
@@ -172,6 +174,9 @@ n > 0 and the position is 16 position units or more past its start. Outside the 
 rule the call has no effect that a parse observes: thr.enter resets what it writes.`})
 	m.AddOp(&code.Op{Name: "thr.long", Component: Thr, Results: []code.Type{code.TBool}, Reads: []string{Thr},
 		Contract: `Reports whether the evaluation that the last thr.enter began is long.`})
+	m.AddOp(&code.Op{Name: "thr.far", Component: Thr, Params: []code.Param{code.P("start", code.TInt)}, Results: []code.Type{code.TBool}, Reads: []string{Pos},
+		Contract: `Reports whether the position is 16 position units or more past start.`,
+		Requires: `start >= 0, and the parse holds the input from start to the position.`})
 	m.AddOp(&code.Op{Name: "thr.marked", Component: Thr, Params: []code.Param{code.P("pos", code.TInt)}, Results: []code.Type{code.TBool},
 		Reads: []string{Thr},
 		Contract: `Reports whether the start table marks pos: a threshold entry was stored at pos in the parse,

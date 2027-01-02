@@ -785,7 +785,8 @@ may leave the first evaluation of a memoized rule at a position without a result
 ([Evaluations of Rules](#evaluations-of-rules)) and evaluates the rule again at
 the next call there, while a Document stores the result of every evaluation and
 also memoizes the transient rules that carry a memo, so it answers such calls
-from its memo. It can count more in four cases, for which no factor is promised.
+from its memo; only of the [value-less lexical twins](#evaluations-of-rules)
+does it leave the short evaluations out. It can count more in four cases, for which no factor is promised.
 Where a call recovers errors, the Document's store of a first evaluation takes
 the entries of the recovered errors at a unit each, where the ordinary parse may
 make no store. In the context of a growth it takes equal growing results as
@@ -961,7 +962,16 @@ evaluated for, and no optimization setting changes it. A rule and
 its value-free twin count as two rules, with memo entries of their own: an entry
 of one answers no call of the other. The twin is memoized exactly when its rule
 is, as the exceptions below decide for the rule, even where the twin is called
-from fewer places. Of the evaluations of a memoized rule at a position outside
+from fewer places. A **value-less lexical twin** is the value-free twin of a
+**transient** rule, one that the first exception below leaves unmemoized in an
+ordinary parse, when the rule reads no variable and its body, and the body of
+every rule that it reaches, has no capture, predicate, inline action,
+`#recover`, `#stream` or `#missing`, and calls only rules that can have a twin,
+without a level restriction. Such a twin builds no value, since a twin builds
+one only inside a capture, and its result depends on nothing but the text. An
+ordinary parse evaluates it at every call, as it does every transient rule; a
+[Document](documents.md#reuse-model) memoizes it, but stores only its
+evaluations that go far. Of the evaluations of a memoized rule at a position outside
 every context of growths, only the first may leave no result in the memo,
 whatever its binding level, the values of its variables and its lookahead
 state, and the same holds of the evaluations of its twin: every later one
@@ -1859,7 +1869,10 @@ of a choice may still call a threshold rule, so that such a call is at a marked
 start exactly when it is in the parse that keeps all its input.
 A parse of a Document memoizes every threshold rule at every call, as it
 memoizes the other transient rules, and keeps no threshold entry and no start
-table. A parse that inserts missing tokens keeps none either, as it keeps no
+table. Of a threshold rule that is a
+[value-less lexical twin](#evaluations-of-rules) it stores the long evaluations
+and the matches of T units or more only
+([Reuse Model](documents.md#reuse-model)). A parse that inserts missing tokens keeps none either, as it keeps no
 records of scan sites.
 
 The [compute units](#compute-units) of threshold entries are exact and the

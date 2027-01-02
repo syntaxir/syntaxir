@@ -1,4 +1,4 @@
-protocol 136
+protocol 137
 const BaseString untyped int = 0
 const ExpFar ExpID = 536870912
 const FastFailed untyped int = 2
@@ -36,6 +36,7 @@ const OpSub untyped int = 1
 const RuleDocMemo uint16 = 8
 const RuleFreshFrame uint16 = 256
 const RuleLeader uint16 = 2
+const RuleLexical uint16 = 2048
 const RuleMemo uint16 = 1
 const RuleMissing uint16 = 128
 const RuleNovalue uint16 = 4
@@ -673,7 +674,7 @@ type OperatorsRuleOp struct{Id int; Kind string; Assoc string; Level int; Line *
 type OperatorsRuleTable struct{}
 type Parser struct{Control *BudgetControl; Units uint64; UnitsCheck uint64; Observation *observation; UntrackedInPlace bool; Document *documentState; Src string; WideMask int; Pos int; MaxDepth int; Depth int; Env *Env; Frame *CaptureFrame; Trail []undo; Cut bool; CutFailed bool; AfterEmpty bool; NudBound int; Carry OperatorsRuleCarry; Settled OperatorsRuleAttempt; Silent int; Expectations bool; Recovered []recEntry; KidStack []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Saved []*syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Stream *streamInput}
 type ReaderSource struct{}
-type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool); Action func(*ActCtx) (any, any); End func(*Parser, *Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Threshold bool; StoreAll bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
+type Rule struct{Id int; Name string; Scope []string; FreshFrame bool; Body func(*Parser, int) (*syntaxir.dev/sxir/pkg/runtime/value/impl.Node, bool); Action func(*ActCtx) (any, any); End func(*Parser, *Rule, *CaptureFrame, *syntaxir.dev/sxir/pkg/runtime/value/impl.Node, int) *syntaxir.dev/sxir/pkg/runtime/value/impl.Node; Value Shaper; NodeType string; OpNodeType string; Memo bool; Leader bool; Missing bool; Threshold bool; Lexical bool; StoreAll bool; Rec bool; Cycle int32; DocMemo bool; Positional bool; Seen int; OperatorsRule *OperatorsRule; Novalue bool; Splice bool; Where string; Vars []string}
 type RuleExtra struct{Id int; Where string; NodeType string; OpNodeType string; Cycle int32}
 type RuleSpec struct{Name string; Value *Shaper; Flags uint16; Seen int32; Scope uint16; Vars uint16}
 type RunState struct{Min int; Max int; Shiftable bool; Seeded bool; Done bool; Moved bool; Prefixed bool; Count int; EditStart int; EditEnd int; EditDelta int; EditShift int; K int; J int; T int; Seek int; Barred int; ElemStart int; OuterExamined int; OuterLow int; Mark ExpMark}

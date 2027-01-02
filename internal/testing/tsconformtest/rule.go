@@ -13,7 +13,7 @@ var RuleOps = []string{
 	"rule.memo", "rule.leader", "rule.plain", "rule.docMemo", "rule.docOnlyMemo",
 	"rule.positional", "rule.id", "rule.seen", "rule.invoke", "rule.invokePlain", "seen.defers",
 	"depth.enter", "depth.exit", "rec.mark", "rec.truncate",
-	"rule.threshold", "thr.enter", "thr.reach", "thr.long", "thr.marked", "thr.mark",
+	"rule.threshold", "rule.lexical", "rule.reaches", "thr.enter", "thr.reach", "thr.long", "thr.far", "thr.marked", "thr.mark",
 }
 
 // Rule is the family of the rules: the descriptors of a rule and the invocation of its scripted body.

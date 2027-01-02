@@ -529,6 +529,12 @@ func engineTarget() *print.Target {
 			return "len(" + a[0] + ".Scope.Names) == 0"
 		case "rule.positional":
 			return a[0] + ".Positional"
+		case "rule.lexical":
+			return a[0] + ".Lexical"
+		case "rule.reaches":
+			return a[0] + ".Threshold"
+		case "thr.far":
+			return "p.thrFar(" + a[0] + ")"
 		case "rule.threshold":
 			return "p.thresholdRule(" + a[0] + ")"
 		case "thr.enter":

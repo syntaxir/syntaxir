@@ -93,7 +93,7 @@ var rulesSpec = [...]ruleSpec{
 	{"record", &sh14, rt.RuleDocMemo, 0, 2, 0},
 	{"field", &sh15, rt.RuleDocMemo, 0, 0, 0},
 	{"eol", &sh15, rt.RuleDocMemo, 0, 0, 0},
-	{"eol", &sh15, rt.RuleNovalue | rt.RuleDocMemo, 0, 0, 0},
+	{"eol", &sh15, rt.RuleNovalue | rt.RuleDocMemo | rt.RuleLexical, 0, 0, 0},
 }
 
 var rulesStrs = [...][]string{
@@ -745,4 +745,4 @@ func e20(p *rt.Parser, r *rt.Rule, f *rt.CaptureFrame, b *rt.StoredNode, start i
 	return v
 }
 
-const _ = rt.Protocol136
+const _ = rt.Protocol137

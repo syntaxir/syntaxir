@@ -364,6 +364,18 @@ func thrMutants() map[string]*ruleMutant {
 		"enter ignores the rule that stores all": {op: "thr.enter", edit: func(m *ruleMutant, a []any) []any {
 			return m.call("thr.enter", ref.RuleRef{Index: 0}, a[1])
 		}},
+		"far is long one unit early": {op: "thr.far", edit: func(m *ruleMutant, a []any) []any {
+			return m.call("thr.far", a[0].(int64)-1)
+		}},
+		"far is long one unit late": {op: "thr.far", edit: func(m *ruleMutant, a []any) []any {
+			return m.call("thr.far", a[0].(int64)+1)
+		}},
+		"lexical holds in a Document only": {op: "rule.lexical", edit: func(m *ruleMutant, a []any) []any {
+			return []any{m.spec(a).Lexical && m.cfg.Document}
+		}},
+		"reaches holds only where the parse keeps threshold entries": {op: "rule.reaches", edit: func(m *ruleMutant, a []any) []any {
+			return m.call("rule.threshold", a...)
+		}},
 		"long is negated": {op: "thr.long", edit: func(m *ruleMutant, a []any) []any {
 			return []any{!m.call("thr.long")[0].(bool)}
 		}},

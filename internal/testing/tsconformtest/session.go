@@ -65,6 +65,7 @@ type RuleSpec struct {
 	Rec        bool   `json:"rec"`
 	Threshold  bool   `json:"threshold"`
 	StoreAll   bool   `json:"storeAll"`
+	Lexical    bool   `json:"lexical"`
 	Captures   int64  `json:"captures"`
 	Seen       int64  `json:"seen"`
 	Body       []Eval `json:"body"`
@@ -376,7 +377,7 @@ func ruleSpecs(cfg ref.Config) []RuleSpec {
 	var out []RuleSpec
 	for i, r := range cfg.RuleSpecs {
 		s := RuleSpec{Memo: r.Memo, DocMemo: r.DocMemo, Leader: r.Leader, Positional: r.Positional, Rec: r.Rec,
-			Threshold: r.Threshold, StoreAll: r.StoreAll,
+			Threshold: r.Threshold, StoreAll: r.StoreAll, Lexical: r.Lexical,
 			Captures: r.Captures, Seen: ref.SeenIndex(cfg.RuleSpecs, int64(i))}
 		for _, e := range r.Body {
 			s.Body = append(s.Body, Eval{OK: e.OK, Len: e.Len, Charge: e.Charge, Reach: e.Reach, Errs: e.Errs, Captures: e.Captures})

@@ -32,6 +32,9 @@ func (p *Parser) ThrReach(n int) {
 	}
 }
 
+// thrFar is thr.far: whether the position is the threshold or more past start.
+func (p *Parser) thrFar(start int) bool { return p.Pos-start >= thresholdUnits }
+
 // thrMarked is thr.marked. Below the floor of the input the anchors of a reader parse answer it.
 func (p *Parser) thrMarked(pos int) bool {
 	if pos < p.Floor {

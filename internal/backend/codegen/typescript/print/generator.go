@@ -591,6 +591,9 @@ func (g *Generator) rules() {
 		if g.Document && (r.Leader || r.Memo) {
 			fmt.Fprintf(init, "%s.docMemo = true;\n", g.ruleVar(r))
 		}
+		if g.Document && r.Lexical {
+			fmt.Fprintf(init, "%s.lexical = true;\n", g.ruleVar(r))
+		}
 		if g.Document && r.Positional {
 			fmt.Fprintf(init, "%s.positional = true;\n", g.ruleVar(r))
 		}

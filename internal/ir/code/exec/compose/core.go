@@ -205,6 +205,14 @@ func Build() *Module {
 			func(b *Builder) { b.Do("rec.add", C("ctx.errs", s)) })
 		exit(b, C("ctx.value", s), BoolC(true))
 	}
+	// lexicalDoc is the test of a call of a value-less lexical twin in a Document parse, with the Document
+	// bookkeeping that doc tells. Only a Document parse memoizes such a twin.
+	lexicalDoc := func(doc docMode) Expr {
+		if doc == nodeDoc {
+			return And(C("doc.active"), C("rule.lexical", r))
+		}
+		return C("rule.lexical", r)
+	}
 	// reuse returns through exit a result that the call at start may reuse: the seed of the rule if it
 	// grows at the position; the entry stored for the call, if the leaders growing at the position
 	// allow it and, when it was computed in a silent context, the call is in one too; or the result
@@ -272,6 +280,11 @@ func Build() *Module {
 		}
 		// The memoized result includes the expectations recorded in this call.
 		b.Let("m", C("exp.isolate", L("start")))
+		// The evaluation of a value-less lexical twin that is a threshold rule tells whether it is long,
+		// which decides whether finish stores it.
+		if doc != typedTrack {
+			b.If(lexicalDoc(doc), func(b *Builder) { b.Do("thr.enter", r, L("start")) })
+		}
 	}
 	// examined records with the draft of the call, with doc, the input that the call examined and whether it
 	// read a growing result, and pins the entry of a rule whose results depend on positions.
@@ -304,7 +317,11 @@ func Build() *Module {
 	// of the call. It passes the dependencies to the enclosing evaluation and returns the result.
 	//
 	// With doc, a call in a Document parse also records with its entry the input it examined, and
-	// pins the entry of a rule whose results depend on positions.
+	// pins the entry of a rule whose results depend on positions. It stores the evaluation of a value-less
+	// lexical twin only if it goes far: it matched 16 position units or more (thr.far), or the twin is a
+	// threshold rule and the evaluation is long (thr.long), whether or not it matched. Any other
+	// evaluation of such a twin is made again at the next call, as in a parse from scratch, and keeps
+	// nothing. The twin reads no growing result, so its dependencies never send a result to a context.
 	finish := func(b *Builder, level Expr, doc docMode) {
 		c := L("c")
 		if doc == nodeDoc {
@@ -325,9 +342,22 @@ func Build() *Module {
 			}
 		}
 		b.LetN([]string{"far", "inner"}, C("exp.unisolate", L("m")))
-		b.Let("kept", C("keep", L("inner")))
-		b.Let("store", C("ctx.pop", c))
-		b.IfElse(Eq(L("store"), C("ctx.storeMemo")), func(b *Builder) {
+		if doc == typedTrack {
+			b.Let("kept", C("keep", L("inner")))
+			b.Let("store", C("ctx.pop", c))
+		} else {
+			b.Let("short", And(lexicalDoc(doc), And(Not(And(L("ok"), C("thr.far", L("start")))), Not(And(C("rule.reaches", r), C("thr.long"))))))
+			b.Var("kept", THandle(exec.Kept))
+			b.If(Not(L("short")), func(b *Builder) { b.Set("kept", C("keep", L("inner"))) })
+			b.Let("store", C("ctx.pop", c))
+		}
+		stored := func(to string) Expr {
+			if doc == typedTrack {
+				return Eq(L("store"), C(to))
+			}
+			return And(Eq(L("store"), C(to)), Not(L("short")))
+		}
+		b.IfElse(stored("ctx.storeMemo"), func(b *Builder) {
 			// The entry is complete before the store, which writes it once: the store joins it with the entry
 			// under its key.
 			takeCounted(b, L("rec"))
@@ -350,7 +380,7 @@ func Build() *Module {
 				b.If(Not(noDraft), store)
 			}, store)
 		}, func(b *Builder) {
-			b.If(Eq(L("store"), C("ctx.storeCtx")), func(b *Builder) {
+			b.If(stored("ctx.storeCtx"), func(b *Builder) {
 				takeCounted(b, L("rec"))
 				b.Do("ctx.keep", c, r, L("start"), level, L("env"), L("ok"), R(exec.Pos), silent, L("v"),
 					C("rec.since", L("rec")), L("far"), L("kept"))

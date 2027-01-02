@@ -33,6 +33,9 @@ type trule struct {
 	runs   int // the evaluations of the body
 	// threshold tells whether the parse keeps threshold entries of the rule (rule.threshold).
 	threshold bool
+	// lexical tells whether the rule is a value-less lexical twin (rule.lexical), reaches whether it is a
+	// threshold rule (rule.reaches).
+	lexical, reaches bool
 }
 
 // action expression is an action expression of the model: what it evaluates to and what it leaves on the machine.
@@ -274,6 +277,12 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return nil
 	case "rule.threshold":
 		return []any{args[0].(*trule).threshold}
+	case "rule.lexical":
+		return []any{args[0].(*trule).lexical}
+	case "rule.reaches":
+		return []any{args[0].(*trule).reaches}
+	case "thr.far":
+		return []any{m.pos()-args[0].(int64) >= ref.ThresholdUnits}
 	case "thr.enter":
 		m.thrLimit, m.thrLong = args[1].(int64)+ref.ThresholdUnits, false
 		return nil

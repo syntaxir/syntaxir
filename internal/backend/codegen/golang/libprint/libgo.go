@@ -558,6 +558,12 @@ func goTarget(s goSpec) *print.Target {
 			return fmt.Sprintf("(%s.DocMemo && !%[1]s.Memo && !%[1]s.Leader && !p.insertsRule(%s))", a[0], rule(a[0]))
 		case "rule.positional":
 			return a[0] + ".Positional"
+		case "rule.lexical":
+			return a[0] + ".Lexical"
+		case "rule.reaches":
+			return a[0] + ".Threshold"
+		case "thr.far":
+			return "p.farFrom(" + a[0] + ")"
 		case "rule.threshold":
 			return "p.ThresholdRule(" + rule(a[0]) + ")"
 		case "thr.enter":

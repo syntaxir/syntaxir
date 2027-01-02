@@ -142,6 +142,10 @@ type RuleInfo struct {
 	// Transient reports that the rule is not memoized in ordinary parses (even if Memo is set). In
 	// incremental parsing, Memo applies.
 	Transient bool
+	// Lexical reports a value-less lexical twin: a transient value-free twin whose result depends on
+	// nothing but the text. An incremental parse looks it up at every call and stores only its
+	// evaluations that go far.
+	Lexical bool
 	// Threshold reports a threshold rule: a rule that calls no rule, of which a parse that reads no
 	// Document and inserts no missing token stores the evaluations that are long (FlowReach) and no
 	// others.
@@ -268,4 +272,4 @@ const (
 // ISAVersion is the instruction set of the value model, the only one supported. Earlier
 // versions built the previous syntax trees, so their files are not loaded and need to be
 // compiled again.
-const ISAVersion = 60
+const ISAVersion = 61

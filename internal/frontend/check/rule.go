@@ -49,6 +49,10 @@ type Rule struct {
 	// Transient reports that the rule is not memoized in ordinary parses (it is memoized only by
 	// the incremental Document) (transientRules).
 	Transient bool
+	// Lexical reports a value-less lexical twin (markLexicalTwins): a value-free twin of a transient
+	// rule whose result is a function of the text alone. A Document looks it up at every call and
+	// stores only its evaluations that go far.
+	Lexical bool
 	// Seen is the rule's index among the rules whose memoization is deferred to the second call at a
 	// position (rule.seen, the firstCall composition), or -1.
 	Seen int
