@@ -128,7 +128,7 @@ func (s *skipSlots) marked(pos int) bool {
 }
 
 // getSkip returns the slot of pos for walks that start with the key k; a fresh slot is the zero
-// record. Comparing the values of the key is no event: the walk counts its key (countWalkKey). p may
+// record. Comparing the values of the key is no event: the walk counts its key (countWalk). p may
 // be nil for a site not keyed by the variables.
 func (p *Parser) getSkip(s *skipSlots, pos int, k walkKey) skipRecord {
 	if !s.marked(pos) {

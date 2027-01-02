@@ -5581,6 +5581,12 @@ export class Parser {
     if (r === undefined || (w.build && !r.list)) {
       return false;
     }
+    if (w.key === null && r.end > this.pos && this.control !== null) {
+      // A take is an event of one unit where the record holds an iteration that advanced, which are the
+      // records that end past their position. A walk with a key has counted it
+      // (spec/runtime/parsing.md, Compute Units).
+      this.unitsSized(1);
+    }
     this.documentTouch(r.examined);
     this.documentTouchFrom(r.from);
     this.mergeKept(r.far, r.exp);

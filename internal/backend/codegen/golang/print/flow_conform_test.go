@@ -948,6 +948,8 @@ var flowFactHookList = []flowFactHook{
 		"\t\tw.key = p.runKeyOf(site)\n\t\tconfFact(\"walkStart\", confBool(len(w.key.bind) > 0), p.envSlotValues(w.key.vars))\n", 1},
 	{"the key of a walk's lookup", "skip_walks.go", "\tk := p.walkKey()\n",
 		"\tk := p.walkKey()\n\tif w.key != nil {\n\t\tconfFact(\"walkLookup\", confBool(len(w.key.bind) > 0), p.envSlotValues(w.key.vars))\n\t}\n", 1},
+	{"a walk of a site without a key that takes a record", "skip_walks.go", "\tp.mutateSkipRecord(&r, p.Pos)\n",
+		"\tif w.key == nil {\n\t\tconfFact(\"walkTake\", confBool(r.end > p.Pos), nil)\n\t}\n\tp.mutateSkipRecord(&r, p.Pos)\n", 1},
 	{"a copy of the insertions of a result", "missing.go", "\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n",
 		"\tfor _, t := range s.path[n:] {\n\t\tif t.err != nil {\n\t\t\tconfFact(\"insertion\", 1, nil)\n\t\t}\n\t}\n\treturn missingSeed(append([]missingToken(nil), s.path[n:]...))\n", 1},
 	{"the insertions that a reused result records again", "missing.go", "\tfor _, t := range seed {\n\t\tif t.err == nil {\n",
@@ -987,8 +989,9 @@ func flowKeyUnits(vals []any) int {
 
 // flowFactUnits returns the units that the event table assigns to the facts of e: a memo key and a walk
 // key their size, the key of a walk where the walk starts if the element binds none of its variables
-// and at each lookup if it binds one, an entry taken, a growth step and a call one each, and a suffix
-// copy one per element.
+// and at each lookup if it binds one, the take of a record by a walk without a key one where the record
+// ends past its position, an entry taken, a growth step and a call one each, and a suffix copy one per
+// element.
 func flowFactUnits(e *flowEvent) int {
 	n := 0
 	for _, f := range e.Facts {
@@ -1003,7 +1006,7 @@ func flowFactUnits(e *flowEvent) int {
 			if f.N == 1 {
 				n += flowKeyUnits(f.Vals)
 			}
-		case "taken", "step", "call", "suffix", "insertion", "replayedError":
+		case "walkTake", "taken", "step", "call", "suffix", "insertion", "replayedError":
 			n += f.N
 		default:
 			panic("flow probe: fact " + f.Kind)
@@ -1031,7 +1034,8 @@ const flowUnbounded = 1 << 30
 //     that a stored result takes, the insertions that it copies and that a reused result records
 //     again, and the errors that a reused result records one by one;
 //   - flow.skippedCalls counts the calls that the skip makes, and their keys;
-//   - flow.runBegin, flow.skipHit and flow.skipKids count the keys and the suffix copies of run walks;
+//   - flow.runBegin, flow.skipHit and flow.skipKids count the keys and the suffix copies of run walks, and
+//     flow.skipHit the records that the walks of sites without a key take, those of skip runs included;
 //   - every other operation makes no event and counts nothing.
 //
 // flow.pred, flow.bind and flow.eval run action code that the probes do not wrap, whose events

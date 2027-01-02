@@ -149,10 +149,10 @@ func (p *Parser) skipBegin(site int, build, keyEnv bool) {
 	w.key = nil
 	if keyEnv {
 		w.key = p.runKeyOf(site)
-		if len(w.key.bind) == 0 && !p.skipMut(skipIgnoreEnv) && p.countsWalkKeys() {
+		if len(w.key.bind) == 0 && !p.skipMut(skipIgnoreEnv) && p.countsWalks() {
 			// The element binds no variable of the key, so the key keeps its values for the whole
 			// walk: it is counted once, when the walk starts (spec/runtime/parsing.md#compute-units).
-			p.countWalkKey(walkKeyUnits(p.envSlotValues(w.key.vars)))
+			p.countWalk(walkKeyUnits(p.envSlotValues(w.key.vars)))
 		}
 	}
 	i := p.runIndex(site)
@@ -178,7 +178,7 @@ func (p *Parser) skipTable() *skipSlots {
 
 // walkKey returns the key of the walk at the current position: the values of the variables of the key
 // and their hash for a site keyed by them, none otherwise. Reading and hashing the values are no event
-// (hashWalkKey may charge budget steps); skipBegin or SkipHit counts the key (countWalkKey).
+// (hashWalkKey may charge budget steps); skipBegin or SkipHit counts the key (countWalk).
 func (p *Parser) walkKey() walkKey {
 	k := p.walk().key
 	if k == nil || p.skipMut(skipIgnoreEnv) {
@@ -227,15 +227,21 @@ func (p *Parser) SkipHit() bool {
 	p.skipClose()
 	p.skipStep()
 	k := p.walkKey()
-	if w.key != nil && len(w.key.bind) > 0 && p.countsWalkKeys() {
+	if w.key != nil && len(w.key.bind) > 0 && p.countsWalks() {
 		// The element binds variables of the key, whose values may differ at each position: the key
 		// is counted at each lookup (spec/runtime/parsing.md#compute-units).
-		p.countWalkKey(walkKeyUnits(k.vals))
+		p.countWalk(walkKeyUnits(k.vals))
 	}
 	p.recordFloor(p.Pos)
 	r := p.getSkip(w.slots, p.Pos, k)
 	if r.state != skipRecorded || w.build && !r.list && !p.skipMut(skipAnyList) {
 		return false
+	}
+	if w.key == nil && r.end > p.Pos && p.countsWalks() {
+		// A take is an event of one unit where the record holds an iteration that advanced, which are the
+		// records that end past their position. A walk with a key has counted it
+		// (spec/runtime/parsing.md#compute-units).
+		p.countWalk(1)
 	}
 	p.skipStep()
 	p.mutateSkipRecord(&r, p.Pos)

@@ -59,6 +59,22 @@ func TestCallProtocolMutantsFail(t *testing.T) {
 	})
 }
 
+// TestTakeMutantsFail is the negative control of the tests of the units of a take, whose count the walks of
+// the engine share with the library (internal/runtime/state/skip_walks.go, copied from it).
+func TestTakeMutantsFail(t *testing.T) {
+	const take = "if w.key == nil && r.end > p.Pos && p.countsWalks() {"
+	runPrintedMutants(t, "internal/runtime/state/skip_walks.go", []printedMutant{
+		{"a take counts nothing",
+			[]printedEdit{{take, "if false {"}}, "^TestTakeUnits$", []string{"."}},
+		{"nested takes count nothing",
+			[]printedEdit{{take, "if false {"}}, "^TestTakesCountTheirSteps$", []string{"."}},
+		{"a take of a record without an iteration that advanced counts",
+			[]printedEdit{{take, "if w.key == nil && p.countsWalks() {"}}, "^TestTakeUnits$", []string{"."}},
+		{"a take at a site with a key counts besides the key",
+			[]printedEdit{{take, "if r.end > p.Pos && p.countsWalks() {"}}, "^TestTakeUnits$", []string{"."}},
+	})
+}
+
 // TestExpectationRecordMutantsFail is the negative control of the tests of the engine's expectation
 // record, which is printed from Exec IR into the same file as the call protocol. The conformance cases
 // bind the record's operations, not the compositions printed from them, so these mutants are what

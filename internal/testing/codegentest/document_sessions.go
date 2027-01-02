@@ -83,7 +83,7 @@ rule w N = t:"" => N{$t}`
 // more than 128 edits behind is evaluated again without the edits being applied, a long repetition
 // resumes its run (Reuse Model), and a log of 65,536 edits drops the memo. Others reuse values that an
 // edit moved where their nodes are shared: a node reached at two distances, a capture held twice and
-// a growth over moved results. The last are those of ScanExaminedForms.
+// a growth over moved results. The last are those of ScanExaminedForms and takeSessions.
 var DocumentSessions = append([]DocumentSession{
 	{Name: "moves", Grammar: documentListGrammar, Text: "a,12,bc,3,d",
 		Steps: []DocumentStep{parse, edit(0, 0, "x"), parse, edit(3, 4, "45"), parse, edit(0, 1, ""), parse, edit(6, 6, "zz,"), parse}},
@@ -223,7 +223,7 @@ rule v = #operators { operand "a"* &("z" [a-z]); level { infix right "^"* } }`, 
 		Steps: laggingSteps(), Last: "3 20 30 4 false"},
 	{Name: "log full", Grammar: documentListGrammar, Text: "a,12,bc,3,d", Long: true,
 		Steps: []DocumentStep{parse, {Start: 10, End: 11, Text: "d", Times: 1<<16 - 1}, parse, edit(10, 11, "d"), parse, parse}},
-}, scanExaminedSessions()...)
+}, append(scanExaminedSessions(), takeSessions()...)...)
 
 // joinedInLookahead is a grammar of the expression main over r, whose result is an empty match that a
 // Document memoizes.
@@ -263,6 +263,28 @@ func scanExaminedSessions() []DocumentSession {
 	for _, f := range ScanExaminedForms {
 		out = append(out, DocumentSession{Name: "scan examined, " + f.Name, Grammar: f.Grammar(), Text: ScanExaminedText,
 			Steps: []DocumentStep{parse, edit(last, last+1, "!"), parse, edit(last, last+1, "z"), parse}})
+	}
+	return out
+}
+
+// takeSessions are sessions of the grammars of TakeCases, and of one that walks a site in a lookahead, where a
+// Document resumes no run, so that walks of a Document's parses take records before and after an edit. The
+// edits repeat an element of the text near its start and take it out again.
+func takeSessions() []DocumentSession {
+	cases := append(TakeCases(), Case{Name: "takes, in a lookahead", Src: `@start
+rule main = (&(r "!") r / [ab])* $$
+rule r = ("ab" X)*
+rule X = ""
+`, Inputs: []string{strings.Repeat("ab", 40)}})
+	var out []DocumentSession
+	for _, c := range cases {
+		text := c.Inputs[0]
+		if strings.Contains(c.Name, "hot span") {
+			text = strings.Repeat("é", 70) + ";"
+		}
+		first := string([]rune(text)[:2])
+		out = append(out, DocumentSession{Name: c.Name, Grammar: c.Src, Text: text,
+			Steps: []DocumentStep{parse, edit(2, 2, first), parse, edit(2, 4, ""), parse}})
 	}
 	return out
 }

@@ -343,11 +343,13 @@ func (p *Parser) suffixCopied(n int) {
 	}
 }
 
-// countsWalkKeys reports whether the parse counts the keys of its walks: under logical units.
-func (p *Parser) countsWalkKeys() bool { return p.units.on }
+// countsWalks reports whether the parse counts the events of its walks, their keys and the records that
+// they take: under logical units.
+func (p *Parser) countsWalks() bool { return p.units.on }
 
-// countWalkKey counts the n units of a walk's key (walkKeyUnits) and checks the counter.
-func (p *Parser) countWalkKey(n uint64) { p.unitsSized(int(n)) }
+// countWalk counts the n units of an event of a walk, its key (walkKeyUnits) or the record that it
+// takes, and checks the counter.
+func (p *Parser) countWalk(n uint64) { p.unitsSized(int(n)) }
 
 // skipStep is a step of the bookkeeping of a walk, which is no logical event: it counts nothing.
 func (p *Parser) skipStep() {}

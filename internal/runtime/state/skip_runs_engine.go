@@ -187,11 +187,13 @@ func (p *Parser) suffixCopied(n int) {
 	}
 }
 
-// countsWalkKeys reports whether the parse counts the keys of its walks: under limit controls.
-func (p *Parser) countsWalkKeys() bool { return p.controlled() }
+// countsWalks reports whether the parse counts the events of its walks, their keys and the records that
+// they take: under limit controls.
+func (p *Parser) countsWalks() bool { return p.controlled() }
 
-// countWalkKey counts the n units of a walk's key (walkKeyUnits).
-func (p *Parser) countWalkKey(n uint64) { p.Control.Charge(n) }
+// countWalk counts the n units of an event of a walk, its key (walkKeyUnits) or the record that it
+// takes.
+func (p *Parser) countWalk(n uint64) { p.Control.Charge(n) }
 
 // skipStep is a step of the bookkeeping of a walk, which is no event: it counts nothing.
 func (p *Parser) skipStep() {}

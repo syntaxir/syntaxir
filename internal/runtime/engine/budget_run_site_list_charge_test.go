@@ -39,7 +39,8 @@ func computeSweep(t *testing.T, prog *Program, input string, b Backend, tune sta
 // the restarted lists of the grammar turn hot, and the input has walks of 7 and 6 values, whose take-offs
 // were reservations of 14 and 12 units; none may appear, and the total of units, the same on every
 // backend, is fixed, so a take-off or a copy that counted would raise it. Five walks take the rest of
-// them from a record, which ends them without an iteration.
+// them from a record, which ends them without an iteration: four of the records hold an iteration that
+// advanced, and taking each of those counts one unit.
 func TestRunSiteListChargesNothing(t *testing.T) {
 	prog := mustCompile(t, `rule main = (a "y" / "q" a / [x])* $$
 rule a = x+
@@ -48,7 +49,7 @@ rule x = "x"`)
 	for _, c := range []struct {
 		backend Backend
 		total   uint64
-	}{{Closure, 105}, {Bytecode, 105}, {BytecodeIterative, 105}} {
+	}{{Closure, 109}, {Bytecode, 109}, {BytecodeIterative, 109}} {
 		t.Run(c.backend.String(), func(t *testing.T) {
 			sizes, total := computeSweep(t, prog, input, c.backend, state.Tuning{RunHot: 1, ScanHot: 1})
 			for _, size := range []uint64{14, 12} {

@@ -29,6 +29,7 @@ import (
 //   - an intermediary rule called from elsewhere, and growths of one cycle nested at a position
 //     (Mechanism C refuses or falls back);
 //   - a growth inside a context of growths;
+//   - walks of run sites and skip runs that take records, or stop just before the site keeps any;
 //   - nestings deep enough to meet the nesting limit of the reference parses.
 func EqualUnitsCases() []Case {
 	cases := []Case{
@@ -174,6 +175,7 @@ rule C = "(" C ")" "y" / "(" C ")" "z" / A
 `, Inputs: []string{"n", "n+", "(n)y", "(n+)z+", "((n)y)z", "(n", "", "n++"}},
 	}
 	cases = append(cases, thresholdCases()...)
+	cases = append(cases, TakeCases()...)
 	// Nestings toward the nesting limit of the reference parses.
 	depths := []int{20}
 	if allCases {

@@ -58,6 +58,14 @@ func TestDecideSteps(t *testing.T) {
 		"threshold rule, stream start":                          nil,
 		"threshold rule, stream elements":                       nil,
 		"stream of scan elements":                               nil,
+		"takes, nested sites":                                   nil,
+		"takes, fixed key":                                      nil,
+		"takes, bound key":                                      nil,
+		"takes, skip run":                                       nil,
+		"takes, empty last iteration":                           nil,
+		"takes, empty last iteration and key":                   nil,
+		"takes, hot span":                                       nil,
+		"takes, hot span and key":                               nil,
 	}
 	for _, c := range codegentest.EqualUnitsCases() {
 		w, ok := want[c.Name]

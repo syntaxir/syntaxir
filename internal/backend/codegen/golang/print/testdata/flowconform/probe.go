@@ -80,6 +80,8 @@ type ConfEvent struct {
 //   - "key": the key of a call of a memoized rule, with the values of its variables;
 //   - "walkStart" and "walkLookup": the key of a keyed run walk where the walk starts and where it
 //     looks a position up, with N 1 if the element binds a variable of the key, else 0;
+//   - "walkTake": a walk of a site without a key takes a record, with N 1 if the record ends past its
+//     position, so that it holds an iteration that advanced, else 0;
 //   - "taken": N recovered entries taken into a result that is stored;
 //   - "step": a growth step of a left-recursive rule;
 //   - "call": N calls that a skip makes in place of the alternative it skips;
