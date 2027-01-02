@@ -38,6 +38,9 @@ const (
 	Rec = "recovered"
 	// Rules is the grammar's rules: their descriptors and bodies.
 	Rules = "rules"
+	// Thr is the state of the threshold policy: the evaluation of a threshold rule in progress and the
+	// start table.
+	Thr = "threshold"
 )
 
 // Cost quantities: abstract measures of the state before a call, computed by the reference model.
@@ -186,6 +189,13 @@ contexts whose growths are all in the union (ctx.allows), since a result stored 
 result and is the same in each of them. Entries under other keys are unchanged. With docOnly set, the key of
 a stored entry matches only the key of a lookup with the same values (see memo.lookup), so the store replaces
 the entry of the same values only, and finds it however many entries are stored at the position.`,
+		Requires: `memo.draft made d at pos, and no store took it. The handle of the entry that the store replaces is
+not used after it: an implementation may reuse it for a later entry.`})
+	m.AddOp(&code.Op{Name: "memo.storeThreshold", Component: Memo, Params: with(key, code.P("d", draft)),
+		Reads: []string{Memo}, Writes: []string{Memo},
+		Contract: `Stores the draft d of a threshold rule under the key as memo.store does with docOnly not set. The
+storage that a memo takes may depend on whether it holds entries of threshold rules only, and nothing
+else of the memo does.`,
 		Requires: `memo.draft made d at pos, and no store took it. The handle of the entry that the store replaces is
 not used after it: an implementation may reuse it for a later entry.`})
 	m.AddOp(&code.Op{Name: "memo.prune", Component: Memo, Params: []code.Param{code.P("pos", code.TInt)},

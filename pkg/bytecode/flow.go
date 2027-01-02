@@ -439,6 +439,10 @@ const (
 	// at the position: the values of the spans it took and of the elements it evaluated, in order,
 	// sharing the spans with its record (flow.resumeList). The list is marked own as FlowNewList marks it.
 	FlowResumeList
+	// FlowReach is the test of the threshold policy where a repetition without an upper bound that
+	// consumed the int Args[0] position units stopped, or with 1 the skip of a #recover that consumed
+	// input ended (flow.reach).
+	FlowReach
 )
 
 // FlowImm is the kind of immediate of an operation.
@@ -665,6 +669,7 @@ var FlowShapes = [...]FlowShape{
 	FlowScanClassCommit:   {Name: "SCANCLASSCOMMIT", Dst: 4, Args: 4, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti}},
 	FlowScanClassCommitIf: {Name: "SCANCLASSCOMMITIF", Dst: 4, Args: 5, Imm: FlowImmScanCommit, DstTypes: []FlowType{tr, ti, tb, ti}, ArgTypes: []FlowType{ti, ti, ti, ti, tb}},
 	FlowResumeList:        {Name: "RESUMELIST", Dst: 1, Args: 2, Imm: FlowImmOwn, DstTypes: []FlowType{tn}, ArgTypes: []FlowType{tu, ti}},
+	FlowReach:             {Name: "REACH", Args: 1, ArgTypes: []FlowType{ti}},
 }
 
 // Shape returns the shape of o; ok is false for an operation that does not exist.

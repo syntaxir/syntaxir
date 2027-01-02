@@ -6,11 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/frontend/elaborate"
 	"syntaxir.dev/sxir/internal/middleend/corepass"
 	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/runtime/engine"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
+
+// computeUnits matches the count of compute units in the results of engineRuns.
+var computeUnits = regexp.MustCompile(` units=\d+`)
 
 // tracedEvents matches the count of trace events in the results of engineRuns.
 var tracedEvents = regexp.MustCompile(` events=\d+`)
@@ -20,7 +24,9 @@ var tracedEvents = regexp.MustCompile(` events=\d+`)
 // (codegentest.PassedActionCases), the closure engine and both VMs return, with each setting turned
 // off, or on where it is off by default, the results, the errors, the units and the Document
 // statistics of the default build, and that the three engines return the same as each other in the
-// default build, so that a defect of one engine under every setting is seen too.
+// default build, so that a defect of one engine under every setting is seen too. The control
+// threshold-store-all changes the units on purpose: its results are compared without them, and its
+// units among the engines.
 func TestPassedActionsSettings(t *testing.T) {
 	t.Parallel()
 	n := 40
@@ -52,6 +58,10 @@ func TestPassedActionsSettings(t *testing.T) {
 				if f.Name == corepass.PassGuards {
 					// A traced parse reports the alternatives that the guards skip.
 					got, want = tracedEvents.ReplaceAllString(got, ""), tracedEvents.ReplaceAllString(want, "")
+				}
+				if f.Name == elaborate.ThresholdStoreAll {
+					got, want = computeUnits.ReplaceAllString(got, ""), computeUnits.ReplaceAllString(want, "")
+					enginesAgree(t, c, s)
 				}
 				if got != want {
 					t.Errorf("%s: with %s=%d the engines differ from the default build\n%s\n default %s\n set     %s", c.Name, f.Name, value, c.Src, want, got)

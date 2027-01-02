@@ -60,12 +60,16 @@ rule g = ";" / "x" #recover(skip=[b]+)`
 		ctxOff    bool
 	}
 	type usage struct{ compute, memory uint64 }
+	// The parse without missing tokens keeps threshold entries of g, which has a #recover and calls no
+	// rule. The input is too short for one, but a call of g sets a farther record of expectations aside,
+	// so the parse holds one ID more at once (4 bytes), and in the bytecode the test for a long
+	// evaluation keeps the position where the skip began in a register (8 bytes).
 	want := map[run]usage{
 		{engine.Closure, false, 10, false}:           {43, 28396},
 		{engine.Closure, true, 10, false}:            {43, 11460},
-		{engine.Closure, false, 0, true}:             {43, 29844},
-		{engine.Bytecode, false, 0, true}:            {43, 30452},
-		{engine.BytecodeIterative, false, 0, true}:   {43, 32708},
+		{engine.Closure, false, 0, true}:             {43, 29848},
+		{engine.Bytecode, false, 0, true}:            {43, 30464},
+		{engine.BytecodeIterative, false, 0, true}:   {43, 32720},
 		{engine.Bytecode, false, 10, false}:          {43, 29004},
 		{engine.BytecodeIterative, false, 10, false}: {43, 30628},
 		{engine.Bytecode, true, 10, false}:           {43, 11788},

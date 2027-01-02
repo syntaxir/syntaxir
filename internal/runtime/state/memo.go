@@ -54,7 +54,7 @@ func (p *Parser) memoPositions() int {
 
 // key returns k without its position, as the table holds it.
 func (k *MemoKey) key() memoKey {
-	return memoKey{rule: int32(k.Rule), min: int32(k.Min), missing: k.MissingSilent, ident: k.DocOnly, env: k.Env}
+	return memoKey{rule: int32(k.Rule), min: int32(k.Min), missing: k.MissingSilent, ident: k.DocOnly, threshold: k.Threshold, env: k.Env}
 }
 
 // ChargedBytes returns the memory count of the memo: its table (tableBytes) and the record of first

@@ -56,6 +56,9 @@ func (b *Builder) rule(id int) *state.Rule {
 	}
 	if b.rules[id] == nil {
 		b.rules[id] = &state.Rule{}
+		if id < len(b.m.Rules) {
+			b.rules[id].StoreAll = b.m.Rules[id].Policy.StoreAll
+		}
 	}
 	return b.rules[id]
 }
@@ -204,7 +207,9 @@ func (b *Builder) literal(val string, fold bool, desc state.ExpID, build, own bo
 // through Call. The Core IR of the rule decides (core.Policy.Plain; a Matcher of a test may call a
 // rule its module lacks: not plain). In the inlined family too, a call of a step rule of a direct left
 // recursion and the left call at the start of its body (core.Policy.Step, core.Call.Left) take the
-// direct calls of the parser, which make the events of Call.
+// direct calls of the parser, which make the events of Call. A call of a threshold rule
+// (core.Policy.Threshold) goes through ThresholdCall in both families, so the other calls test nothing
+// of the threshold policy.
 func (b *Builder) call(id, min int, left bool) state.Matcher {
 	r := b.rule(id)
 	if b.family == state.Inlined && id < len(b.m.Rules) {
@@ -216,6 +221,9 @@ func (b *Builder) call(id, min int, left bool) state.Matcher {
 		case pol.Step && min == 0:
 			return func(p *state.Parser) (*valueimpl.Node, bool) { return p.StepCall(r) }
 		}
+	}
+	if id < len(b.m.Rules) && b.m.Rules[id].Policy.Threshold {
+		return func(p *state.Parser) (*valueimpl.Node, bool) { return p.ThresholdCall(r, min) }
 	}
 	return func(p *state.Parser) (*valueimpl.Node, bool) { return p.Call(r, min) }
 }
@@ -1036,7 +1044,7 @@ func (b *Builder) recover(body ir.Node, m, skip state.Matcher, build, own, wrap 
 	if build {
 		m = captureMatcher(body.Attrs().Shape, m, own)
 	}
-	return recoverAttr(m, skip, build, own, wrap)
+	return recoverAttr(m, skip, build, own, wrap, b.cur.Threshold)
 }
 
 func errorAttr(m state.Matcher, msg state.ExpID) state.Matcher {
@@ -1067,8 +1075,9 @@ func diagnosticAttr(m state.Matcher, name state.ExpID) state.Matcher {
 
 // recoverAttr records an error when the expression fails, skips the input matched by skip, and
 // returns an Error node, in the tuple of the rule with wrap. If skip fails or skips no characters, it
-// fails without recovering.
-func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {
+// fails without recovering. In a threshold rule (threshold) a skip that consumed input is tested where
+// it ends (state.Parser.ThrReach).
+func recoverAttr(m, skip state.Matcher, build, own, wrap, threshold bool) state.Matcher {
 	flags := valueimpl.FlagIf(own && !wrap, valueimpl.FlagFresh) | valueimpl.FlagTerminal
 	return func(p *state.Parser) (*valueimpl.Node, bool) {
 		m0 := p.Mark()
@@ -1083,6 +1092,9 @@ func recoverAttr(m, skip state.Matcher, build, own, wrap bool) state.Matcher {
 			p.Reset(m0)
 			p.MergeExpected(far, expected)
 			return nil, false
+		}
+		if threshold {
+			p.ThrReach(1)
 		}
 		e := p.RecoveryError(far, expected)
 		p.PushRecovered(e)

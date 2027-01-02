@@ -35,15 +35,10 @@ type Program struct {
 	nodeKinds []*nodes.NodeTypeKinds
 	// vars is the module's variable table (nil when it declares none).
 	vars *program.VarTable
-	// direct reports, by rule ID, that a call of the rule invokes it with state.Parser.InvokePlain,
-	// leaving out the call protocol of state.Parser.Call: the module marks the rule plain (bytecode.RuleInfo.Plain) and the
-	// program runs the inlined family (state.Inlined).
-	direct []bool
-	// step reports, by rule ID, that a call of the rule is a step call of a direct left recursion
-	// (state.Parser.StepCall): the module marks the rule a step rule (bytecode.RuleInfo.Step) and the
-	// program runs the inlined family. In that family a CALL marked left (bytecode.FlowCallOf.Left)
-	// takes state.Parser.LeftAnswer.
-	step []bool
+	// routes is the route of the calls of each rule, by rule ID (callRoute). In the inlined family a
+	// CALL marked left (bytecode.FlowCallOf.Left) of a rule that takes routeCall is answered by
+	// state.Parser.LeftAnswer.
+	routes []callRoute
 	// inlined reports that the program runs the inlined family (state.Inlined).
 	inlined bool
 	// flows holds, by rule ID, the decoded Flow body of the rule (Module.Flows), nil for a rule whose
@@ -75,6 +70,37 @@ func (vm *Program) addLine(xf *xflow) int {
 // recursive model.
 func (vm *Program) lineMatcher(xf *xflow) state.Matcher {
 	return func(p *state.Parser) (*valueimpl.Node, bool) { return execFlow(vm, p, xf) }
+}
+
+// callRoute is the way that the CALLs of a rule take, which the module decides once for each rule, so
+// that a CALL tests nothing of the ways that its rule does not take.
+type callRoute uint8
+
+const (
+	// routeCall is state.Parser.Call.
+	routeCall callRoute = iota
+	// routePlain is state.Parser.CallPlain, for a plain rule (bytecode.RuleInfo.Plain) in the inlined
+	// family (state.Inlined).
+	routePlain
+	// routeStep is state.Parser.StepCall at binding level 0, for a step rule of a direct left recursion
+	// (bytecode.RuleInfo.Step) in the inlined family, and Call at another level.
+	routeStep
+	// routeThreshold is state.Parser.ThresholdCall, for a threshold rule (bytecode.RuleInfo.Threshold).
+	routeThreshold
+)
+
+// routeOf returns the route of the calls of the rule r in the inlined family or, if not inlined, in the
+// call-preserving one.
+func routeOf(r *bytecode.RuleInfo, inlined bool) callRoute {
+	switch {
+	case r.Threshold:
+		return routeThreshold
+	case r.Plain && inlined:
+		return routePlain
+	case r.Step && inlined:
+		return routeStep
+	}
+	return routeCall
 }
 
 // vmBodies returns the body of the rule r in vm. Each driver of the VM passes its own to
@@ -164,7 +190,7 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 		ri := &m.Rules[i]
 		r := &state.Rule{
 			ID: i, Name: m.Strings[ri.Name], Scope: vm.scope(ri.Scope, ri.FreshFrame),
-			Memo: ri.Memo, Leader: ri.Leader, Member: ri.Member, Cycle: ri.Cycle, Positional: ri.PositionDependent, Novalue: ri.ValueFreeTwin, Transient: ri.Transient, Rec: ri.Rec, Splice: ri.Splice, Missing: ri.Missing, Vars: vm.names(ri.Vars),
+			Memo: ri.Memo, Leader: ri.Leader, Member: ri.Member, Cycle: ri.Cycle, Positional: ri.PositionDependent, Novalue: ri.ValueFreeTwin, Transient: ri.Transient, Threshold: ri.Threshold, Rec: ri.Rec, Splice: ri.Splice, Missing: ri.Missing, Vars: vm.names(ri.Vars),
 		}
 		if ri.Where >= 0 {
 			r.Where = m.Strings[ri.Where]
@@ -181,6 +207,7 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 			}
 		}
 		r.Kinds = valueimpl.NewRuleKinds(r.Name)
+		r.StoreAll = ri.StoreAll
 		switch x := ri.Value; {
 		case x == nil || flowScopePasses(x): // the value of the body
 		case x.Tuple:
@@ -219,12 +246,10 @@ func buildVMProgram(m *bytecode.Module, actionExprs []*state.ActionProgram, f st
 	for i, f := range m.Streams {
 		vm.streams[i] = decodeFlow(vm, f)
 	}
-	vm.direct = make([]bool, len(vm.rules))
-	vm.step = make([]bool, len(vm.rules))
+	vm.routes = make([]callRoute, len(vm.rules))
 	vm.inlined = f == state.Inlined
 	for i := range vm.rules {
-		vm.direct[i] = m.Rules[i].Plain && f == state.Inlined
-		vm.step[i] = m.Rules[i].Step && f == state.Inlined
+		vm.routes[i] = routeOf(&m.Rules[i], vm.inlined)
 	}
 	for i := range m.Rules {
 		ri, r := &m.Rules[i], vm.rules[i]

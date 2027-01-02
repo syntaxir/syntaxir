@@ -42,6 +42,27 @@ const (
 	fastOperators = "Operators Rule"
 )
 
+// ThresholdFastCase returns the case of threshold rules of FastTierCases.
+func ThresholdFastCase() FastTierCase {
+	in := []string{"", "x", "#", "#x", "\"", "\"\"?", "0", "0!1", "abcdefghijklmnop!", "abcdefghijklmnop?", "abcdefghijklmnop1!abcdefghijklmnop1?abcdefghijklmnop1."}
+	for _, n := range []int{1, 7, 8, 14, 15, 16, 17, 33, 70} {
+		a, e, d := strings.Repeat("a", n), strings.Repeat("é", n), strings.Repeat("7", n)
+		in = append(in, "#"+a+";", "#"+a+":#"+e+":", "#"+a+".#"+e+".", "#"+a+",", "#"+e+"a,#"+a+"é;", "#"+a, "#"+e+"?",
+			"\""+a+"\"!", "\""+e+"\"?", "\""+a+"\\\""+e+"\".", "\""+a, "\""+e+"\\",
+			d+"!", d+"?", d+".", "("+a+">", "("+e+">", "("+a+"<("+a+"]", "("+e+"]", "("+a, "abcdefghijklmnop"+d+"?", "abcdefghijklmnop"+d+".")
+	}
+	return FastTierCase{Case: Case{Name: "threshold entries", Src: `@start
+rule main = ("#" (i ";" / i ":" / &i i "." / i "," / i "?") / s "!" / s "?" / s "." / d "!" / d "?" / d "." / b "1" / b "]" / b / g "!" / g "?" / f "!" / f "?" / f ".")* $$
+rule i = t:[a-zé]+ => $t
+rule s = "\"" t:([^"\\] / "\\" .)* "\"" => $t
+rule d = t:[0-9]* &[!?.] => $t
+rule b = "(" c ">"? "]"? "<"?
+rule c = t:([a-z] / "é")+ => $t
+rule f = "abcdefghijklmnop" t:[0-9]* => $t
+rule g = "abcdefghijklmnop" t:([0-9] / "é")+ => $t
+`, Inputs: in}}
+}
+
 // FastTierCases returns the grammars of the fast tier's stage F1. They cover:
 //   - predicates of the in-place fragment: texts, lengths of string nodes and list nodes, nil
 //     tests, literal sets, integer arithmetic and comparisons;
@@ -87,6 +108,10 @@ const (
 //   - rules that one call calls, among them rules that never fail or never match, in choices, options,
 //     sequences and lookaheads, rules on cycles of calls, rules that ignore case, a memoized rule and the
 //     start rule, so that what no path reaches leaves no local that nothing reads;
+//   - threshold rules, which call no rule and whose long evaluations are stored: called again at one start by
+//     other alternatives and inside a lookahead, with walks around the threshold in bytes and in characters,
+//     with failures after a long walk, with a repetition that matched nothing far from the start, and called by
+//     one call only, whose caller is called again;
 //   - a #stream grammar, whose batch entry point keeps the fast tier;
 //   - the constructs outside the subset, which keep the entry point exact-only.
 //
@@ -95,6 +120,7 @@ func FastTierCases() []FastTierCase {
 	long := strings.Repeat("a", 5000)
 	longE := strings.Repeat("é", 2500)
 	return []FastTierCase{
+		ThresholdFastCase(),
 		{Case: Case{Name: "memoized failures after a scan", Src: `@start
 rule main = (a ";" / a ":" / b ";" / b ":" / c ";" / c ":" / [;: ])* $$
 rule a = ws "x"

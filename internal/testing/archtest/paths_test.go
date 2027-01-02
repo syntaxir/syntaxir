@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -305,10 +306,15 @@ func isModuleRoot(e ast.Expr) bool {
 	return false
 }
 
-// existsUnder reports whether p exists relative to dir or to root.
+// existsUnder reports whether p exists relative to dir or to root. A path that leaves root names no path
+// of the repository from there, whatever lies beside the checkout.
 func existsUnder(p, dir, root string) bool {
 	p = strings.TrimSuffix(strings.TrimSuffix(p, "/..."), "/")
-	for _, base := range []string{dir, root} {
+	bases := []string{dir}
+	if c := path.Clean(p); c != ".." && !strings.HasPrefix(c, "../") {
+		bases = append(bases, root)
+	}
+	for _, base := range bases {
 		if _, err := os.Stat(filepath.Join(base, filepath.FromSlash(p))); err == nil {
 			return true
 		}
@@ -342,9 +348,14 @@ func TestTestPathsExist(t *testing.T) {
 
 // TestTestPathsNegativeControl runs the scan over a small repository with a stale path of each
 // form and checks that it reports exactly those, under a build tag and in test support too, and
-// the allowlist entry and layout path that match nothing.
+// the allowlist entry and layout path that match nothing. The repository lies two directories below one
+// that holds a path which a literal names from the root of the repository.
 func TestTestPathsNegativeControl(t *testing.T) {
-	root := t.TempDir()
+	outer := t.TempDir()
+	root := filepath.Join(outer, "checkouts", "repo")
+	if err := os.MkdirAll(filepath.Join(outer, "examples"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	write := func(rel, content string) {
 		t.Helper()
 		p := filepath.Join(root, filepath.FromSlash(rel))
@@ -384,6 +395,7 @@ var (
 	bad4 = `+"`"+`import rt "syntaxir.dev/sxir/codegen/go/lib"`+"`"+`
 	bad5 = "codegen/ts/lib/trace.ts"
 	bad6 = "./engine"
+	bad7 = "../../examples/"
 	allowed = "internal/fake"
 )
 `)
@@ -402,7 +414,7 @@ var (
 	}
 	const x = "internal/runtime/engine/x_long_test.go: "
 	want := []string{x + "../../../../testdata/grammars/x.sxir", x + "../../../core/impl", x + "codegen/go/lib",
-		x + "syntaxir.dev/sxir/codegen/go/lib", x + "codegen/ts/lib/trace.ts", x + "./engine",
+		x + "syntaxir.dev/sxir/codegen/go/lib", x + "codegen/ts/lib/trace.ts", x + "./engine", x + "../../examples/",
 		"internal/testing/support/support.go: ../../../../pkg/sample"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings\n%q\nwant\n%q", got, want)

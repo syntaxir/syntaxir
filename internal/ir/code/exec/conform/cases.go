@@ -85,6 +85,72 @@ func Cases() []Case {
 		b.Assert(code.And(code.Eq(got5, s3), code.Not(code.C("memo.silent", got5))), "a store outside a silent context replaces a silent entry")
 	})
 
+	// The storage of a memo may depend on whether it holds threshold entries only, and nothing else of it does.
+	add("memo_store_threshold", ref.Config{}, func(b *code.Builder) {
+		store := func(b *code.Builder, op, name string, k []code.Expr, ok bool, end int64) {
+			args := append(slices.Clone(k), code.C("memo.draft", k[1], code.BoolC(ok), code.Int(end), code.BoolC(!ok), noValue, noErrs))
+			if op == "memo.store" {
+				args = append(args, noDocOnly)
+			}
+			b.Do(op, args...)
+		}
+		holds := func(b *code.Builder, name string, k []code.Expr, end int64, msg string) {
+			e, found := lookup(b, name, name+"Found", k)
+			b.Assert(code.And(found, code.Eq(code.C("memo.end", e), code.Int(end))), msg)
+		}
+		far := []int64{5, 300, 1100, 70000}
+		for i, pos := range far {
+			store(b, "memo.storeThreshold", fmt.Sprint("t", i), key(1, pos, 0, 7), true, pos+20)
+		}
+		for i, pos := range far {
+			holds(b, fmt.Sprint("t", i), key(1, pos, 0, 7), pos+20, "a memo of threshold entries finds each of them")
+		}
+		for i, other := range [][]code.Expr{key(1, 5, 0, 8), key(2, 5, 0, 7), key(1, 5, 1, 7), key(1, 6, 0, 7), key(1, 299, 0, 7)} {
+			_, f := lookup(b, fmt.Sprint("o", i), fmt.Sprint("of", i), other)
+			b.Assert(code.Not(f), "and no other key")
+		}
+		store(b, "memo.storeThreshold", "second", key(2, 300, 0, 8), true, 320)
+		store(b, "memo.storeThreshold", "silent", key(1, 300, 0, 7), false, 300)
+		holds(b, "stays", key(1, 300, 0, 7), 320, "a store in a silent context keeps the threshold entry computed outside one")
+		store(b, "memo.storeThreshold", "again", key(1, 300, 0, 7), true, 330)
+		holds(b, "replaced", key(1, 300, 0, 7), 330, "a threshold store replaces the entry under the same key")
+		store(b, "memo.store", "ordinary", key(0, 301, 0, 7), true, 302)
+		holds(b, "ordinary", key(0, 301, 0, 7), 302, "an ordinary store beside threshold entries keeps its entry")
+		for i, pos := range []int64{5, 1100, 70000} {
+			holds(b, fmt.Sprint("d", i), key(1, pos, 0, 7), pos+20, "the threshold entries stay at the first ordinary store")
+		}
+		holds(b, "both", key(2, 300, 0, 8), 320, "also several of one position")
+		store(b, "memo.storeThreshold", "late", key(2, 302, 0, 7), true, 322)
+		holds(b, "late", key(2, 302, 0, 7), 322, "a threshold store after an ordinary one keeps its entry")
+	})
+
+	add("memo_prune_threshold", ref.Config{}, func(b *code.Builder) {
+		for _, pos := range []int64{0, 3, 4, 300, 1100} {
+			b.Do("memo.storeThreshold", append(key(1, pos, 0, 7), code.C("memo.draft", code.Int(pos), code.BoolC(true), code.Int(pos+20), code.BoolC(false), noValue, noErrs))...)
+		}
+		gone := func(name string, pos int64) {
+			_, f := lookup(b, name, name+"Found", key(1, pos, 0, 7))
+			b.Assert(code.Not(f), "threshold entries before the floor are gone")
+		}
+		kept := func(name string, pos int64) {
+			e, f := lookup(b, name, name+"Found", key(1, pos, 0, 7))
+			b.Assert(code.And(f, code.Eq(code.C("memo.end", e), code.Int(pos+20))), "threshold entries at or after the floor are unchanged")
+		}
+		b.Do("memo.prune", code.Int(4))
+		b.Assert(code.Eq(code.C("memo.floor"), code.Int(4)), "a prune of threshold entries moves the floor")
+		gone("g0", 0)
+		gone("g3", 3)
+		kept("k4", 4)
+		kept("k300", 300)
+		b.Do("memo.prune", code.Int(301))
+		gone("g300", 300)
+		kept("k1100", 1100)
+		store(b, "ordinary", key(0, 302, 0, 7), true, 303)
+		kept("dense", 1100)
+		b.Do("memo.prune", code.Int(1101))
+		gone("g1100", 1100)
+	})
+
 	add("memo_many_positions", ref.Config{}, func(b *code.Builder) {
 		b.Let("pos", code.Int(0))
 		b.Loop("fill", func(b *code.Builder) {
@@ -649,7 +715,10 @@ func Random(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Config
 					exprs = []code.Expr{code.Int(k[0]), code.Int(k[1]), code.Int(k[2]), code.C(ValuesOp, code.Int(k[3]))}
 				}
 				args, exprs = append(args, false), append(exprs, noDocOnly)
-			case "memo.store":
+			case "memo.store", "memo.storeThreshold":
+				// A memo changes its storage at the first store that is of no threshold rule: the first entries of a case
+				// with both operations are threshold entries.
+				threshold := o.Name == "memo.storeThreshold" || len(keys) < 6 && slices.Contains(opNames, "memo.storeThreshold")
 				keyArgs(true)
 				at := slices.Clone(exprs)
 				run := func(name string, args []any, exprs ...code.Expr) []any {
@@ -680,7 +749,11 @@ func Random(name string, rng *rand.Rand, opNames []string, n int, cfg ref.Config
 				if slices.Contains(opNames, "memo.pin") && rng.IntN(8) == 0 {
 					run("memo.pin", []any{d}, dx)
 				}
-				run("memo.store", append(slices.Clone(args), d, false), append(slices.Clone(at), dx, noDocOnly)...)
+				if threshold {
+					run("memo.storeThreshold", append(slices.Clone(args), d), append(slices.Clone(at), dx)...)
+				} else {
+					run("memo.store", append(slices.Clone(args), d, false), append(slices.Clone(at), dx, noDocOnly)...)
+				}
 				keys = append(keys, [4]int64{args[0].(int64), args[1].(int64), args[2].(int64), args[3].(int64)})
 				// The lookup of the entry that the store left under the key gives its handle.
 				o = m.Op("memo.lookup")

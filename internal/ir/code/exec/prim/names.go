@@ -37,6 +37,7 @@ const (
 	OpRunWalked         = "runtime.runWalked"
 	OpSkipValue         = "runtime.skipValue"
 	OpScanEnd           = "runtime.scanEnd"
+	OpReach             = "runtime.reach"
 	OpEmitStream        = "runtime.emitStream"
 	OpAppend            = "runtime.append"
 	OpSetWhere          = "runtime.setWhere"
@@ -162,6 +163,7 @@ var imms = map[string]reflect.Type{
 	OpRunWalked:         reflect.TypeFor[Site](),
 	OpSkipValue:         nil,
 	OpScanEnd:           reflect.TypeFor[Site](),
+	OpReach:             nil,
 	OpEmitStream:        nil,
 	OpAppend:            reflect.TypeFor[Spread](),
 	OpSetWhere:          reflect.TypeFor[Chars](),
@@ -281,3 +283,7 @@ func OpNames() []string { return slices.Sorted(maps.Keys(imms)) }
 // record of its start (OpScanReach), and the least count of a walk that ends as a long one
 // (OpScanKids); the runtimes and the engine use the same number.
 const ScanHotSpan = 16
+
+// ThresholdUnits is the number of position units past the start of an evaluation of a threshold rule from which on
+// the end of a repetition that consumed input makes the evaluation long (OpReach).
+const ThresholdUnits = 16

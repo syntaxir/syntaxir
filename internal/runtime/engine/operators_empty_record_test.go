@@ -70,3 +70,28 @@ func TestOperatorsEmptyRecordEnds(t *testing.T) {
 		}
 	}
 }
+
+// TestOperatorsEmptyRecordAfterEntry checks the same where the last call of w evaluates nothing, because the
+// threshold entry of the call before it answers it: a parse stores one entry, so it evaluates w once.
+func TestOperatorsEmptyRecordAfterEntry(t *testing.T) {
+	t.Parallel()
+	for _, p := range codegentest.EmptyRecordTakes() {
+		record, plain := mustCompile(t, p.Record), mustCompile(t, p.Plain)
+		for _, v := range []string{"", "a", "^", "a^a"} {
+			in := codegentest.EmptyRecordLong + v + "z"
+			want, err := plain.ParseWith("", in, ParseOptions{})
+			for _, b := range engineBackends {
+				stats := new(state.HotStats)
+				got, gotErr := record.ParseWith("", in, ParseOptions{Backend: b, Tune: state.Tuning{Stats: stats}})
+				if n := stats.ThresholdStores.Load(); n != 1 {
+					t.Errorf("%s\non %q with %v: %d threshold entries stored, want 1", p.Record, in, b, n)
+				}
+				if (gotErr == nil) != (err == nil) {
+					t.Errorf("%s\non %q with %v: %v, but %v after another rule", p.Record, in, b, gotErr, err)
+				} else if err == nil && got.String() != want.String() {
+					t.Errorf("%s\non %q with %v: %s, but %s after another rule", p.Record, in, b, got, want)
+				}
+			}
+		}
+	}
+}

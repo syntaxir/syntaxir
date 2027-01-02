@@ -50,6 +50,12 @@ type Tuning struct {
 	// MemoMut, when not 0, breaks one check of the dependency memo (the Ctx constants name the
 	// checks).
 	MemoMut int
+	// ThresholdOff makes the parse keep no threshold entry: it evaluates a threshold rule at every
+	// call, for tests that compare parses with and without the entries. The threshold policy is part
+	// of the language, so no option of a parse and no setting of a build turns it off: like the rest
+	// of Tuning, the field is set only by tests inside the module, and it is not the experiment
+	// control of the policy (elaborate.ThresholdStoreAll), which stores every evaluation instead.
+	ThresholdOff bool
 	// MissingMut, when not 0, breaks the missing-token limit of a stream parse
 	// (MissingLimitPerElement).
 	MissingMut int
@@ -65,7 +71,8 @@ type Tuning struct {
 	AnchorOrder *AnchorOrder
 	// CommitMut, when not 0, breaks the watermark of a reader parse: it drops the unit before the
 	// commit point too (CommitDropBefore), keeps none of the units of the anchors of choices
-	// (CommitDropKept), or drops the memo entries at the anchors' positions (CommitDropAnchorMemo).
+	// (CommitDropKept), or drops the memo entries at the anchors' positions (CommitDropAnchorMemo) or
+	// their bits of the start table (CommitDropAnchorMark).
 	CommitMut int
 	// PoisonDropped makes the watermark of a reader parse overwrite the input that it drops with
 	// PoisonUnit while the window still holds it, so that a read below the floor that the floor
@@ -86,6 +93,10 @@ type HotStats struct {
 	RunHotTurns atomic.Int64
 	// ScanHits counts the walks answered from a record.
 	ScanHits atomic.Int64
+	// ThresholdStores counts the threshold entries stored.
+	ThresholdStores atomic.Int64
+	// StoresByEntry counts those among them that the memo keeps by entry (MemoTable.few).
+	StoresByEntry atomic.Int64
 }
 
 // MissingLimitPerElement gives each element of a stream the whole missing-token limit, rather

@@ -7,7 +7,9 @@ import valueimpl "syntaxir.dev/sxir/pkg/runtime/value/impl"
 // Call calls rule r at binding level min in the engine: unmemoized while its
 // memoization is deferred, and otherwise between the begin and the end of the split call protocol,
 // growing the seed of a left-recursion leader. A parse that reads a Document makes the call of
-// engineCallDoc instead, which is decided by one test of a field that the parse sets once.
+// engineCallDoc instead, which is decided by one test of a field that the parse sets once. It keeps no
+// threshold entry and tests for none: a call of a threshold rule, and a call that does not know its rule, is
+// engineThresholdCall.
 //
 // Printed from Exec IR function engineCall of internal/ir/code/exec/compose, specialized for document, missing, units.
 func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
@@ -62,6 +64,40 @@ func (p *Parser) Call(r *Rule, min int) (*valueimpl.Node, bool) {
 		v, ok = p.invoke(r, min)
 	}
 	v, ok = p.CallEnd(r, st, v, ok)
+	return v, ok
+}
+
+// ThresholdCall calls rule r at binding level min in the engine where r is a threshold rule or
+// the caller does not know that it is none: between thresholdBegin and thresholdEnd if the parse keeps
+// threshold entries of r (rule.threshold), and as engineCall does otherwise.
+//
+// Printed from Exec IR function engineThresholdCall of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) ThresholdCall(r *Rule, min int) (*valueimpl.Node, bool) {
+	var v *valueimpl.Node
+	var ok bool
+	var hit bool
+	if !p.thresholdRule(r) {
+		v, ok = p.Call(r, min)
+		return v, ok
+	}
+	if p.Tr != nil && p.tracing() {
+		v, ok = p.tracedCall(r, min)
+		return v, ok
+	}
+	p.Spend()
+	if true {
+		p.CheckUnits()
+	}
+	if r.Leader || p.memoized(r) && !p.docOnlyMemo(r) {
+		p.ChargeKey(r)
+	}
+	st := &CallState{}
+	v, ok, hit = p.ThresholdBegin(r, min, st)
+	if hit {
+		return v, ok
+	}
+	v, ok = p.invoke(r, min)
+	v, ok = p.ThresholdEnd(r, st, v, ok)
 	return v, ok
 }
 
@@ -305,6 +341,85 @@ func (p *Parser) CallEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*v
 	if !ok {
 		p.Pos = start
 	}
+	return v, ok
+}
+
+// ThresholdBegin begins a call of the threshold rule r at binding level min in a parse that keeps
+// threshold entries (rule.threshold), as callBegin begins a memoized call: it returns hit set with the
+// entry that the call reuses, which it looks up only where the start table marks the position, and
+// otherwise saves in st what the end of the call needs.
+//
+// Printed from Exec IR function thresholdBegin of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) ThresholdBegin(r *Rule, min int, st *CallState) (*valueimpl.Node, bool, bool) {
+	start := p.Pos
+	if p.thrMarked(start) {
+		p.ChargeKey(r)
+		env := KeyVals{Missing: p.Missing != nil && r.Missing && p.Silent > 0}
+		if len(r.Vars) > 0 {
+			env.Env = p.memoEnv(r)
+		}
+		e := p.memoGet(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, DocOnly: false})
+		found := e.found()
+		if found && e.vgen() != p.Gen && !p.AdvanceEntry(e, start, p.Edits[:p.Gen]) {
+			found = false
+		}
+		if found && (!e.silent() || p.Silent > 0) {
+			p.touch(e.examined())
+			p.MergeExpected(e.far(), e.exps())
+			if !e.ok() {
+				return nil, false, true
+			}
+			p.Pos = e.end()
+			p.RecAdd(e.recs())
+			return e.value(), true, true
+		}
+	}
+	rec := len(p.Recovered)
+	oldExamined, oldLow := p.Hw, p.lw
+	p.Hw, p.lw = start, start
+	m := p.IsolateFrom(start)
+	p.thrEnter(r, start)
+	st.start, st.min, st.rec, st.exp = start, min, rec, m
+	st.examined, st.low = oldExamined, oldLow
+	return nil, false, false
+}
+
+// ThresholdEnd ends the call of the threshold rule r whose state its begin saved in st with the
+// value v and success ok of its body: it stores the result only if the evaluation was long, marks its
+// start in the start table, and restores the state from before the call.
+//
+// Printed from Exec IR function thresholdEnd of internal/ir/code/exec/compose, specialized for document, missing, units.
+func (p *Parser) ThresholdEnd(r *Rule, st *CallState, v *valueimpl.Node, ok bool) (*valueimpl.Node, bool) {
+	start := st.start
+	min := st.min
+	rec := st.rec
+	m := st.exp
+	oldExamined := st.examined
+	oldLow := st.low
+	if !ok {
+		p.Recovered = cutStack(&p.peaks.recovered, p.Recovered, rec)
+		p.Pos = start
+	}
+	far, inner := p.UnisolateFrom(m)
+	if p.thrLong {
+		p.ChargeKey(r)
+		if (len(p.Recovered) - rec) > 0 {
+			p.SpendN(uint64(len(p.Recovered) - rec))
+			p.CheckUnits()
+		}
+		env := KeyVals{Missing: p.Missing != nil && r.Missing && p.Silent > 0}
+		if len(r.Vars) > 0 {
+			env.Env = p.memoEnv(r)
+		}
+		draft := memoDraft[*valueimpl.Node]{v: v, ref: memoAttrs(v != nil, ok, p.Silent > 0), pos: start, end: p.Pos, recs: p.RecSince(rec)}
+		draft.setExpected(far, p.Keep(inner))
+		draft.examine(false, p.Hw)
+		p.memoStore(MemoKey{Rule: r.ID, Pos: start, Min: min, Env: env.Env, MissingSilent: env.Missing, Threshold: true}, &draft)
+		p.thrMark(start)
+	}
+	p.MergeExpected(far, inner)
+	p.Hw = max(oldExamined, p.Hw)
+	p.lw = Min2(oldLow, p.lw)
 	return v, ok
 }
 

@@ -26,13 +26,29 @@ func (k *classifier) runSiteOf(n *core.Repeat) bool {
 // reads, and the rules declared beyond a scan.
 func (k *classifier) compilerSites() *corepass.Sites {
 	if k.numbered == nil {
-		m := k.facts.source.Module
-		rules := make([]corepass.SiteRule, len(m.Rules))
-		for i, r := range m.Rules {
-			rules[i] = corepass.SiteRule{LeftRec: k.an.Cyclic[r.Name], Vars: k.vars[r.Name],
-				Declared: k.facts.declared[r.Name]}
-		}
-		k.numbered = corepass.ComputeSites(m, rules, k.siteSwitches, k.control)
+		k.numbered = corepass.ComputeSites(k.facts.source.Module, k.siteRules(), k.siteSwitches, k.control)
 	}
 	return k.numbered
+}
+
+// siteRules returns what the numbering of the sites reads of each rule of the module of the grammar.
+func (k *classifier) siteRules() []corepass.SiteRule {
+	m := k.facts.source.Module
+	rules := make([]corepass.SiteRule, len(m.Rules))
+	for i, r := range m.Rules {
+		rules[i] = corepass.SiteRule{LeftRec: k.an.Cyclic[r.Name], Vars: k.vars[r.Name],
+			Declared: k.facts.declared[r.Name]}
+	}
+	return rules
+}
+
+// thresholdRules returns, by rule ID, the threshold rules of the grammar, as the compiler finds them
+// (corepass.ThresholdRules).
+func (k *classifier) thresholdRules() []bool {
+	m := k.facts.source.Module
+	action := make([]bool, len(m.Rules))
+	for i, r := range m.Rules {
+		action[i] = r.Finish.Action != nil
+	}
+	return corepass.ThresholdRules(m, k.compilerSites(), action, k.control)
 }

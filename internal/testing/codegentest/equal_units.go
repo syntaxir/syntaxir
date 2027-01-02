@@ -85,6 +85,11 @@ rule ws = [ ]*
 		// A walk of r from an earlier start after walks that fell short of the minimum: it must build
 		// its own elements, though those walks left records that it passes.
 		{Name: "a walk past the record of one below the minimum", Src: ScanPastBelowMinimum, Inputs: []string{strings.Repeat("x", 30) + "w", strings.Repeat("x", 30) + "a", strings.Repeat("x", 40) + "w", strings.Repeat("x", 19) + "w"}},
+		// A stream whose element rule is a threshold rule that the stream calls once at each position.
+		{Name: "stream of scan elements", Src: `@start
+rule main = item* #stream !.
+rule item = (&([a-z]* ";") [a-z])* ";"
+`, Inputs: []string{"", "a;", "az;", "ab;cd;", "a;b;c;", "abc", "x;yz;", "xy;zw;u;"}},
 		// Input in place: characters of one to four bytes and invalid bytes, in literals, classes, any
 		// character, case-folded literals and trivia, whose units are characters in code points and
 		// bytes in Bytes, at a scan site whose hot span counts characters. The discarded choice of op
@@ -168,6 +173,7 @@ rule A = C "+" / "n"
 rule C = "(" C ")" "y" / "(" C ")" "z" / A
 `, Inputs: []string{"n", "n+", "(n)y", "(n+)z+", "((n)y)z", "(n", "", "n++"}},
 	}
+	cases = append(cases, thresholdCases()...)
 	// Nestings toward the nesting limit of the reference parses.
 	depths := []int{20}
 	if allCases {
@@ -305,6 +311,132 @@ func NestingLimitInputs(limit int) []string {
 	var ins []string
 	for n := 0; n <= limit/2+1; n++ {
 		ins = append(ins, strings.Repeat("- ", n)+"1", strings.Repeat("-", n)+" x", strings.Repeat(" -", n)+" ")
+	}
+	return ins
+}
+
+// thresholdCases are grammars whose rule w is a threshold rule (spec/runtime/parsing.md, Threshold
+// Entries) that the alternatives of main call from one start, with inputs whose evaluations of w end
+// just below, at and past the threshold (16 position units) in characters of one to four bytes: an
+// evaluation of 6 three-byte characters is 18 bytes long and not long, and one of 16 is. The edges
+// are:
+//   - a repetition under an attribute, of characters of each width;
+//   - a repetition past the threshold whose only iteration is empty or fails, which is not long;
+//   - a repetition inside a lookahead, and one whose rule fails after it;
+//   - the skip of a #recover, one that matches without input among them, and the operands and
+//     operator parts of an Operators Rule;
+//   - rules whose value is the text of their match;
+//   - rules that read a variable, whose calls at marked starts and stores count their key, one of
+//     them behind a first terminal, where no alternative may be skipped on its guard;
+//   - a #stream repetition at the start of a rule that calls no rule, which a stream parses at its
+//     top call without entries and any other parse as an ordinary repetition.
+func thresholdCases() []Case {
+	long := strings.Repeat("a", 20)
+	return []Case{
+		{Name: "threshold rule, repetition", Src: `rule main = (w "x" / w "y" / w "z")* $$
+rule w = (("a" / "é" / "あ" / "😀") @error("a letter"))*
+`, Inputs: append(thresholdRuns([]string{"a", "é", "あ", "😀"}, "x", "z", "?"), "", "x", "zzz", "aéあ😀aéあ😀aéあ😀aéあ😀z", "\xffz", "aaaaaaaaaaaaaaaaaa\xffz")},
+		{Name: "threshold rule, empty iteration", Src: `rule main = (w "x" / w "y" / w "z")* $$
+rule w = "aaaaaaaaaaaaaaaaaa" ("b"? @error("a b"))* / "c" (&"d" @error("a d"))* / "e"+ ("f" @error("an f"))*
+`, Inputs: []string{strings.Repeat("a", 18) + "z", strings.Repeat("a", 18) + "bz", strings.Repeat("a", 18) + "?", strings.Repeat("a", 18) + "b?",
+			strings.Repeat("a", 18) + "bbz" + strings.Repeat("a", 18) + "z", "cz", "cdz", "c?", strings.Repeat("e", 20) + "z", strings.Repeat("e", 20) + "fz",
+			strings.Repeat("e", 20) + "?", strings.Repeat("e", 15) + "fz", strings.Repeat("e", 15) + "z"}},
+		{Name: "threshold rule, lookahead and failure", Src: `rule main = (w "x" / w "y" / v "a"* "z" / "a"+ "!")* $$
+rule w = ("a" @error("an a"))* "q"+
+rule v = &(("a" @error("an a"))* "z")
+`, Inputs: thresholdRuns([]string{"a"}, "z", "!", "qx", "qqy", "?")},
+		// Text rules, whose bodies run flat without a value where the rules have ends of their own
+		// (the setting rule-ends): one that ends with its repetition, and one that can fail after it.
+		{Name: "threshold rule, text", Src: `rule main = (w "x" / w "y" / v "x" / v "y" / w "z")* $$
+rule w = (("a" @error("an a"))*) #atomic
+rule v = (("a" @error("an a"))* "q") #atomic
+`, Inputs: thresholdRuns([]string{"a"}, "x", "y", "z", "qx", "qy", "q?", "?")},
+		{Name: "threshold rule, recovery", Src: `rule main = (w "x" / w "y" / w "z")* $$
+rule w = "q" #recover(skip=[a]+)
+`, Inputs: append(thresholdRuns([]string{"a"}, "x", "z", "?"), "qx", "qz", "q?", "qaz")},
+		// A skip that matches without input recovers nothing: only one that consumed input is tested.
+		{Name: "threshold rule, recovery with a nullable skip", Src: `rule main = (w "x" / w "y" / w "z" / [a-g]* "z")* $$
+rule w = "aaaaaaaaaaaaaaaaaaaa" (("b" "q") #recover(skip="c"*)) / "d" "aaaaaaaaaaaaaaaaaaaa" (("b" "q") #recover(skip=[c]*)) / "e" "aaaaaaaaaaaaaaaaaaaa" (("b" "q") #recover(skip="c"?)) / "f" "aaaaaaaaaaaaaaaaaaaa" (("b" "q") #recover(skip="")) / "g" "aaaaaaaaaaaaaaaaaaaa" (("b" "q") #recover(skip=&"z"))
+`, Inputs: prefixed([]string{"", "d", "e", "f", "g"}, []string{long + "z", long + "cz", long + "ccy", long + "bz", long + "bqz", long + "?", long + "z" + long + "cx"})},
+		{Name: "threshold rule, Operators Rule", Src: `rule main = (e "x" / e "y" / e "z")* $$
+rule e = #operators {
+    operand [0-9]
+    level { infix left "+" / "-" }
+    level { prefix "-" }
+    level { postfix "!" }
+}
+`, Inputs: []string{"1z", "1+2z", "1+2+3+4+5+6+7+8z", "1+2+3+4+5+6+7+8+9z", "1+2+3+4+5+6+7+8+9?", "--------1z", "----------------1z", "-----------------1y",
+			"1!!!!!!!!!!!!!!z", "1!!!!!!!!!!!!!!!z", "1!!!!!!!!!!!!!!!!?", "1+z", "", "z", "1+2+3+4+5+6+7+8+9z1+2+3+4+5+6+7+8+9y",
+			// An operator part is applied before its operand, which fails here.
+			strings.Repeat("-", 15) + "z", strings.Repeat("-", 16) + "z", strings.Repeat("-", 17) + "z", strings.Repeat("-", 40) + "z", "1" + strings.Repeat("+", 20)}},
+		{Name: "threshold rule, variable", Src: `var s string
+rule main = h:head { s := text($h) } ";" (w "x" / w "y" / g "x" / g "y" / { s := "k" } w "z" / { s := "q" } w "!")* $$
+rule head = [b-dq]* #atomic
+rule w = { s != "q" } ("a" @error("an a"))*
+rule g = "k" { s != "q" } ("a" @error("an a"))*
+`, Inputs: prefixed([]string{";", "b;", "q;", "bcd;", ";k", "b;k", "q;k"}, thresholdRuns([]string{"a"}, "x", "y", "z", "!", "?"))},
+		// Scan rules with an action, called for their value and as value-free twins: an alternative
+		// that begins with one is evaluated and not skipped, since its long evaluation stores the
+		// entry that the next alternatives take.
+		{Name: "threshold rule, trivia with an action", Src: `rule main = (-count "a" / -count "b" / count "c" / count "d" / -constant "e" / constant "f" / way "g" / "x")* $$
+rule way = -count "h"
+rule count string = [ ]* => "k" + "l"
+rule constant string = [ ]* => "k"
+`, Inputs: append(thresholdRuns([]string{" "}, "a", "b", "c", "d", "e", "f", "hg", "x", "?"), "", "x")},
+		// The walks of ScanBelowMinimumUnits and ScanPastBelowMinimum in a rule with an action, whose
+		// entry answers the calls after the first long one.
+		{Name: "threshold rule, below the minimum of a scan site", Src: `rule main = r "a" / r "b" / r "c" / r "d" / r "e"
+rule r = t:[x] #repeat(100,) => len(text($t))
+`, Inputs: []string{"", "x", strings.Repeat("x", 15), strings.Repeat("x", 16), strings.Repeat("x", 20), strings.Repeat("x", 99), strings.Repeat("x", 100) + "e", strings.Repeat("x", 120) + "b"}},
+		{Name: "threshold rule, past a walk below the minimum", Src: `rule main = &(xs r "a") "x" / &(xs r "b") "x" / &(xs r "c") "x" / &(xs r "d") "x" / xs r "a" / xs r "b" / xs r "c" / xs r "d" / r "a" / r "b" / r "c" / r "d" / n:r "w" => $n
+rule xs = "xxxxxxxxxxxx"
+rule r = t:[x] #repeat(20,) => len(text($t))
+`, Inputs: []string{strings.Repeat("x", 30) + "w", strings.Repeat("x", 30) + "a", strings.Repeat("x", 40) + "w", strings.Repeat("x", 19) + "w"}},
+		{Name: "threshold rule, stream start", Src: `rule main = (([a-c] / "é") ";" @error("an item"))* #stream $$
+`, Inputs: []string{"", "a;", "a;b;c;é;a;b;c;é;", strings.Repeat("a;", 7), strings.Repeat("a;", 8), strings.Repeat("é;", 9), strings.Repeat("a;", 30),
+			strings.Repeat("a;", 8) + "?", strings.Repeat("a;", 30) + "a", "a"}},
+		// The top call keeps no entry, and the repetition inside its element stops after the stream has
+		// dropped the input from the start of the parse on.
+		{Name: "threshold rule, stream start with a repetition inside", Src: `rule main = (([a-c] / "é")+ ";" @error("an item"))* #stream $$
+`, Inputs: []string{"", "ab;", strings.Repeat("ab;", 5), strings.Repeat("ab;", 6), strings.Repeat("éa;", 9), strings.Repeat("é;", 40),
+			strings.Repeat("ab;", 6) + "?", strings.Repeat("a", 20) + ";b;" + strings.Repeat("é", 20) + ";"}},
+		// The alternatives of an element call w at one start, so its entries answer calls inside a
+		// stream. An evaluation below the threshold stores none, and under threshold-store-all it
+		// does, so the stream units of that control differ from the default ones
+		// (TestStreamUnitsOfTheStoreAllControl).
+		{Name: "threshold rule, stream elements", Src: `@start
+rule main = item* #stream $$
+rule item = w "x" / w "y" / w ";"
+rule w = ("a" @error("an a"))*
+`, Inputs: append(thresholdRuns([]string{"a"}, "x", ";", "?"), "", "aa;aay;", strings.Repeat("aaa;", 20))},
+	}
+}
+
+// thresholdRuns are inputs that put a run of each of the units before each of the items, of 0, 1, 5,
+// 6, 15, 16, 17 and 40 units, each run alone and the runs one after another.
+func thresholdRuns(units []string, items ...string) []string {
+	var ins []string
+	for _, u := range units {
+		for _, it := range items {
+			var all strings.Builder
+			for _, n := range []int{0, 1, 5, 6, 15, 16, 17, 40} {
+				run := strings.Repeat(u, n) + it
+				ins = append(ins, run)
+				all.WriteString(run)
+			}
+			ins = append(ins, all.String())
+		}
+	}
+	return ins
+}
+
+// prefixed returns each of the inputs after each of the heads.
+func prefixed(heads, inputs []string) []string {
+	var ins []string
+	for _, h := range heads {
+		for _, in := range inputs {
+			ins = append(ins, h+in)
+		}
 	}
 	return ins
 }

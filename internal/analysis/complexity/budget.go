@@ -74,12 +74,20 @@ const (
 	// attempt of an Operators Rule (the S of P + A + S in Lemma 14). A line of an Operators Rule
 	// stores at each of its attempts, so it counts as one more.
 	budgetRecoverTake = 1
+	// budgetThresholdKeys is the times that a call of a threshold rule counts its key at most: at the
+	// lookup, where the start of the call is marked, and at the store of a long evaluation (Evaluations
+	// of Rules in spec/runtime/parsing.md).
+	budgetThresholdKeys = 2
 )
 
 // memoCountOn says whether the evaluations of a memoized rule count as Lemma 3 counts them: three
 // for each variant and binding level. The variable is a test hook: off is the mutant that counts
 // two, as the record first did (TestBudgetMemoWitness).
 var memoCountOn = true
+
+// thresholdKeysOn says whether the keys of the threshold rules count. The variable is a test hook: off
+// is the mutant that counts the keys of the memoized rules only (TestBudgetThresholdKeyWitness).
+var thresholdKeysOn = true
 
 // deriveBudget returns the bound of the grammar from the start rule, or nil when it is not
 // derived: for a grammar that is not of the class Linear (the other classes depend on what no
@@ -167,12 +175,13 @@ func (k *classifier) deriveBudget(c *Complexity) *Budget {
 	// times for the bytes of a position unit.
 	perByte := mul(budgetCover, k.classWidth())
 	recovers := k.hasRecover()
+	thresholds := k.thresholdRules()
 	var total uint64
 	for _, r := range k.rules {
 		if !k.reach[r.Name] {
 			continue
 		}
-		events := add(k.bodyEvents(r, recovers, ch), mul(perByte, ch.a[r.Name]))
+		events := add(k.bodyEvents(r, recovers, thresholds, ch), mul(perByte, ch.a[r.Name]))
 		total = add(total, mul(evalsOf(r.Name, map[string]bool{}), events))
 	}
 	if over {
@@ -251,16 +260,16 @@ func (k *classifier) hasRecover() bool {
 }
 
 // bodyEvents returns the events of one evaluation of the body of r at one position, as the
-// units of record 076 count them: a call and the key of a call that the memo answers, the
-// advance of a terminal, a syntax error that a terminal or a recovery can build, a capture, and
-// the constant charges of ch: of the actions of the rule, of each predicate and binding, and of
-// each iteration of a repetition whose list an action reads, which counts as a part of its body.
-// The charge for each byte of read input is not among them (deriveBudget). With recovers, the entries of recovered errors
-// that the calls and the stores take count too (budgetRecoverList, budgetRecoverTake). The events
-// inside a repetition happen once for each iteration, and the iterations cover each position
-// budgetCover times (Lemma 4), so they count budgetCover times, once more for each enclosing
-// repetition.
-func (k *classifier) bodyEvents(r *core.Rule, recovers bool, ch *actionCharges) uint64 {
+// units of record 076 count them: a call and the key of a call that the memo answers or of a rule in
+// thresholds, the threshold rules by ID, the advance of a terminal, a syntax error that a terminal
+// or a recovery can build, a capture, and the constant charges of ch: of the actions of the rule,
+// of each predicate and binding, and of each iteration of a repetition whose list an action reads,
+// which counts as a part of its body. The charge for each byte of read input is not among them
+// (deriveBudget). With recovers, the entries of recovered errors that the calls and the stores take
+// count too (budgetRecoverList, budgetRecoverTake). The events inside a repetition happen once for
+// each iteration, and the iterations cover each position budgetCover times (Lemma 4), so they count
+// budgetCover times, once more for each enclosing repetition.
+func (k *classifier) bodyEvents(r *core.Rule, recovers bool, thresholds []bool, ch *actionCharges) uint64 {
 	var total uint64
 	var node func(n core.Node) uint64
 	node = func(n core.Node) uint64 {
@@ -270,6 +279,8 @@ func (k *classifier) bodyEvents(r *core.Rule, recovers bool, ch *actionCharges) 
 			units := uint64(1)
 			if k.memo[name] {
 				units += uint64(len(k.vars[name]))
+			} else if thresholdKeysOn && thresholds[x.Rule] {
+				units += budgetThresholdKeys * uint64(len(k.vars[name]))
 			}
 			if recovers {
 				units += budgetRecoverList

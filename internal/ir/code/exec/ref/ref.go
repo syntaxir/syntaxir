@@ -175,6 +175,9 @@ type Model struct {
 	// rules
 	rule ruleState
 
+	// the threshold policy
+	thr thrState
+
 	// observe
 	obs obsState
 
@@ -383,7 +386,7 @@ func (m *Model) Allows(o *code.Op, args []any) bool {
 	switch o.Name {
 	case "memo.draft":
 		return args[2].(int64) >= args[0].(int64) && args[0].(int64) >= 0
-	case "memo.store":
+	case "memo.store", "memo.storeThreshold":
 		d := args[4].(*Draft)
 		return !d.stored && d.Pos() == args[1].(int64)
 	case "memo.prune":
@@ -421,6 +424,9 @@ func (m *Model) Allows(o *code.Op, args []any) bool {
 		return allowed
 	}
 	if allowed, ok := m.allowsRule(o, args); ok {
+		return allowed
+	}
+	if allowed, ok := m.allowsThr(o, args); ok {
 		return allowed
 	}
 	if allowed, ok := m.allowsCall(o, args); ok {
@@ -520,7 +526,7 @@ func (m *Model) Call(o *code.Op, args []any) []any {
 	case "memo.draft":
 		return []any{&Draft{e: &Entry{key: memoKey{slotKey: slotKey{pos: args[0].(int64)}}, ok: args[1].(bool), end: args[2].(int64),
 			silent: args[3].(bool), value: args[4], errs: args[5]}}}
-	case "memo.store":
+	case "memo.store", "memo.storeThreshold":
 		d := args[4].(*Draft)
 		d.stored = true
 		e := d.e
@@ -659,6 +665,9 @@ func (m *Model) Call(o *code.Op, args []any) []any {
 		return res
 	}
 	if res, ok := m.callRule(o, args); ok {
+		return res
+	}
+	if res, ok := m.callThr(o, args); ok {
 		return res
 	}
 	if res, ok := m.callFrame(o, args); ok {
