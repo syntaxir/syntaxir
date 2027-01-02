@@ -200,48 +200,41 @@ nodes, the summaries and the chunked lists of the runs: 61.4 MB in place of 59.6
 Settings on closures, and in generated Go 89.0 in place of 87.2 for CSV and
 175.1 in place of 175.0 for Minilang.
 
-Time of one edit with its parse, before and after, in a Document of 100,000 lines,
-with the collector on (`GOGC=100`): 20 rounds of 1,024 edits, each round with
-another layout of the binaries, beside a second copy of the build before as the
-control. They are of the build in which an action still wrote the list out before it
-read it, so its edits allocate more than those above. Times are in microseconds,
-and the interval is that of 95% for the
-change of the mean. The means of the control are within 1.5% of the build before:
+Time of one edit with its parse, before (`3fc2e6097e`) and after (`3fbe33587a`), in a
+Document of 100,000 lines, with the collector on (`GOGC=100`): 20 rounds of 1,024 edits,
+each round with another layout of the binaries, beside a second copy of the build before
+as the control. Times are in microseconds, the medians over the rounds. Each change is the
+median of the ratios within the rounds, with its interval of 95%, so it can differ from the
+ratio of the two times:
 
-| Document | Edits | Parser | Mean | Change | Median | 99th percentile |
-|:--|:--|:--|--:|--:|--:|--:|
-| CSV | same length | generated Go | 907.6 → 26.3 | −97.1% [−97.2, −97.1] | 882.1 → 23.9 | 2,207.0 → 46.3 |
-| CSV | length-changing | generated Go | 1,474.6 → 54.1 | −96.3% [−96.4, −96.2] | 1,200.1 → 53.3 | 4,119.9 → 97.3 |
-| CSV | same length | closures | 1,084.8 → 25.2 | −97.7% [−97.7, −97.7] | 1,066.2 → 24.5 | 1,737.7 → 42.8 |
-| CSV | length-changing | closures | 1,736.7 → 19.2 | −98.9% [−98.9, −98.9] | 1,525.1 → 20.2 | 4,506.7 → 38.3 |
-| Minilang | same length | generated Go | 153.2 → 95.2 | −37.2% [−37.9, −36.0] | 153.3 → 95.9 | 196.0 → 138.0 |
-| Minilang | length-changing | generated Go | 185.2 → 115.5 | −37.4% [−39.2, −36.8] | 162.7 → 85.5 | 345.6 → 255.5 |
-| Minilang | insertions alone | generated Go | 234.1 → 223.1 | −5.0% [−6.6, −2.4] | 227.6 → 214.4 | 357.0 → 325.0 |
-| Minilang | deletions alone | generated Go | 233.3 → 218.4 | −6.2% [−7.7, −2.9] | 228.0 → 212.9 | 352.1 → 304.4 |
-| JSON | same length | generated Go | 1,698.1 → 930.1 | −45.3% [−46.4, −43.7] | 1,635.8 → 876.6 | 2,527.0 → 1,541.5 |
-| JSON | insertions alone | generated Go | 2,539.2 → 2,521.2 | −0.5% [−1.0, +1.6] | 2,456.9 → 2,354.0 | 5,399.7 → 6,279.9 |
-| JSON | deletions alone | generated Go | 2,528.8 → 2,524.4 | −0.1% [−0.9, +2.1] | 2,447.3 → 2,357.3 | 4,994.3 → 6,242.1 |
+| Document | Edits | Parser | Mean | Change | Control | 99th percentile | Change | Control |
+|:--|:--|:--|--:|--:|--:|--:|--:|--:|
+| CSV | same length | generated Go | 917.1 → 25.3 | −97.2% [−97.3, −97.2] | −0.1% [−1.0, +0.6] | 2,278.6 → 44.3 | −98.0% [−98.2, −97.8] | +0.3% [−3.6, +5.4] |
+| CSV | length-changing | generated Go | 1,473.8 → 54.8 | −96.3% [−96.4, −96.2] | −1.0% [−1.5, +0.8] | 4,090.8 → 95.4 | −97.6% [−97.7, −97.6] | −2.0% [−4.3, +5.0] |
+| CSV | same length | closures | 1,086.9 → 25.4 | −97.7% [−97.7, −97.6] | −0.1% [−0.8, +0.4] | 1,707.6 → 43.8 | −97.4% [−97.5, −97.3] | +1.1% [−1.4, +2.5] |
+| CSV | length-changing | closures | 1,717.4 → 19.1 | −98.9% [−98.9, −98.9] | +1.0% [−0.2, +1.6] | 4,183.5 → 38.1 | −99.1% [−99.1, −99.0] | −0.3% [−5.5, +4.6] |
+| Minilang | same length | generated Go | 150.0 → 88.2 | −41.2% [−41.8, −40.6] | −0.1% [−0.8, +1.7] | 194.8 → 129.0 | −33.7% [−36.4, −29.3] | −0.1% [−3.9, +2.2] |
+| Minilang | length-changing | generated Go | 182.8 → 110.9 | −39.3% [−40.4, −39.1] | −1.2% [−1.8, −0.3] | 343.2 → 252.2 | −26.1% [−28.3, −25.2] | −1.3% [−4.8, +1.1] |
+| Minilang | insertions alone | generated Go | 227.9 → 213.7 | −6.6% [−7.3, −6.3] | −0.4% [−2.2, +0.3] | 348.9 → 301.2 | −14.7% [−18.0, −9.1] | −0.5% [−5.9, +4.4] |
+| Minilang | deletions alone | generated Go | 225.8 → 213.7 | −5.3% [−6.2, −4.0] | 0.0% [−1.1, +2.1] | 334.4 → 301.3 | −12.7% [−16.0, −0.8] | +1.2% [−2.3, +5.5] |
+| JSON | same length | generated Go | 1,681.9 → 888.3 | −47.2% [−47.7, −46.7] | +0.3% [−0.9, +1.4] | 2,134.5 → 1,188.7 | −44.7% [−47.0, −43.1] | −0.6% [−3.8, +1.6] |
+| JSON | insertions alone | generated Go | 2,517.7 → 2,453.9 | −3.2% [−3.9, −2.0] | −1.1% [−1.8, +0.7] | 4,245.2 → 4,323.5 | −2.4% [−9.9, +7.6] | +1.9% [−2.4, +6.2] |
+| JSON | deletions alone | generated Go | 2,508.2 → 2,440.0 | −2.6% [−3.7, −0.8] | −0.1% [−1.4, +0.7] | 4,204.0 → 4,450.4 | +1.4% [−4.8, +10.7] | +3.4% [−6.0, +9.3] |
 
-Before, 4.0% of the edits of CSV in generated Go that keep the length took longer than
-1 ms, and 18.6% of those that change it longer than 2 ms; now at most 0.01% do.
+No mean and no 99th percentile is shown to rise. The interval of the control includes zero
+in every row but the mean of the length-changing edits of Minilang, where it is off by 1.2%,
+against a change of 39%.
 
-Insertions alone and deletions alone in JSON are the loss: the mean stays, and the 99th
-percentile rises by 14% [+7, +17] and 29% [+21, +41]. Such an edit allocated 5.35 MB in
-93,454 objects in the timed build in place of 3.82 MB in 46,879, since the action on the
-members makes a shift object for every member and not only for those after the edit, and a
-slice of them all. It is `concat` of a `map` over the members, which reads every one of them.
-Now it reads each member in place and the slice is gone, 4.60 MB in the same number of
-objects. This build was not timed. The live heap is the same, about 720 MB, so the collector
-ran about 8 times in 1,024 edits in place of 6.
+Of the edits in generated Go, at most 1% may take longer than 1 ms if they keep the length
+and longer than 2 ms if they change it. Before, 4.1% of the edits of CSV that keep the length
+and 18.8% of those that change it took longer; now at most 0.01% do in CSV and in Minilang, so
+all six rows of these two meet the target. JSON has none.
 
-The slowest edits are those that a collection overlaps. In four further rounds of each
-kind, which recorded every edit beside the collections, 71 of the 80 slowest edits, ten a
-round, overlapped one, and 60 of 80 before. About 14 edits in 1,024 overlap a collection
-in place of 12, so in both builds the 99th percentile falls among them. With a collection
-target of 400% in place of 100%, two collections remain in 1,024 edits, and 20 of the 80
-slowest edits overlap one. The other edits have a part in the loss: before, only an edit
-near the start of the text moved almost every member, and now every edit allocates as
-much as that one did.
+Insertions alone and deletions alone in JSON gain the least: 3.2% and 2.6% of the mean. Their
+99th percentile changes by −2.4% [−9.9, +7.6] and +1.4% [−4.8, +10.7], so this run shows no
+change there, and it can't exclude one of several percent either way. Such an edit allocates
+more than before, since the action on the members, `concat` of a `map`, reads every one of them
+and makes a shift object for each, and not only for those after the edit.
 
 ### Reads of a List in Chunks
 
