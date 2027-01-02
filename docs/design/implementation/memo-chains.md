@@ -16,13 +16,34 @@ from a defined value under the key comparison. A Document can splice the index o
 In Go, one table serves the engine and the Node and typed parsers of generated Go. A Document keeps several
 entries for each node of its tree, many of them without a value, so an entry takes storage only for what it holds:
 
-- A cell of 24 bytes holds the rule, the binding level, the outcome, the number of edits the entry accounts for, the
-  end, the examined end and the farthest failure as distances from the position, and one expectation. A cell and the
-  links of a chain name records by number and hold no pointer, so the garbage collector scans neither them nor the slots.
-- An entry with a value takes one more slot, of the size of a value.
+- A cell of 16 bytes holds all of an entry that most entries need. A cell and the links of a chain name records by number
+  and hold no pointer, so the garbage collector scans neither them nor the slots.
+- A value has the place of its cell, in a block of 64 values beside the block of 64 cells. Cells of entries without a
+  value are in blocks that have none. So no cell names a value or says that it has one.
 - What does not fit goes to an extension of 48 bytes: the variables of the key and the hash of such a key, the shift of a value
-  that edits moved, long distances, large expectation numbers. The errors recovered in the call and a set of several
-  expectations go to a part of 32 bytes behind it.
+  that edits moved, long distances, large expectation numbers, a present set beside an expectation. The errors recovered
+  in the call and a set of several expectations go to a part of 32 bytes behind it.
+
+The two words of a cell:
+
+| Bits | Field | Reason for the width |
+|--:|:--|:--|
+| 35 | the next entry of the chain | 2^35 cells take 512 GiB |
+| 29 | the rule (20), the binding level (8), whether tokens may be missing (1) | the whole key of a rule without variables; a wider one goes to the rare part |
+| 7 | the outcome, silent, pinned, whether the unit before was examined, whether a seed was read, whether the examined input is not recorded, whether there is an extension | one for each |
+| 17 | the edits that the entry accounts for | a Document drops its history at 65,536 |
+| 16 | the expectation: none, one of 2^15 numbers less a few, or a present set below 4,096 | one expectation is the most that nearly all entries have; a quarter of the codes, which only messages with numbers above 2^14 would use, serve the other forms |
+| 12 | the distance to the examined end | 4,095 |
+| 6 | how far before the examined end the match ends | 63; the two gaps are small because a call looks a little past its match |
+| 6 | how far before the examined end the farthest failure lies | 63, as above |
+
+The last four take 40 bits. An extension holds these fields in full and takes the 40 bits for its number (35) and the form of
+its expectations. A call that looked 64 characters or more past its match, or failed that far before the end of
+what it looked at, has no room for an expectation in its cell: if it has neither a recorded one nor a present set,
+the 12 bits of a present set hold the high bits of the two gaps instead. Then every gap fits that the examined end
+allows. A parse records expectations only when its caller asks for them, so a call in any other parse needs an
+extension for its distances only when it examined 4,096 characters or more. The code of the expectation tells the two
+readings apart without a branch.
 
 Because the distances count from the position, an edit that moves an entry changes none of them.
 

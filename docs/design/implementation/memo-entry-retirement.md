@@ -75,8 +75,8 @@ belongs there. A Document of generated Go has one memo, of nodes, which `Parse` 
 
 Outside these two cases the storage still rises while edits reach new places, ever more slowly, until the edit that finds a
 full log drops the history. In a CSV text of 10,000 lines it went from 17 MB to 22 MB in the first 16,384 edits and to
-26 MB in 65,000. An entry takes a record of 24 bytes when an edit first moves it and keeps the record when it is
-reused, so there is at most one for each entry, and the values that parses build at new places come beside the chunks
+26 MB in 65,000. An entry whose value an edit moves takes an extension of 48 bytes until the value
+is brought to its place, so there is at most one for each entry, and the values that parses build at new places come beside the chunks
 of the first parse, which stay while any value in them is in use.
 
 The price is one allocation for each value that a parse after an edit builds. Such a parse builds the values at the place
