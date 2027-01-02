@@ -166,6 +166,8 @@ console.log(seen.join(","));`
 		{"the default listener limit", `import { EventEmitter } from "node:events"; EventEmitter.defaultMaxListeners = 3;`, "events.defaultMaxListeners"},
 		{"a patched stream method", `import { Readable } from "node:stream"; (Readable.prototype as any).pipe = () => null;`, "Readable"},
 		{"a patched buffer method", `import { Buffer as B } from "node:buffer"; (B as any).alloc = () => null;`, "alloc"},
+		{"a flag of V8", `const v8 = await import("node:v8" as string); v8.setFlagsFromString("--no-opt");`, "V8 flags set"},
+		{"an inspector session", `const inspector = await import("node:inspector" as string); new inspector.Session().connect();`, "inspector sessions"},
 		{"a replaced prototype", `Object.setPrototypeOf(Map.prototype, { x: 1 });`, "Map.prototype"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

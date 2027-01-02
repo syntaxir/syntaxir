@@ -1,11 +1,25 @@
 package print
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/tooltest"
 )
+
+// runStreamPruneLib runs the checks of the prunes as runStreamLib runs its checks, in a node process of their own and not
+// in the pool: what node counts needs V8 without its optimizing compilers, whose code leaves out the calls that it
+// inlines from a moment that differs between runs, and that and the coverage hold for the whole process.
+func runStreamPruneLib(t *testing.T, node string, mutate func(string) string) (string, bool) {
+	t.Helper()
+	path := writeStreamLib(t, streamPruneLibTest, mutate)
+	cmd := childexec.Command(node, "--no-opt", "--no-maglev", "--disable-warning=ExperimentalWarning", filepath.Base(path))
+	cmd.Dir = filepath.Dir(path)
+	out, err := cmd.CombinedOutput()
+	return string(out), err != nil
+}
 
 // TestStreamPrune checks the prunes of a TypeScript stream: a prune counts what a walk over every holder of a
 // key, a list of errors or an error counts, and all prunes take steps for the input committed and what they drop,
@@ -13,7 +27,7 @@ import (
 // node counts them, so that a walk which returns no steps fails too.
 func TestStreamPrune(t *testing.T) {
 	node := tooltest.RequireNode(t)
-	if out, failed := runStreamLib(t, node, streamPruneLibTest, nil); failed {
+	if out, failed := runStreamPruneLib(t, node, nil); failed {
 		t.Fatalf("node:\n%s", out)
 	}
 }
@@ -43,7 +57,7 @@ func TestStreamPruneMutants(t *testing.T) {
 	} {
 		t.Run(m.name, func(t *testing.T) {
 			t.Parallel()
-			out, failed := runStreamLib(t, node, streamPruneLibTest, func(s string) string { return strings.Replace(s, m.old, m.new, 1) })
+			out, failed := runStreamPruneLib(t, node, func(s string) string { return strings.Replace(s, m.old, m.new, 1) })
 			if !failed || !strings.Contains(out, m.want) {
 				t.Fatalf("the mutant does not fail the check %q:\n%s", m.want, out)
 			}
@@ -53,10 +67,7 @@ func TestStreamPruneMutants(t *testing.T) {
 
 const streamPruneLibTest = `
 // The counts of what runs start before the first function of the library is compiled, as V8 counts the blocks of
-// functions compiled after that only, and without its optimizing compilers, whose code leaves out the calls that it
-// inlines from a moment that differs between runs.
-const v8 = await import("node:v8" as string);
-for (const flag of ["--no-opt", "--no-maglev"]) v8.setFlagsFromString(flag);
+// functions compiled after that only.
 const inspector = await import("node:inspector" as string);
 const session = new inspector.Session();
 session.connect();

@@ -19,6 +19,14 @@ func runStreamMemoryLib(t *testing.T, node string, mutate func(string) string) (
 // runStreamLib runs the checks script, which streamLibHelpers precedes, as runStreamMemoryLib does.
 func runStreamLib(t *testing.T, node, script string, mutate func(string) string) (string, bool) {
 	t.Helper()
+	path := writeStreamLib(t, script, mutate)
+	out, err := tooltest.NodeCombinedOutput(t, node, filepath.Dir(path), filepath.Base(path))
+	return string(out), err != nil
+}
+
+// writeStreamLib writes the module that runStreamLib runs and returns its path.
+func writeStreamLib(t *testing.T, script string, mutate func(string) string) string {
+	t.Helper()
 	source, err := os.ReadFile(filepath.Join(libDir, tsLibFileName))
 	if err != nil {
 		t.Fatal(err)
@@ -43,8 +51,7 @@ func runStreamLib(t *testing.T, node, script string, mutate func(string) string)
 	if err := os.WriteFile(path, []byte(lib+streamLibHelpers+script+streamLibEnd), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, err := tooltest.NodeCombinedOutput(t, node, filepath.Dir(path), filepath.Base(path))
-	return string(out), err != nil
+	return path
 }
 
 // TestStreamMemoryHeld checks that the memory count of a TypeScript stream returns no storage that the

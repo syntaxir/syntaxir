@@ -11,6 +11,9 @@ import osModule from "node:os";
 import eventsModule from "node:events";
 import streamModule from "node:stream";
 import bufferModule from "node:buffer";
+import v8Module from "node:v8";
+import inspectorModule from "node:inspector";
+import { syncBuiltinESMExports } from "node:module";
 import { createHook } from "node:async_hooks";
 
 const realArgv0 = process.argv[0];
@@ -91,12 +94,31 @@ const unhandled = (e) => {
 processOn("uncaughtException", unhandled);
 processOn("unhandledRejection", unhandled);
 
+// What changes the engine for every later script, and which no object shows: a flag of V8 (--no-opt makes the code of
+// the process several times slower) and a session of the inspector (coverage and the profiler). Both are counted where
+// a script asks for them, as V8 tells neither. A flag that a script sets back counts too.
+const v8Flags = [];
+let inspectorSessions = 0;
+const setFlags = v8Module.setFlagsFromString;
+v8Module.setFlagsFromString = (flags) => {
+  push(v8Flags, StringOf(flags));
+  setFlags(flags);
+};
+const apply = Reflect.apply;
+const sessionPrototype = inspectorModule.Session.prototype;
+const connect = sessionPrototype.connect;
+sessionPrototype.connect = function () {
+  inspectorSessions++;
+  return apply(connect, this, arguments);
+};
+syncBuiltinESMExports();
+
 // The state that a script could leave to the next one: everything that can be reached from the global
 // object, the modules fs, path, util, os, events, stream and buffer, process and the intrinsics that no global names (the iterator
 // and generator prototypes), through own properties and prototypes, with what each property holds (a
 // primitive by value, anything else by identity, an accessor by the identity of its functions), the
 // prototype and extensibility of each object, the values of process that are read through accessors, the
-// environment and the listeners of process. The worker compares it with the state at its start after every
+// environment, the listeners of process, the flags of V8 and the sessions of the inspector. The worker compares it with the state at its start after every
 // job; a difference fails that job, and the worker is replaced. Getters are never called.
 const ids = new WeakMapOf();
 let nextId = 1;
@@ -137,6 +159,8 @@ const processState = (lines) => {
   // The default of every emitter is held in an accessor of the module.
   push(lines, ["events.defaultMaxListeners", StringOf(eventsModule.defaultMaxListeners)]);
   push(lines, ["events.captureRejections", StringOf(eventsModule.captureRejections)]);
+  push(lines, ["V8 flags set", join(v8Flags, " ")]);
+  push(lines, ["inspector sessions", StringOf(inspectorSessions)]);
   const mask = umask(0);
   umask(mask);
   push(lines, ["process.umask", StringOf(mask)]);

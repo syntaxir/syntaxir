@@ -67,8 +67,8 @@ type NodeResult struct {
 // own output and exit code; one that throws or exits fails alone, and one that hangs is killed with its
 // worker, which the pool replaces, without affecting the scripts that run in the other workers. A
 // script must import only from its own directory and the built-in modules, must not read its standard
-// input, and must not depend on the process (argv, the heap, timing): tests that measure the process run
-// node themselves.
+// input, and must not depend on the process (argv, the heap, timing, coverage) or set flags of V8: tests that
+// measure the process run node themselves.
 //
 // A script is finished when what it started is: like node, the pool lets the timers and requests that
 // the script left run, up to NodeDrainTimeout, and their output, throws and exits belong to the script. A
@@ -77,16 +77,17 @@ type NodeResult struct {
 // that stops it (the output written after the call is dropped), else process.exitCode, else 1 for a throw
 // or a rejection that nothing handled, else 0.
 //
-// A script must leave the worker as it found it. After every script the worker compares everything that
-// is reachable from the global object, from process and from the modules fs, path, util, os, events, stream and buffer, and the
-// iterator and generator prototypes, through own properties and prototypes (the value or the identity
-// that every property holds, the functions of accessors, the prototype and the extensibility of every
-// object), the title, umask, exit code and listeners of process, the default listener limit of events, and its environment, with their state at the
-// start of the worker; a difference fails the script with an error that lists it, and the worker is
-// replaced, so a script that pollutes a global, or a mutant of the library that does, cannot change what
-// another script sees. The worker takes the built-ins that it uses for this before it runs a script, so
-// a script that replaces them (console.log, Array.prototype.push, JSON.stringify) is detected and does
-// not blind the check.
+// A script must leave the worker as it found it. After every script the worker compares everything that is
+// reachable from the global object, from process and from the modules fs, path, util, os, events, stream
+// and buffer, and the iterator and generator prototypes, through own properties and prototypes (the value
+// or the identity that every property holds, the functions of accessors, the prototype and the
+// extensibility of every object), the title, umask, exit code and listeners of process, the default
+// listener limit of events, its environment, the flags of V8 that scripts set and the inspector sessions
+// that they open, with their state at the start of the worker; a difference fails the script with an error
+// that lists it, and the worker is replaced, so a script that pollutes a global, or a mutant of the library
+// that does, cannot change what another script sees. The worker takes the built-ins that it uses for this
+// before it runs a script, so a script that replaces them (console.log, Array.prototype.push,
+// JSON.stringify) is detected and does not blind the check.
 //
 // What still differs from `node script`: the standard output and the error output are collected
 // separately, so NodeCombinedOutput gives the output followed by the error output instead of the two
