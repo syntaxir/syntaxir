@@ -1053,6 +1053,10 @@ func (np *fastNodePrinter) target() *Target {
 			return fmt.Sprintf("if pos < len(src) && src[pos] < 0x80 {\n%[1]s, %[2]s, %[3]s = rune(src[pos]), 1, true\n} else {\n%[1]s, %[2]s, %[3]s = p.%[4]s(pos)\n}", dst[0], dst[1], dst[2], peek), true
 		case c.Callee == prim.OpAppend:
 			return np.exact.appendText(c, args), true
+		case c.Callee == prim.OpSkippedCalls && np.skipsMemoized(c.Imm.(prim.SkippedCalls)):
+			// As in the other fast tiers, not by the exact tier's SkipCall, which stores the placeholder of an
+			// expectation.
+			return np.host(np.fastSkipped(c.Imm.(prim.SkippedCalls)), false), true
 		case c.Callee == prim.OpRunWalked:
 			return fmt.Sprintf("if pos-%[1]s >= RunHotSpan {\np.Pos = pos\np.RunWalked(%[2]d, %[1]s)\n}", args[0], c.Imm.(prim.Site)), true
 		case fastHostMoves[c.Callee]:

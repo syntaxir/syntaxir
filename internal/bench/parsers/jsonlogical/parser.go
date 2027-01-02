@@ -1781,7 +1781,10 @@ L8:
 L7:
 	if !(pos < len(src) && src[pos] == 34) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[7], 7)
+		p.Units++
+		if !p.FastFirst(pos, 2) {
+			p.FastSkip(rules[7], pos, nil)
+		}
 		goto L10
 	}
 	if v12, pos, adj, ok = fastN7(p, pos, adj); !ok {

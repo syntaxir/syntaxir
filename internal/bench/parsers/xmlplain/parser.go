@@ -7832,7 +7832,9 @@ func fastN2(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
 	x1, x1a = pos, adj
 	if !(pos < len(src) && src[pos] == 60) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[11], 6)
+		if !p.FastFirst(pos, 2) {
+			p.FastSkip(rules[11], pos, nil)
+		}
 		goto L4
 	}
 	if v6, pos, adj, ok = fastN11(p, pos, adj); !ok {
@@ -7845,7 +7847,9 @@ L5:
 L4:
 	if !(pos < len(src) && src[pos] == 60) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[13], 7)
+		if !p.FastFirst(pos, 3) {
+			p.FastSkip(rules[13], pos, nil)
+		}
 		goto L7
 	}
 	if v9, pos, adj, ok = fastN13(p, pos, adj); !ok {
@@ -8997,7 +9001,9 @@ L13:
 L12:
 	if !(pos < len(src) && src[pos] == 60) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[13], 7)
+		if !p.FastFirst(pos, 3) {
+			p.FastSkip(rules[13], pos, nil)
+		}
 		goto L15
 	}
 	if v17, pos, adj, ok = fastN13(p, pos, adj); !ok {
@@ -9010,7 +9016,9 @@ L16:
 L15:
 	if !(pos < len(src) && src[pos] == 60) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[11], 6)
+		if !p.FastFirst(pos, 2) {
+			p.FastSkip(rules[11], pos, nil)
+		}
 		goto L18
 	}
 	if v20, pos, adj, ok = fastN11(p, pos, adj); !ok {
@@ -9101,7 +9109,9 @@ func fastNBody19(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
 	x1, x1a = pos, adj
 	if !(pos < len(src) && src[pos] == 83) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[20], 37)
+		if !p.FastFirst(pos, 5) {
+			p.FastSkip(rules[20], pos, nil)
+		}
 		goto L4
 	}
 	if v6, pos, adj, ok = fastN20(p, pos, adj); !ok {
@@ -9645,7 +9655,9 @@ L11:
 L10:
 	if !(pos < len(src) && src[pos] == 40) && p.Depth+1 <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[33], 45)
+		if !p.FastFirst(pos, 8) {
+			p.FastSkip(rules[33], pos, nil)
+		}
 		goto L13
 	}
 	if v15, pos, adj, ok = fastN33(p, pos, adj); !ok {
@@ -9658,7 +9670,9 @@ L14:
 L13:
 	if !(pos < len(src) && src[pos] == 40) && p.Depth+1 <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[34], 45)
+		if !p.FastFirst(pos, 9) {
+			p.FastSkip(rules[34], pos, nil)
+		}
 		goto L16
 	}
 	if v18, pos, adj, ok = fastN34(p, pos, adj); !ok {
@@ -10199,7 +10213,9 @@ L7:
 L6:
 	if !(pos < len(src) && src[pos] == 40) && p.Depth+1 <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[33], 45)
+		if !p.FastFirst(pos, 8) {
+			p.FastSkip(rules[33], pos, nil)
+		}
 		goto L9
 	}
 	if v11, pos, adj, ok = fastN33(p, pos, adj); !ok {
@@ -10212,7 +10228,9 @@ L10:
 L9:
 	if !(pos < len(src) && src[pos] == 40) && p.Depth+1 <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[34], 45)
+		if !p.FastFirst(pos, 9) {
+			p.FastSkip(rules[34], pos, nil)
+		}
 		goto L12
 	}
 	if v14, pos, adj, ok = fastN34(p, pos, adj); !ok {
@@ -11377,7 +11395,9 @@ func fastN53(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
 	x1, x1a = pos, adj
 	if !(pos < len(src) && src[pos] == 83) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[20], 37)
+		if !p.FastFirst(pos, 5) {
+			p.FastSkip(rules[20], pos, nil)
+		}
 		goto L4
 	}
 	if v6, pos, adj, ok = fastN20(p, pos, adj); !ok {
@@ -12024,7 +12044,9 @@ L2:
 	x4, x4a = pos, adj
 	if !(pos < len(src) && src[pos] == 60) && p.Depth+1 <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[55], 69)
+		if !p.FastFirst(pos, 12) {
+			p.FastSkip(rules[55], pos, nil)
+		}
 		goto L7
 	}
 	if v9, pos, adj, ok = fastN55(p, pos, adj); !ok {
@@ -12044,7 +12066,9 @@ L10:
 	pos, adj = x4, x4a
 	if !(pos < len(src) && src[pos] == 60) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[11], 6)
+		if !p.FastFirst(pos, 2) {
+			p.FastSkip(rules[11], pos, nil)
+		}
 		goto L12
 	}
 	if v14, pos, adj, ok = fastN11(p, pos, adj); !ok {
@@ -12068,7 +12092,9 @@ L16:
 L15:
 	if !(pos < len(src) && src[pos] == 60) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[13], 7)
+		if !p.FastFirst(pos, 3) {
+			p.FastSkip(rules[13], pos, nil)
+		}
 		goto L18
 	}
 	if v20, pos, adj, ok = fastN13(p, pos, adj); !ok {

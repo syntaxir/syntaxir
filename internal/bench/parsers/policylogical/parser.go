@@ -689,7 +689,10 @@ func fastN1(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
 	x1, x1a = pos, adj
 	if !(pos < len(src) && src[pos] == 97) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[3], 5)
+		p.Units++
+		if !p.FastFirst(pos, 0) {
+			p.FastSkip(rules[3], pos, nil)
+		}
 		goto L4
 	}
 	x6, x6a = pos, adj
@@ -753,7 +756,10 @@ func fastN2(p *rt.Parser, pos, adj int) (*rt.StoredNode, int, int, bool) {
 	x1, x1a = pos, adj
 	if !(pos < len(src) && src[pos] == 97) && p.Depth <= p.MaxDepth {
 		p.Pos = pos
-		p.SkipCall(rules[3], 5)
+		p.Units++
+		if !p.FastFirst(pos, 0) {
+			p.FastSkip(rules[3], pos, nil)
+		}
 		goto L4
 	}
 	x6, x6a = pos, adj

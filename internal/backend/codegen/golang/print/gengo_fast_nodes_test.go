@@ -214,7 +214,9 @@ var (
 )
 
 // checkFastNodesText checks that the captures of the fast tier in code are locals of its functions, which use no
-// capture frame, and that no function literal but the expression of a predicate is in them.
+// capture frame, that no function literal but the expression of a predicate is in them, and that they make the memo
+// effects of skipped calls without the exact tier's SkipCall and SkipCalls, which store the placeholder of an
+// expectation.
 func checkFastNodesText(t *testing.T, name, code string) {
 	t.Helper()
 	fns := fastNodesFunc.FindAllString(code, -1)
@@ -223,6 +225,9 @@ func checkFastNodesText(t *testing.T, name, code string) {
 	}
 	for _, fn := range fns {
 		head, _, _ := strings.Cut(fn, "\n")
+		if strings.Contains(fn, "p.SkipCall") {
+			t.Errorf("%s: %s makes a skipped call as the exact tier does", name, head)
+		}
 		if use := fastNodesFrames.FindString(fn); use != "" {
 			t.Errorf("%s: %s uses a capture frame: %s", name, head, use)
 		}
