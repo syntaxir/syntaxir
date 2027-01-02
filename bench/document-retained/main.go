@@ -1,6 +1,8 @@
 // Command document-retained measures the heap that a parsed Document keeps against the heap of the
 // tree that Parse returns for the same text: the Document memory of an editor, which holds the text,
-// its tables and the memo entries besides the tree, over the tree alone.
+// its tables and the memo entries besides the tree, over the tree alone. With -edits N it measures the
+// Document after N edits, each followed by a parse: an edit replaces a digit by another, at places spread
+// over the text.
 //
 // It builds one of the two, -what tree or -what document, for a subject of -lines lines, and prints
 // the heap that it keeps as JSON: the live heap after collections that empty every sync.Pool (LiveHeap of
@@ -80,6 +82,7 @@ type result struct {
 	Subject         string `json:"subject"`
 	What            string `json:"what"`
 	Lines           int    `json:"lines"`
+	Edits           int    `json:"edits"`
 	InputBytes      int    `json:"input_bytes"`
 	RetainedBytes   int64  `json:"retained_bytes"`
 	RetainedObjects int64  `json:"retained_objects"`
@@ -89,17 +92,32 @@ func run() error {
 	name := flag.String("subject", "settings", "settings, csv or minilang")
 	what := flag.String("what", "document", "tree (the result of Parse) or document (a Document and the tree of its Parse)")
 	lines := flag.Int("lines", 100000, "lines of the text")
+	edits := flag.Int("edits", 0, "edits of the document, each followed by a parse")
 	flag.Parse()
-	r, err := measure(*name, *what, *lines)
+	r, err := measure(*name, *what, *lines, *edits)
 	if err != nil {
 		return err
 	}
 	return json.NewEncoder(os.Stdout).Encode(r)
 }
 
-// measure builds the tree or the Document of a subject's text of lines lines and returns the heap
-// that it keeps (allocs.LiveHeap), beyond the heap before it, which holds the text.
-func measure(name, what string, lines int) (result, error) {
+// digits returns the positions of the digits of text, in code points.
+func digits(text string) []int {
+	var at []int
+	n := 0
+	for _, c := range text {
+		if '0' <= c && c <= '9' {
+			at = append(at, n)
+		}
+		n++
+	}
+	return at
+}
+
+// measure builds the tree or the Document of a subject's text of lines lines, and edits the Document
+// edits times with a parse after each, and returns the heap that it keeps (allocs.LiveHeap), beyond the
+// heap before it, which holds the text.
+func measure(name, what string, lines, edits int) (result, error) {
 	all, err := subjects()
 	if err != nil {
 		return result{}, err
@@ -114,7 +132,14 @@ func measure(name, what string, lines int) (result, error) {
 	if lines < 1 {
 		return result{}, fmt.Errorf("-lines must be positive")
 	}
+	if edits < 0 || edits > 0 && what != "document" {
+		return result{}, fmt.Errorf("-edits must not be negative, and needs -what document")
+	}
 	text := s.input(lines)
+	places := digits(text)
+	if edits > len(places) {
+		return result{}, fmt.Errorf("the text has %d digits to edit, want %d", len(places), edits)
+	}
 	before := allocs.LiveHeap()
 	var keep []any
 	if what == "tree" {
@@ -132,12 +157,22 @@ func measure(name, what string, lines int) (result, error) {
 		if err != nil {
 			return result{}, err
 		}
+		for i := range edits {
+			at := places[i*len(places)/edits]
+			if err := doc.Edit(at, at+1, string(rune('1'+i%9))); err != nil {
+				return result{}, err
+			}
+			if t, err = doc.Parse(); err != nil {
+				return result{}, err
+			}
+		}
 		keep = []any{doc, t}
 	}
 	after := allocs.LiveHeap()
+	runtime.KeepAlive(places)
 	runtime.KeepAlive(keep)
 	runtime.KeepAlive(text)
-	return result{Subject: name, What: what, Lines: lines, InputBytes: len(text),
+	return result{Subject: name, What: what, Lines: lines, Edits: edits, InputBytes: len(text),
 		RetainedBytes:   int64(after.HeapAlloc) - int64(before.HeapAlloc),
 		RetainedObjects: int64(after.HeapObjects) - int64(before.HeapObjects)}, nil
 }
