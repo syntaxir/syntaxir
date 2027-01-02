@@ -24,6 +24,7 @@ var Files = []string{
 	"context_grow.go",
 	"context_table.go",
 	"core.go",
+	"entry_slots.go",
 	"expected.go",
 	"memo_first.go",
 	"memo_slots.go",
@@ -37,6 +38,7 @@ var Files = []string{
 	"skip_records.go",
 	"skip_vals.go",
 	"skip_walks.go",
+	"start_table.go",
 	"trace_record.go",
 	"value_spend.go",
 }

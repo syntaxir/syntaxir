@@ -31,6 +31,8 @@ type trule struct {
 	cyclic bool
 	body   func(m *machine) (any, bool)
 	runs   int // the evaluations of the body
+	// threshold tells whether the parse keeps threshold entries of the rule (rule.threshold).
+	threshold bool
 }
 
 // action expression is an action expression of the model: what it evaluates to and what it leaves on the machine.
@@ -56,6 +58,9 @@ type machine struct {
 	saved []record
 	// lastKept is the set that exp.copy made last.
 	lastKept []string
+	// shareAll makes exp.isolateFrom share every record, also one at its position or later: a broken
+	// model, which the tests of the threshold call must detect.
+	shareAll bool
 	// exps holds the expectations of each entry (memo.setExpected). What a draft records is held for the
 	// entry that it becomes (ref.Draft.Entry).
 	exps                   map[*ref.Entry]record
@@ -84,6 +89,13 @@ type machine struct {
 	// takes tells whether the memo takes an entry without a draft (memo.put); puts counts those it was offered.
 	takes bool
 	puts  int
+	// The threshold policy: the first position at which the evaluation in progress is long and whether
+	// it is, the positions that the start table marks, and the counts of the keys counted (units.key)
+	// and of the lookups made (memo.lookup).
+	thrLimit      int64
+	thrLong       bool
+	marked        map[int64]bool
+	keys, lookups int
 }
 
 // ctxModel scripts the context of the calls: the seed that ctx.enter returns, whether the call is
@@ -153,12 +165,17 @@ func newMachine() *machine {
 
 func (m *machine) UseRegisters(regs map[string]any) { m.regs = regs }
 
-func (m *machine) pos() int64         { return m.regs[exec.Pos].(int64) }
-func (m *machine) setPos(p int64)     { m.regs[exec.Pos] = p }
-func (m *machine) silent() bool       { return m.regs[exec.Silent].(int64) > 0 }
-func (m *machine) recover(e string)   { m.rec = append(m.rec, e) }
-func (m *machine) expect(e string)    { m.merge(m.pos(), []string{e}) }
-func (m *machine) advance(n int64)    { m.setPos(m.pos() + n) }
+func (m *machine) pos() int64       { return m.regs[exec.Pos].(int64) }
+func (m *machine) setPos(p int64)   { m.regs[exec.Pos] = p }
+func (m *machine) silent() bool     { return m.regs[exec.Silent].(int64) > 0 }
+func (m *machine) recover(e string) { m.rec = append(m.rec, e) }
+func (m *machine) expect(e string)  { m.merge(m.pos(), []string{e}) }
+func (m *machine) advance(n int64)  { m.setPos(m.pos() + n) }
+
+// reach records that a repetition of the body of a threshold rule stopped at the position after an
+// iteration (thr.reach).
+func (m *machine) reach() { m.Call(&code.Op{Name: "thr.reach"}, []any{int64(1)}) }
+
 func (m *machine) record() []string   { return slices.Clone(m.rec) }
 func (m *machine) farthest() int64    { return m.cur.far }
 func (m *machine) expected() []string { return m.cur.exps }
@@ -253,6 +270,31 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		return nil
 	case "units.key":
 		// The rules of the model read no variable: their keys count nothing.
+		m.keys++
+		return nil
+	case "rule.threshold":
+		return []any{args[0].(*trule).threshold}
+	case "thr.enter":
+		m.thrLimit, m.thrLong = args[1].(int64)+ref.ThresholdUnits, false
+		return nil
+	case "thr.reach":
+		if args[0].(int64) > 0 && m.pos() >= m.thrLimit {
+			m.thrLong = true
+		}
+		return nil
+	case "thr.long":
+		return []any{m.thrLong}
+	case "thr.marked":
+		return []any{m.marked[args[0].(int64)]}
+	case "thr.mark":
+		if m.marked == nil {
+			m.marked = map[int64]bool{}
+		}
+		m.marked[args[0].(int64)] = true
+		return nil
+	case "call.saveThreshold":
+		st := args[0].(*parseState)
+		st.start, st.min, st.rec, st.mark, st.saved = args[1], args[2], args[3], args[4], true
 		return nil
 	case "rule.cyclic":
 		return []any{args[0].(*trule).cyclic}
@@ -316,6 +358,21 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		m.saved = append(m.saved, m.cur)
 		m.cur = record{far: args[0].(int64)}
 		return []any{len(m.saved)}
+	case "exp.isolateFrom":
+		if pos := args[0].(int64); m.cur.far < pos || m.shareAll {
+			// A mark that shares the record: its position, as a negative number.
+			return []any{int(-pos - 1)}
+		}
+		return m.Call(&code.Op{Name: "exp.isolate"}, args)
+	case "exp.unisolateFrom":
+		mk := args[0].(int)
+		if mk >= 0 {
+			return m.Call(&code.Op{Name: "exp.unisolate"}, args)
+		}
+		if pos := int64(-mk - 1); m.cur.far < pos {
+			return []any{pos, []string(nil)}
+		}
+		return []any{m.cur.far, m.cur.exps}
 	case "exp.unisolate":
 		if args[0].(int) != len(m.saved) {
 			panic("exp.unisolate of a record that is not the last set aside")
@@ -553,8 +610,11 @@ func (m *machine) Call(o *code.Op, args []any) []any {
 		m.rec = append(m.rec[:g.rec], g.best.errs...)
 		return []any{g.best}
 	}
+	if o.Name == "memo.lookup" {
+		m.lookups++
+	}
 	res := m.Model.Call(o, args)
-	if o.Name == "memo.store" {
+	if o.Name == "memo.store" || o.Name == "memo.storeThreshold" {
 		m.last = args[4].(*ref.Draft).Entry()
 		// The record of the entry the store replaced goes with it: the model no longer allows it to be
 		// read.
@@ -592,6 +652,25 @@ var callForms = []struct {
 // forEachCall runs test for each of callForms with its specialization.
 func forEachCall(t *testing.T, test func(t *testing.T, mod *code.Module, f *code.Func)) {
 	for _, c := range callForms {
+		t.Run(c.name, func(t *testing.T) {
+			mod := Build()
+			test(t, mod, composition(t, mod, c.fn, c.on...))
+		})
+	}
+}
+
+// thresholdForms are the calls of callForms of a rule that may be a threshold rule.
+var thresholdForms = []struct {
+	name, fn string
+	on       []string
+}{
+	{"call", "thresholdCall", []string{exec.Budget}},
+	{"engine", "engineThresholdCall", []string{exec.Document, exec.Missing, exec.Budget}},
+}
+
+// forEachThresholdCall runs test for each of thresholdForms with its specialization.
+func forEachThresholdCall(t *testing.T, test func(t *testing.T, mod *code.Module, f *code.Func)) {
+	for _, c := range thresholdForms {
 		t.Run(c.name, func(t *testing.T) {
 			mod := Build()
 			test(t, mod, composition(t, mod, c.fn, c.on...))

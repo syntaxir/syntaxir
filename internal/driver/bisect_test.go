@@ -282,10 +282,11 @@ func firstDiff(a, b string) string {
 
 // The setting empty-scopes is decided per scope without slots that opens a frame, labeled by the rule
 // and the part of the rule: the rule's own scope where its calls go through the call protocol (the
-// leader L; the plain rules are no sites), the lines of an Operators Rule, operand lines first (the
-// second operand has a capture, so it is no site), and a repetition with a scope of its own, which
-// a recognizer's element has without slots since it builds no values. Each is asked once, in the
-// order the build meets them.
+// leader L and the threshold rules e and r, whose entries a call looks up and stores; main, a plain
+// rule, is no site, and the scope of r has a slot where it builds values), the lines of an Operators
+// Rule, operand lines first (the second operand has a capture, so it is no site), and a repetition with
+// a scope of its own, which a recognizer's element has without slots since it builds no values. Each is
+// asked once, in the order the build meets them.
 func TestEmptyScopesDecisions(t *testing.T) {
 	t.Parallel()
 	src := "@start\nrule main = L e r !.\nrule L = L \"l\" / \"l\"\nrule e = #operators {\n    operand \"a\"\n    operand d:[0-9]+ => $d\n    level { infix left \"+\" }\n}\nrule r = xs:(x:\"q\" y:\"w\")* => len($xs)\n"
@@ -306,7 +307,7 @@ func TestEmptyScopesDecisions(t *testing.T) {
 			got = append(got, f[4])
 		}
 	}
-	want := []string{"[rules/L]", "[rules/e/line1]", "[rules/e/line3]", "[recRules/L]", "[recRules/e/line1]", "[recRules/e/line2]", "[recRules/e/line3]", "[recRules/r/repeat1]"}
+	want := []string{"[rules/L]", "[rules/e/line1]", "[rules/e/line3]", "[rules/e]", "[recRules/L]", "[recRules/e/line1]", "[recRules/e/line2]", "[recRules/e/line3]", "[recRules/e]", "[recRules/r/repeat1]", "[recRules/r]"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("the empty-scopes decisions are\n%v\nwant\n%v\nlog:\n%s", got, want, log)
 	}

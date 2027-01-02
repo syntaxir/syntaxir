@@ -18,11 +18,12 @@ import (
 // The engine's positions are its offsets: its input is a window of units of the parse (Input.Bs or
 // Input.In), so a position below the base needs no conversion, and the texts of nodes are copies
 // (Input.Text) that reference no dropped input. The watermark drops the input below the unit before
-// the commit point, and, once a window of input has been committed since it last did, the memo
-// entries, records and slot marks below the commit point, as a stream prunes them. What a position
-// below it still needs, the anchors keep: their line and column, the units that the later
-// alternatives of a choice read, and the memo entries at their positions. Every other access below it
-// ends the parse with the error of invalid bytecode (the run-time floor).
+// the commit point, with its bits of the start table, and, once a window of input has been committed
+// since it last did, the memo entries, records and slot marks below the commit point, as a stream
+// prunes them. What a position below it still needs, the anchors keep: their line and column, the
+// units that the later alternatives of a choice read, and the memo entries and the bit of the start
+// table at their positions. Every other access below it ends the parse with the error of invalid
+// bytecode (the run-time floor).
 
 // Anchor is an anchor of a reader parse: the start of an expression on a committed path, which a
 // commit point keeps, with the units after it that the later alternatives of a choice read before
@@ -31,7 +32,11 @@ type Anchor struct {
 	Pos, Keep int
 	// passed reports that the watermark has passed Pos, which then lies below the floor of the
 	// input; Line and Col are the line and column of Pos, recorded when it did.
-	passed    bool
+	passed bool
+	// marked is the bit of the start table at Pos (threshold.go) once the watermark has passed it: the
+	// one that the table held then, set by a store there since. Only the first anchor at a position
+	// answers it (anchorAt).
+	marked    bool
 	Line, Col int
 	// bs and rs are the units of the input from Pos that the anchor keeps (bs in bytes, rs in code
 	// points), copied as the watermark passes them, up to Pos+Keep.
@@ -115,6 +120,7 @@ const (
 	CommitDropBefore = 1 + iota
 	CommitDropKept
 	CommitDropAnchorMemo
+	CommitDropAnchorMark
 )
 
 // PoisonUnit is the unit that Tuning.PoisonDropped writes: a byte that is never valid UTF-8, and in
@@ -259,6 +265,7 @@ func (p *Parser) dropBelow(w int) {
 		if !a.passed {
 			a.passed = true
 			a.Line, a.Col = p.lineCol(a.Pos)
+			a.marked = p.starts.marked(a.Pos) && p.tune.CommitMut != CommitDropAnchorMark
 		}
 		p.copyKept(a, f)
 	}
@@ -480,6 +487,33 @@ func (p *Parser) memoStoreBelow(k MemoKey, d *memoDraft[*valueimpl.Node]) bool {
 	}
 	setLink(&a.memo, p.Memo.write(nil, a.memo, d, &key, packed, p.Gen))
 	return true
+}
+
+// markedBelow is thrMarked for a position below the floor of the input, whose bit the start table may
+// have dropped: in a reader parse the first anchor at the position answers it. A stream makes no call
+// below its floor.
+func (p *Parser) markedBelow(pos int) bool {
+	if p.anchored == nil {
+		return false
+	}
+	a := p.anchorAt(pos)
+	if a == nil {
+		p.floorFail("a threshold lookup at %d", pos)
+	}
+	return a.marked
+}
+
+// markBelow is thrMark for a position below the floor of the input, as markedBelow: the evaluation
+// that stores passed a commit point of its own.
+func (p *Parser) markBelow(pos int) {
+	if p.anchored == nil {
+		return
+	}
+	a := p.anchorAt(pos)
+	if a == nil {
+		p.floorFail("a threshold store at %d", pos)
+	}
+	a.marked = p.tune.CommitMut != CommitDropAnchorMark
 }
 
 // recordFloor ends the parse with the error of invalid bytecode for a lookup of a record or a slot

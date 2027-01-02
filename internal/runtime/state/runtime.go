@@ -66,6 +66,10 @@ type Parser struct {
 	tune Tuning
 	Input
 	Pos int
+	// thrLimit is the first position at which the evaluation of the threshold rule in progress is long,
+	// and thrLong whether it is (threshold.go).
+	thrLimit int
+	thrLong  bool
 	// Hw and lw are the input range [lw, hw) examined by the current rule call. They are used by
 	// incremental parsing.
 	Hw int
@@ -297,8 +301,11 @@ type MemoKey struct {
 	// DocOnly is set for the key of a rule that only a Document parse memoizes (rule.docOnlyMemo): a
 	// controlled lookup of it finds an entry only if the values of the key are the entry's, a string
 	// bound by the same assignment (identEqual).
-	// It shares a word with MissingSilent, so it adds nothing to the memory a key holds.
+	// It and Threshold share a word with MissingSilent, so they add nothing to the memory a key holds.
 	DocOnly bool
+	// Threshold is set for the store of a threshold entry, which a table without other entries keeps apart
+	// (MemoTable.needThreshold).
+	Threshold bool
 	// Env holds the values of the variables the rule reads (rule.vars) when it is called, or nil.
 	// Results of such rules are memoized per combination of these values.
 	Env []any
@@ -424,6 +431,31 @@ func (p *Parser) Unisolate(m ExpMark) (far int, inner []ExpID) {
 	return far, inner
 }
 
+// IsolateFrom is exp.isolateFrom: it begins the expectations of an evaluation from pos that records
+// only at pos or later. A record at pos or later is set aside, as by Isolate. A record before pos
+// stays in place, and the mark shares it (Base -1, with pos as its position): the first expectation
+// of the evaluation replaces what the record holds. Nothing is set aside, so a reader parse records
+// no farthest position for the mark.
+func (p *Parser) IsolateFrom(pos int) ExpMark {
+	if p.Farthest < pos {
+		return ExpMark{Far: pos, Base: -1}
+	}
+	return p.Isolate(pos)
+}
+
+// UnisolateFrom is exp.unisolateFrom: it ends what IsolateFrom began and returns what the evaluation
+// recorded. For a mark that shares the record, that is the record itself if its farthest position is
+// the position of the mark or later, and otherwise nothing at that position; the record stays.
+func (p *Parser) UnisolateFrom(m ExpMark) (far int, inner []ExpID) {
+	if m.Base >= 0 {
+		return p.Unisolate(m)
+	}
+	if p.Farthest < m.Far {
+		return m.Far, nil
+	}
+	return p.Farthest, p.Exp[p.ExpBase:]
+}
+
 // Rule is a rule as the parser runs it: the facts of the compiled rule and the executable parts that
 // the backend built for it.
 type Rule struct {
@@ -448,6 +480,9 @@ type Rule struct {
 	InitVals []any
 	// VarSlots are the slots of vars, in the same order (-1 for a name that no variable declares).
 	VarSlots []int
+	// StoreAll makes every evaluation of the threshold rule long, so that each stores: the
+	// experiment control of the threshold policy, which the build decides for each rule.
+	StoreAll bool
 }
 
 // StaticRuleOf returns the compiled rule that r runs.

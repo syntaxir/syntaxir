@@ -31,15 +31,20 @@ func execFlow(vm *Program, p *state.Parser, xf *xflow) (*valueimpl.Node, bool) {
 		x := fr.call(p)
 		var v *valueimpl.Node
 		var ok bool
-		switch rule := int(x.x[0]); {
-		case vm.direct[rule]:
-			v, ok = p.CallPlain(vm.rules[rule], int(x.x[1]))
-		case x.flag && vm.inlined:
-			v, ok = p.LeftAnswer(vm.rules[rule])
-		case vm.step[rule] && x.x[1] == 0:
-			v, ok = p.StepCall(vm.rules[rule])
+		r, min := vm.rules[x.x[0]], int(x.x[1])
+		switch route := vm.routes[x.x[0]]; {
+		case route == routeCall && x.flag && vm.inlined:
+			v, ok = p.LeftAnswer(r)
+		case route == routeCall:
+			v, ok = p.Call(r, min)
+		case route == routePlain:
+			v, ok = p.CallPlain(r, min)
+		case route == routeThreshold:
+			v, ok = p.ThresholdCall(r, min)
+		case min == 0: // routeStep
+			v, ok = p.StepCall(r)
 		default:
-			v, ok = p.Call(vm.rules[rule], int(x.x[1]))
+			v, ok = p.Call(r, min)
 		}
 		fr.endCommitCall(p)
 		fr.resume(v, ok)
@@ -624,6 +629,8 @@ func (vm *Program) runFlow(p *state.Parser, fr *flowRun) (call bool) {
 			if start := *at(w, r[0]); p.Pos-start >= p.Tuning().RunHotSpan() {
 				p.RunWalked(in.k, start)
 			}
+		case bytecode.FlowReach:
+			p.ThrReach(*at(w, r[0]))
 		case bytecode.FlowSkipVisit:
 			p.SkipVisit()
 		case bytecode.FlowSkipHit:

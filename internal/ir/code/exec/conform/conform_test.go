@@ -15,7 +15,7 @@ import (
 	"syntaxir.dev/sxir/internal/ir/code/exec/ref"
 )
 
-var allOps = []string{"memo.lookup", "memo.draft", "memo.store", "memo.ok", "memo.end", "memo.silent", "memo.prune", "memo.floor", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice", "seen.first",
+var allOps = []string{"memo.lookup", "memo.draft", "memo.store", "memo.storeThreshold", "memo.ok", "memo.end", "memo.silent", "memo.prune", "memo.floor", "memo.examine", "memo.examined", "memo.before", "memo.pin", "memo.splice", "seen.first",
 	"budget.charge", "budget.used", "depth.enter", "depth.exit", "depth.current",
 	"env.lookup", "env.bind", "env.scope", "env.restore", "env.key",
 	"rec.mark", "rec.push", "rec.truncate", "rec.since", "rec.add", "rec.none", "stream.settleErrors"}

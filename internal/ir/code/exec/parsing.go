@@ -152,6 +152,33 @@ time: for it the operation reports false and clears the mark that says so.`})
 	} {
 		m.AddOp(&code.Op{Name: a.name, Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool}, Contract: a.doc})
 	}
+	m.AddComponent(Thr, `The state of the threshold policy (spec/runtime/parsing.md, Evaluations of Rules): the start
+of the evaluation of a threshold rule in progress with whether it is long, and the start table, one bit
+for each position, set where a threshold entry was stored. An evaluation of a threshold rule calls no
+rule, so one evaluation is in progress at a time.`)
+	m.AddOp(&code.Op{Name: "rule.threshold", Component: Rules, Params: ruleArg, Results: []code.Type{code.TBool},
+		Contract: `Reports whether the parse keeps threshold entries of the rule: the rule is a threshold rule,
+the parse neither reads a Document nor is in the missing-token mode, and the rule is not the start rule
+of a stream parse, whose only call is the top call of the stream.`})
+	m.AddOp(&code.Op{Name: "thr.enter", Component: Thr, Params: []code.Param{code.P("r", code.THandle(Rule)), code.P("start", code.TInt)}, Reads: []string{Rules}, Writes: []string{Thr},
+		Contract: `Begins the evaluation of the threshold rule r from start: the evaluation is not long, except
+for a rule whose every evaluation is stored (the experiment control of the policy), where it is long
+from the beginning.`})
+	m.AddOp(&code.Op{Name: "thr.reach", Component: Thr, Params: []code.Param{code.P("n", code.TInt)}, Reads: []string{Thr, Pos}, Writes: []string{Thr},
+		Contract: `Records that a repetition without an upper bound that consumed n position units stopped at
+the position, or with n = 1 that the skip of a #recover that consumed input, an operand or the
+application of an operator part ended there: the evaluation of the threshold rule in progress is long if
+n > 0 and the position is 16 position units or more past its start. Outside the evaluation of a threshold
+rule the call has no effect that a parse observes: thr.enter resets what it writes.`})
+	m.AddOp(&code.Op{Name: "thr.long", Component: Thr, Results: []code.Type{code.TBool}, Reads: []string{Thr},
+		Contract: `Reports whether the evaluation that the last thr.enter began is long.`})
+	m.AddOp(&code.Op{Name: "thr.marked", Component: Thr, Params: []code.Param{code.P("pos", code.TInt)}, Results: []code.Type{code.TBool},
+		Reads: []string{Thr},
+		Contract: `Reports whether the start table marks pos: a threshold entry was stored at pos in the parse,
+and the parse has not dropped the input at pos since.`})
+	m.AddOp(&code.Op{Name: "thr.mark", Component: Thr, Params: []code.Param{code.P("pos", code.TInt)}, Reads: []string{Thr}, Writes: []string{Thr},
+		Contract: `Marks pos in the start table. The first mark of a parse takes the table into use.`,
+		Requires: `pos >= 0, and the parse holds the input at pos.`})
 	m.AddOp(&code.Op{Name: "rule.id", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},
 		Contract: `Returns the rule's index, the rule of its memo keys.`})
 	m.AddOp(&code.Op{Name: "rule.slots", Component: Rules, Params: ruleArg, Results: []code.Type{code.TInt},
@@ -203,6 +230,21 @@ runs its rules with rule.invoke and rule.invokePlain.`})
 		Reads: []string{Exp}, Writes: []string{Exp}, Requires: `m is the innermost isolation that has not ended.`,
 		Contract: `Ends the record that the isolation m started and restores the one set aside; returns the
 farthest position of the ended record and its expectations.`})
+	m.AddOp(&code.Op{Name: "exp.isolateFrom", Component: Exp, Params: []code.Param{code.P("pos", code.TInt)}, Results: []code.Type{mark},
+		Reads: []string{Exp}, Writes: []string{Exp},
+		Contract: `Begins the expectations of an evaluation from pos that records only at pos or later. If the
+farthest position of the record is pos or later, it is exp.isolate. If it is before pos, the record
+stays in place and the mark shares it: the first expectation at pos or later replaces what the record
+holds, so the record then holds what a record of its own would, and merging that into the record
+that an isolation would have set aside gives the same record.`})
+	m.AddOp(&code.Op{Name: "exp.unisolateFrom", Component: Exp, Params: []code.Param{code.P("m", mark)}, Results: []code.Type{code.TInt, set},
+		Reads: []string{Exp}, Writes: []string{Exp}, Requires: `m is a mark of exp.isolateFrom that has not ended; if it set a record aside, it is the
+innermost isolation that has not ended.`,
+		Contract: `Ends what exp.isolateFrom began. For a record set aside, it is exp.unisolate. For a mark
+that shares the record, the record stays as it is, and it returns what the evaluation recorded: the
+farthest position and the expectations of the record if that position is the pos of the mark or later,
+and otherwise pos and no expectation. The set is the entries of the record itself, so exp.setAt reads
+it with n = 0, and merging it into the record at the position returned changes nothing.`})
 
 	// The operations of recording one expectation.
 	expArg := []code.Param{code.P("id", expID)}

@@ -203,6 +203,12 @@ func (m *engineMachine) Call(o *code.Op, args []any) (res []any) {
 		p.memoStore(k, d)
 		m.entries.stored(d, p.memoGet(k))
 		return nil
+	case "memo.storeThreshold":
+		k, d := m.key(args), args[4].(*memoDraft[*valueimpl.Node])
+		k.Threshold = true
+		p.memoStore(k, d)
+		m.entries.stored(d, p.memoGet(m.key(args)))
+		return nil
 	case "memo.splice":
 		documentMemo(&p.Memo.memoTable)
 		p.Edits = EditMemo(p.Memo, p.Edits, DocEdit{Start: int(args[0].(int64)), End: int(args[1].(int64)), Delta: int(args[2].(int64))})
@@ -255,7 +261,7 @@ func engineErrors(arg any) RecEntry {
 }
 
 var (
-	engineMemoOps   = []string{"memo.lookup", "memo.draft", "memo.store", "memo.ok", "memo.end", "memo.silent", "seen.first"}
+	engineMemoOps   = []string{"memo.lookup", "memo.draft", "memo.store", "memo.storeThreshold", "memo.ok", "memo.end", "memo.silent", "seen.first"}
 	engineBudgetOps = []string{"budget.charge", "budget.used"}
 	// engineDocOps are the operations of a Document's memo. With only these, the entries a case
 	// examines survive its edits and are found again, as in the suites of the generated runtimes.

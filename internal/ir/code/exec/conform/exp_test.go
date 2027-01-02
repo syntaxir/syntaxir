@@ -110,6 +110,35 @@ func expMutants() map[string]mutant {
 			far, _ := m.ExpRecord()
 			return expCall(m, "exp.isolate", far)
 		}},
+		"isolateFrom shares a record at the position": {op: "exp.isolateFrom", edit: func(m *ref.Model, a []any) []any {
+			if far, _ := m.ExpRecord(); far == a[0].(int64) {
+				return expCall(m, "exp.isolateFrom", far+1)
+			}
+			return expCall(m, "exp.isolateFrom", a...)
+		}},
+		"isolateFrom shares every record": {op: "exp.isolateFrom", edit: func(m *ref.Model, a []any) []any {
+			far, _ := m.ExpRecord()
+			return expCall(m, "exp.isolateFrom", max(far+1, a[0].(int64)))
+		}},
+		"isolateFrom sets every record aside": {op: "exp.isolateFrom", edit: func(m *ref.Model, a []any) []any {
+			return expCall(m, "exp.isolate", a...)
+		}},
+		"unisolateFrom returns a shared record from before the position": {op: "exp.unisolateFrom", edit: func(m *ref.Model, a []any) []any {
+			far, ids := m.ExpRecord()
+			r := expCall(m, "exp.unisolateFrom", a...)
+			if r[0].(int64) > far && len(ids) > 0 {
+				return []any{far, r[1]}
+			}
+			return r
+		}},
+		"unisolateFrom returns the position of a shared mark": {op: "exp.unisolateFrom", edit: func(m *ref.Model, a []any) []any {
+			shared, pos := a[0].(*ref.ExpMark).Shared(), a[0].(*ref.ExpMark).Pos()
+			r := expCall(m, "exp.unisolateFrom", a...)
+			if shared {
+				return []any{pos, r[1]}
+			}
+			return r
+		}},
 		"unisolate returns the restored farthest position": {op: "exp.unisolate", edit: func(m *ref.Model, a []any) []any {
 			r := expCall(m, "exp.unisolate", a...)
 			far, _ := m.ExpRecord()

@@ -40,10 +40,13 @@ var engineOn = []string{exec.Document, exec.Missing, exec.Units}
 // engineSpecs are the functions of the engine that the compositions replace.
 var engineSpecs = []goSpec{
 	{fn: "engineCall", on: engineOn, name: "Call"},
+	{fn: "engineThresholdCall", on: engineOn, name: "ThresholdCall"},
 	{fn: "firstCall", name: "FirstCall"},
 	{fn: "engineCallDoc", on: engineOn, name: "callDoc"},
 	{fn: "callBegin", on: engineOn, name: "CallBegin"},
 	{fn: "callEnd", on: engineOn, name: "CallEnd"},
+	{fn: "thresholdBegin", on: engineOn, name: "ThresholdBegin"},
+	{fn: "thresholdEnd", on: engineOn, name: "ThresholdEnd"},
 	{fn: "grow", on: []string{exec.Missing, exec.Units}, name: "grow"},
 	// The engine's backends record the examined input where they read it, so its expectations are
 	// specialized without the Document's touch of the unit at the expectation.
@@ -253,6 +256,7 @@ func engineTarget() *print.Target {
 		action.NodeType: "*nodes.NodeTypeKinds", action.FType: "*program.FieldType",
 	}
 	names := map[string]string{"engineCall": "Call", "engineCallDoc": "callDoc", "firstCall": "FirstCall", "callBegin": "CallBegin", "callEnd": "CallEnd", "grow": "grow",
+		"engineThresholdCall": "ThresholdCall", "thresholdBegin": "ThresholdBegin", "thresholdEnd": "ThresholdEnd",
 		"expect": "Expect", "keep": "Keep",
 		// A kept set is a slice like the set of an isolation, so MergeExpected merges both.
 		"mergeKept": "MergeExpected", "mergeExpected": "MergeExpected"}
@@ -507,6 +511,8 @@ func engineTarget() *print.Target {
 			return "&CallState{}"
 		case "call.save":
 			return fmt.Sprintf("%s.start, %[1]s.min, %[1]s.key, %[1]s.ctx, %[1]s.rec, %[1]s.exp = %s, %s, %s, %s, %s, %s", a[0], a[1], a[2], a[3], a[4], a[5], a[6])
+		case "call.saveThreshold":
+			return fmt.Sprintf("%s.start, %[1]s.min, %[1]s.rec, %[1]s.exp = %s, %s, %s, %s", a[0], a[1], a[2], a[3], a[4])
 		case "call.saveExamined":
 			return fmt.Sprintf("%s.examined, %[1]s.low = %s, %s", a[0], a[1], a[2])
 		case "call.saveMissing":
@@ -523,6 +529,18 @@ func engineTarget() *print.Target {
 			return "len(" + a[0] + ".Scope.Names) == 0"
 		case "rule.positional":
 			return a[0] + ".Positional"
+		case "rule.threshold":
+			return "p.thresholdRule(" + a[0] + ")"
+		case "thr.enter":
+			return "p.thrEnter(" + a[0] + ", " + a[1] + ")"
+		case "thr.reach":
+			return "p.ThrReach(" + a[0] + ")"
+		case "thr.long":
+			return "p.thrLong"
+		case "thr.marked":
+			return "p.thrMarked(" + a[0] + ")"
+		case "thr.mark":
+			return "p.thrMark(" + a[0] + ")"
 		case "rule.id":
 			return a[0] + ".ID"
 		case "rule.seen":
@@ -558,6 +576,10 @@ func engineTarget() *print.Target {
 			return fmt.Sprintf("p.ReplayMissing(p.MissingSeedEvents(%s), %[1]s.Errs)", a[0])
 		case "exp.isolate":
 			return "p.Isolate(" + a[0] + ")"
+		case "exp.isolateFrom":
+			return "p.IsolateFrom(" + a[0] + ")"
+		case "exp.unisolateFrom":
+			return "p.UnisolateFrom(" + a[0] + ")"
 		case "exp.unisolate":
 			return "p.Unisolate(" + a[0] + ")"
 		case "exp.farthest":
@@ -731,6 +753,9 @@ func engineTarget() *print.Target {
 			return fmt.Sprintf("%s%sstoreMemo\nif %s.ctx {\n%[1]s = p.ctxPop(&%[3]s)\n}", dst[0], op, a[0]), true
 		case "memo.store":
 			return fmt.Sprintf("if r.Leader {\np.releaseGrown(c.ctx)\n}\np.memoStore(%s, &%s)", key(a, a[5]), a[4]), true
+		case "memo.storeThreshold":
+			// A threshold rule calls no rule, so it is no leader and its call has no context.
+			return fmt.Sprintf("p.memoStore(%s, &%s)", strings.Replace(key(a, "false"), "DocOnly: false", "Threshold: true", 1), a[4]), true
 		case "exp.copy":
 			// The kept sets fill append-only chunks of the arena.
 			return fmt.Sprintf(`if cap(p.Arena)-len(p.Arena) < len(%[1]s) {

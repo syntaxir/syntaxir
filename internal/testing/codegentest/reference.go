@@ -11,7 +11,9 @@ import (
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/driver"
 	"syntaxir.dev/sxir/internal/frontend/check"
+	"syntaxir.dev/sxir/internal/pass"
 	"syntaxir.dev/sxir/internal/testing/childexec"
 	"syntaxir.dev/sxir/internal/testing/compiletest"
 	"syntaxir.dev/sxir/pkg/runtime/value"
@@ -34,8 +36,9 @@ var Reference func(t *testing.T, src string, opts check.Options) ReferenceParse
 type ReferenceStreamParse func(input string, bytes bool, units *uint64) error
 
 // ReferenceStream is Reference for the stream parses that GeneratedParsersUnitsMismatches compares:
-// it compiles src with opts and returns the stream parse of its rule main.
-var ReferenceStream func(t *testing.T, src string, opts check.Options) ReferenceStreamParse
+// it compiles src with opts and the optimization settings s, as ReferenceWithSettings does, and
+// returns the stream parse of its rule main. The zero s is the default settings.
+var ReferenceStream func(t *testing.T, src string, opts check.Options, s pass.Settings) ReferenceStreamParse
 
 func refProgram(t *testing.T, src string, opts check.Options) ReferenceParse {
 	t.Helper()
@@ -43,6 +46,46 @@ func refProgram(t *testing.T, src string, opts check.Options) ReferenceParse {
 		t.Fatal("codegentest.Reference is not set: the test package must set it to compile with the engine")
 	}
 	return Reference(t, src, opts)
+}
+
+// ReferenceWithSettings is Reference for a program built with the optimization settings s. The test
+// package sets it, as it sets Reference.
+var ReferenceWithSettings func(t *testing.T, src string, opts check.Options, s pass.Settings) ReferenceParse
+
+// refProgramFor is refProgram for the generated parser that opts describes: an experiment that opts
+// turns on is an optimization that changes the units of its parses on purpose (record 229), so the
+// engine is built with that setting too and compared in the same mode. Every other setting is left
+// to the default settings of the engine, which the generated parsers agree with on their units.
+func refProgramFor(t *testing.T, src string, opts check.Options, gen common.GenOptions) ReferenceParse {
+	t.Helper()
+	s, ok := experimentSettings(t, gen)
+	if !ok {
+		return refProgram(t, src, opts)
+	}
+	if ReferenceWithSettings == nil {
+		t.Fatal("codegentest.ReferenceWithSettings is not set: the test package must set it to compile the experiments with the engine")
+	}
+	return ReferenceWithSettings(t, src, opts, s)
+}
+
+// experimentSettings returns the settings of the experiments that gen turns on, and whether there are
+// any: the zero settings otherwise.
+func experimentSettings(t *testing.T, gen common.GenOptions) (pass.Settings, bool) {
+	t.Helper()
+	exp := map[string]int{}
+	for _, f := range pass.Flags() {
+		if v, ok := gen.Opt[f.Name]; ok && f.Experiment {
+			exp[f.Name] = v
+		}
+	}
+	if len(exp) == 0 {
+		return pass.Settings{}, false
+	}
+	s, err := driver.GenSettings(common.GenOptions{Opt: exp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, true
 }
 func ResultJSON(n value.Node, err error) string {
 	out := map[string]any{"node": n}
@@ -383,13 +426,15 @@ func generatedParsersOutputs(t *testing.T, goBin, lib string, cases []Case, opts
 		inputs = append(inputs, c.Inputs)
 		// The reference projects repetitions as the generated code does, since the projection decides
 		// which calls evaluate value-free twins and so the units, and records source information as asked.
-		prog := refProgram(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
+		prog := refProgramFor(t, c.Src, check.Options{SourceInfo: opts.SourceInfo}, opts)
 		var refStream ReferenceStreamParse
 		if streams[i] {
 			if ReferenceStream == nil {
 				t.Fatal("codegentest.ReferenceStream is not set: the test package must set it to compare stream parses with the engine")
 			}
-			refStream = ReferenceStream(t, c.Src, check.Options{SourceInfo: opts.SourceInfo})
+			// The stream parses are compared in the same mode as the generated parser, as prog is (refProgramFor).
+			s, _ := experimentSettings(t, opts)
+			refStream = ReferenceStream(t, c.Src, check.Options{SourceInfo: opts.SourceInfo}, s)
 		}
 		for _, in := range c.Inputs {
 			for _, bytes := range []bool{false, true} {

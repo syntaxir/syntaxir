@@ -146,18 +146,25 @@ func (c *plainCall) end(p *state.Parser, r *state.Rule, v *valueimpl.Node, ok bo
 func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 	p := mc.p
 	r := vm.rules[rule]
-	if vm.direct[rule] {
+	switch vm.routes[rule] {
+	case routePlain:
 		p.Spend() // the unit of the call (CallPlain)
 		return mc.plainCallFrame(r, min)
-	}
-	if vm.step[rule] && min == 0 && p.Missing == nil {
-		// A step call (state.Parser.StepCall): the call of a rule that is neither memoized nor a
-		// leader, without the tests of the call protocol.
-		if len(r.Scope.Names) == 0 {
-			p.CallCharge(r)
-			return mc.plainCallFrame(r, min)
+	case routeStep:
+		if min == 0 && p.Missing == nil {
+			// A step call (state.Parser.StepCall): the call of a rule that is neither memoized nor a
+			// leader, without the tests of the call protocol.
+			if len(r.Scope.Names) == 0 {
+				p.CallCharge(r)
+				return mc.plainCallFrame(r, min)
+			}
+			return mc.callFrame(r, min, false)
 		}
-		return mc.callFrame(r, min, false)
+	case routeThreshold:
+		// The call of a threshold rule (state.Parser.ThresholdCall): a traced one takes its frame below.
+		if p.Tr == nil && p.ThresholdRule(r) {
+			return mc.thresholdFrame(r, min)
+		}
 	}
 	if p.Tr != nil {
 		return &traceFrame{r: r, min: min}
@@ -173,9 +180,13 @@ func (mc *ivmMachine) ruleCallFrame(vm *Program, rule, min int) iframe {
 	return mc.callFrame(r, min, true)
 }
 
-// callChild returns the frame that runs a call of r (the same steps as call).
+// callChild returns the frame that runs a traced call of r (the same steps as state.Parser.ThresholdCall,
+// since a trace reports the calls of every rule).
 func (mc *ivmMachine) callChild(r *state.Rule, min int) iframe {
 	p := mc.p
+	if p.ThresholdRule(r) {
+		return mc.thresholdFrame(r, min)
+	}
 	if !p.MemoAll && (!p.Memoizes(r) || p.FirstCall(r)) || p.MemoAll && p.DirectCallDoc(r) {
 		if len(r.Scope.Names) == 0 {
 			p.CallCharge(r)
@@ -391,6 +402,14 @@ func (mc *ivmMachine) callFrame(r *state.Rule, min int, memoized bool) *callFram
 	return f
 }
 
+// thresholdFrame returns the frame that runs a call of the threshold rule r in a parse that keeps
+// threshold entries of it (state.Parser.ThresholdRule), between ThresholdBegin and ThresholdEnd.
+func (mc *ivmMachine) thresholdFrame(r *state.Rule, min int) *callFrame {
+	f := mc.callFrame(r, min, false)
+	f.threshold = true
+	return f
+}
+
 // releaseFrame makes a finished frame available for reuse.
 func (mc *ivmMachine) releaseFrame(f iframe) {
 	switch f := f.(type) {
@@ -425,7 +444,10 @@ type callFrame struct {
 	state int
 	// memoized is set for a memoized call (CallBegin and CallEnd); otherwise the call is not
 	// memoized (unmemoized calls of rules without captures use plainCallFrame instead).
-	memoized            bool
+	memoized bool
+	// threshold is set for a call of a threshold rule in a parse that keeps threshold entries of it
+	// (ThresholdBegin and ThresholdEnd).
+	threshold           bool
 	st                  state.CallState
 	g                   state.GrowState
 	inv                 state.InvokeState
@@ -443,6 +465,13 @@ func (f *callFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 	switch f.state {
 	case cBegin:
 		p.CallCharge(r) // the charge of Parser.Call
+		if f.threshold {
+			v, ok, hit := p.ThresholdBegin(r, f.min, &f.st)
+			if hit {
+				return nil, iresult{v: v, ok: ok}, true
+			}
+			return f.invoke(mc), iresult{}, false
+		}
 		if !f.memoized {
 			f.start, f.rec, f.missing = p.Pos, len(p.Recovered), p.MissingLen
 			return f.invoke(mc), iresult{}, false
@@ -472,6 +501,10 @@ func (f *callFrame) next(mc *ivmMachine, vm *Program, res iresult) (iframe, ires
 		return f.invoke(mc), iresult{}, false
 	default: // cInvoked
 		v, ok := p.InvokeEnd(r, &f.inv, res.v, res.ok)
+		if f.threshold {
+			v, ok = p.ThresholdEnd(r, &f.st, v, ok)
+			return nil, iresult{v: v, ok: ok}, true
+		}
 		if !f.memoized {
 			if !ok {
 				p.Pos = f.start

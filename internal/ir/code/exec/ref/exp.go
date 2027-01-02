@@ -20,8 +20,19 @@ type ExpID struct{ ID int64 }
 // is negative.
 var Placeholder = ExpID{ID: -1}
 
-// ExpMark is the model's handle of the record that exp.isolate set aside.
-type ExpMark struct{ ended bool }
+// ExpMark is the model's handle of the record that exp.isolate set aside, or of the record that
+// exp.isolateFrom shares from the position pos.
+type ExpMark struct {
+	ended  bool
+	shared bool
+	pos    int64
+}
+
+// Shared reports whether m is a mark of exp.isolateFrom that shares the record.
+func (m *ExpMark) Shared() bool { return m.shared }
+
+// Pos returns the position from which a mark of exp.isolateFrom shares the record.
+func (m *ExpMark) Pos() int64 { return m.pos }
 
 // ExpSet is the model's handle of the expectations that exp.unisolate returned. The model keeps them as
 // a list of their own; a target may keep them where the record grows next, so the model allows reading
@@ -87,7 +98,10 @@ func (m *Model) allowsExp(o *code.Op, args []any) bool {
 	switch o.Name {
 	case "exp.unisolate":
 		mk := args[0].(*ExpMark)
-		return !mk.ended && len(s.marks) > 0 && s.marks[len(s.marks)-1] == mk
+		return !mk.ended && !mk.shared && len(s.marks) > 0 && s.marks[len(s.marks)-1] == mk
+	case "exp.unisolateFrom":
+		mk := args[0].(*ExpMark)
+		return !mk.ended && (mk.shared || len(s.marks) > 0 && s.marks[len(s.marks)-1] == mk)
 	case "exp.advance":
 		return args[0].(int64) >= s.cur.far
 	case "exp.maybe":
@@ -118,6 +132,29 @@ func (m *Model) allowsExp(o *code.Op, args []any) bool {
 func (m *Model) callExp(o *code.Op, args []any) ([]any, bool) {
 	s := &m.exp
 	switch o.Name {
+	case "exp.isolateFrom":
+		if pos := args[0].(int64); s.cur.far < pos {
+			// The mark shares the record: nothing is set aside, and no set ends.
+			return []any{&ExpMark{shared: true, pos: pos}}, true
+		}
+		return m.callExp(&code.Op{Name: "exp.isolate"}, args)
+	case "exp.unisolateFrom":
+		mk := args[0].(*ExpMark)
+		if !mk.shared {
+			return m.callExp(&code.Op{Name: "exp.unisolate"}, args)
+		}
+		mk.ended = true
+		// The set is the entries of the record itself: a write of the record at any index ends the
+		// reads of the entries from that index on (restored and high are 0).
+		s.endSet()
+		if s.cur.far < mk.pos {
+			x := &ExpSet{}
+			s.set = x
+			return []any{mk.pos, x}, true
+		}
+		x := &ExpSet{ids: slices.Clone(s.cur.ids)}
+		s.set = x
+		return []any{s.cur.far, x}, true
 	case "exp.isolate":
 		s.endSet()
 		s.saved = append(s.saved, s.cur)
