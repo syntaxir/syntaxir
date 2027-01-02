@@ -59,6 +59,7 @@ var typedLoweringCases = []codegentest.Case{
 	freshCaptures,
 	operatorsRegisters,
 	listsBeforeFrames,
+	stringsAfterLists,
 	operatorsStructs,
 	operatorsPasses,
 	operatorsHits,
@@ -353,6 +354,17 @@ rule main M = d:dotted ";" e:chain $$ => M{X: $d, Y: $e}
 rule dotted D = first:word rest:("." w:word)* => D{Parts: concat(list($first), map($rest, (x) => x.$w))}
 rule chain D = (chain "!")? b:word rest:("," w:word)* => D{Parts: concat(list($b), map($rest, (x) => x.$w))}
 rule word F = ([a-zé]+) #atomic`, Inputs: []string{"a;b", "a.b.c;d,e", "a;b!c", "a.é;b,c!d!e,f,g", "a.;b", "a;b!", ""}}
+
+// stringsAfterLists is listsBeforeFrames with an action of a frame that makes a string without a concatenation:
+// the box of the string that it gives, of which the typed library counts the memory through its context.
+var stringsAfterLists = codegentest.Case{Name: "a string of the action of a frame after a taken list", Src: `type F = node[string]
+type D = { Parts []F }
+type M = { X D; Y _ }
+@start
+rule main M = d:dotted ";" e:chain $$ => M{X: $d, Y: $e}
+rule dotted D = first:word rest:("." w:word)* => D{Parts: concat(list($first), map($rest, (x) => x.$w))}
+rule chain _ = (chain "!")? b:word => text($b)
+rule word F = ([a-zé]+) #atomic`, Inputs: []string{"a;b", "a.b.c;d", "a;b!c", "a.é;b!c!d", "a.;b", "a;b!", ""}}
 
 // capturedMatch matches a capture that makes its match cell at the match: the form that inlineCaptures has with the
 // setting off.
