@@ -25,7 +25,7 @@ func TestGeneratedTypedRecoveryBodies(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		if !strings.Contains(string(candidate), "TParse(trules") || !strings.Contains(string(candidate), marker) {
+		if !codegentest.ParseValueIsTyped(string(candidate)) || !strings.Contains(string(candidate), marker) {
 			t.Fatalf("%s: typed recovery route not exercised", c.Name)
 		}
 	}

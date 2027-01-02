@@ -27,7 +27,7 @@ func testGeneratedTypedDirectCuts(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		if !strings.Contains(string(code), "TParse(trules") {
+		if !codegentest.ParseValueIsTyped(string(code)) {
 			t.Fatalf("%s: typed library must be exercised", c.Name)
 		}
 		if !strings.Contains(string(code), "// main, invoked as by invoke (body inlined)") &&

@@ -25,7 +25,7 @@ func TestGenerateTypedDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(code), "func (d *Document) ParseValue(") || !strings.Contains(string(code), "func MaterializeValue(") || !strings.Contains(string(code), "TParse(trules") {
+	if !strings.Contains(string(code), "func (d *Document) ParseValue(") || !strings.Contains(string(code), "func MaterializeValue(") || !codegentest.ParseValueIsTyped(string(code)) {
 		t.Fatal("typed Document views or existing direct batch path missing")
 	}
 	dir := t.TempDir()

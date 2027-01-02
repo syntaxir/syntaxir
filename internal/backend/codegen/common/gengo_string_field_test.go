@@ -1,7 +1,6 @@
 package common_test
 
 import (
-	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
@@ -102,7 +101,7 @@ func testGeneratedStringFieldReads(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		if got := strings.Contains(string(code), "TParse(trules"); got != c.direct {
+		if got := codegentest.ParseValueIsTyped(string(code)); got != c.direct {
 			t.Errorf("%s: typed library %t, want %t", c.Name, got, c.direct)
 		}
 		if c.direct {

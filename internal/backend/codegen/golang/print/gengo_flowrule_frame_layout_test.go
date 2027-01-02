@@ -44,7 +44,7 @@ func testGeneratedTypedFrameLayouts(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s: %v", c.Name, err)
 			}
-			if !strings.Contains(string(code), "TParse(trules") || !strings.Contains(string(code), "(typed LR body inlined)") {
+			if !codegentest.ParseValueIsTyped(string(code)) || !strings.Contains(string(code), "(typed LR body inlined)") {
 				t.Fatalf("%s: candidate route not exercised (options %v)", c.Name, opt)
 			}
 		}

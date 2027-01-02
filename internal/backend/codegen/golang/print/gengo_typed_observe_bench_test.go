@@ -66,7 +66,7 @@ func TestExportGeneratedTypedTraceBenchmarks(t *testing.T) {
 				manifest[path] = struct {
 					Bytes       int
 					DirectStart bool
-				}{len(code), strings.Contains(string(code), "return sxirrt.TParse(trules[")}
+				}{len(code), codegentest.ParseValueIsTyped(string(code))}
 				write(path+"/parser.go", code)
 				driver := strings.NewReplacer("PACKAGE", pkg, "INPUT", fmt.Sprintf("%q", fixture.input)).Replace(generatedTypedTraceBenchmark)
 				if enabled {

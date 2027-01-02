@@ -236,7 +236,8 @@ rule sq = "'" [^']* "'" / [uU] "&'" [^']* "'"
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Start: "main", Package: "gen", Recognize: true})
+	// The fast tier writes a second recognizer with guards of its own; the count is of the Flow route.
+	code, err := codegentest.GenerateCode(t, g, common.GenOptions{Start: "main", Package: "gen", Recognize: true, Opt: map[string]int{print.FastTier: 0}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -117,7 +117,7 @@ func testGeneratedTypedTransfers(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		typed := strings.Contains(string(code), "return rt.TParse(trules[") && !strings.Contains(string(code), "rt.RunParseConverted(")
+		typed := codegentest.ParseValueIsTyped(string(code)) && !strings.Contains(string(code), "rt.RunParseConverted(")
 		if typed != isDirect[c.Name] {
 			t.Errorf("%s: generated typed Go uses the typed library: %v, want %v", c.Name, typed, isDirect[c.Name])
 		}

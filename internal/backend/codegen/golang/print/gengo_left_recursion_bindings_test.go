@@ -49,7 +49,7 @@ func testGeneratedLeftRecursionGuardIgnoresVariables(t *testing.T) {
 	opts := common.GenOptions{Start: "main", Recognize: true, MaxDepth: 400, LeftRecursionBindings: true}
 	codegentest.GeneratePackage(t, dir, "g", mustParse(codegentest.LRBindingSource), opts)
 	opts.Types = true
-	if code := codegentest.GeneratePackage(t, dir, "tg", mustParse(typedLRBindingSource), opts); !strings.Contains(code, "TParse(trules") {
+	if code := codegentest.GeneratePackage(t, dir, "tg", mustParse(typedLRBindingSource), opts); !codegentest.ParseValueIsTyped(code) {
 		t.Fatal("typed library is not exercised")
 	}
 	prog := compileBare(t, codegentest.LRBindingSource, check.Options{LeftRecursionBindings: true})

@@ -33,7 +33,7 @@ func operatorLineBodies(t *testing.T, c codegentest.Case, lowered bool) string {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
 		code = string(out)
-		if !strings.Contains(code, "TParse(trules") {
+		if !codegentest.ParseValueIsTyped(code) {
 			t.Fatalf("%s: typed library is not exercised", c.Name)
 		}
 		return code, strings.Count(code, framedLineBody), strings.Count(code, valueLineBody)

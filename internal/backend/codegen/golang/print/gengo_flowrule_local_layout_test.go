@@ -22,7 +22,7 @@ func testGeneratedTypedLocalLayouts(t *testing.T) {
 		}
 		opts := common.GenOptions{Package: "localfixture", Start: "main", Types: true, Recognize: true}
 		code, err := codegentest.GenerateCode(t, ast, opts)
-		if err != nil || !strings.Contains(string(code), "rt.TParse(trules") || !localBodyInlined(code) {
+		if err != nil || !codegentest.ParseValueIsTyped(string(code)) || !localBodyInlined(code) {
 			t.Fatalf("%s: typed local body unavailable: %v", c.Name, err)
 		}
 	}

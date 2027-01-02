@@ -54,7 +54,7 @@ func testGeneratedLeftRecursionMemberMemoLinear(t *testing.T) {
 	opts := common.GenOptions{Start: "main", Recognize: true}
 	codegentest.GeneratePackage(t, dir, "g", mustParse(memberMemoSource), opts)
 	opts.Types = true
-	if code := codegentest.GeneratePackage(t, dir, "tg", mustParse(typedMemberMemoSource), opts); !strings.Contains(code, "TParse(trules") {
+	if code := codegentest.GeneratePackage(t, dir, "tg", mustParse(typedMemberMemoSource), opts); !codegentest.ParseValueIsTyped(code) {
 		t.Fatal("typed library is not exercised")
 	}
 	prog := compileBare(t, memberMemoSource)

@@ -320,7 +320,7 @@ func testGeneratedNamedNodeTypesTypedLib(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		direct := strings.Contains(string(code), "return rt.TParse(trules[") && !strings.Contains(string(code), "rt.RunParseConverted(")
+		direct := codegentest.ParseValueIsTyped(string(code)) && !strings.Contains(string(code), "rt.RunParseConverted(")
 		if direct == converted[c.Name] {
 			t.Errorf("%s: generated typed Go uses the typed library: %v, want %v", c.Name, direct, !converted[c.Name])
 		}
@@ -449,11 +449,13 @@ func testGeneratedDeclaredNodeAny(t *testing.T) {
 	for _, want := range []string{
 		"func ParseValue(input string, opts ...sxirruntime.ParseOption) (*TNode[any], error)",
 		"//\tmain: *TNode[any]\n",
-		"return rt.TParse(trules[",
 	} {
 		if !strings.Contains(string(code), want) {
 			t.Errorf("generated Go lacks %q", want)
 		}
+	}
+	if !codegentest.ParseValueIsTyped(string(code)) {
+		t.Error("generated Go does not use the typed library")
 	}
 	if strings.Contains(string(code), "TNode[Tuple2") {
 		t.Errorf("generated Go gives the declared node[_] rule its inferred type")
@@ -472,7 +474,7 @@ func testGeneratedDeclaredNodeAny(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		if !strings.Contains(string(code), "return rt.TParse(trules[") || strings.Contains(string(code), "rt.RunParseConverted(") {
+		if !codegentest.ParseValueIsTyped(string(code)) || strings.Contains(string(code), "rt.RunParseConverted(") {
 			t.Errorf("%s: generated typed Go converts nodes instead of using the typed library", c.Name)
 		}
 	}

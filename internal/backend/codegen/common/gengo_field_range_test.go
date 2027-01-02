@@ -59,7 +59,7 @@ func testGeneratedFieldRanges(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
-		if !strings.Contains(string(code), "TParse(trules") {
+		if !codegentest.ParseValueIsTyped(string(code)) {
 			t.Errorf("%s: the typed library does not build the values", c.Name)
 		}
 		if !strings.Contains(string(code), "sxirr_") {
@@ -75,7 +75,7 @@ func testGeneratedFieldRanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(code), "TParse(trules") || strings.Contains(string(code), "sxirr_") {
+	if !codegentest.ParseValueIsTyped(string(code)) || strings.Contains(string(code), "sxirr_") {
 		t.Errorf("a parser whose actions read no field keeps ranges, or does not run the typed library")
 	}
 	goBin := "go"

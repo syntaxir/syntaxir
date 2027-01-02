@@ -483,6 +483,18 @@ func main() {
 	return got, want
 }
 
+// ParseValueIsTyped reports whether the ParseValue of the generated parser code parses with the typed
+// library, not by converting the nodes of Parse. The library is entered through TParse, and through
+// TParseResolved where the typed fast tier, which takes the resolved options, runs in front of it.
+func ParseValueIsTyped(code string) bool {
+	_, body, ok := strings.Cut(code, "\nfunc ParseValue(input string, ")
+	if !ok {
+		return false
+	}
+	body, _, _ = strings.Cut(body, "\n}\n")
+	return strings.Contains(body, "TParse(trules[") || strings.Contains(body, "TParseResolved(trules[")
+}
+
 // GeneratedTypesCorpus generates the typed Go parser of each case and the same parser through the
 // reference route of reference, and fails the test where their values or errors differ, or differ from
 // the engine's (GeneratedTypesMismatches).
@@ -591,10 +603,10 @@ func generatedTypesMismatches(t *testing.T, goBin, lib string, cases []Case, typ
 		if mutate != nil {
 			mutatePackage(t, filepath.Join(dir, fmt.Sprintf("g%d", i)), mutate)
 		}
-		if strings.Contains(code, "TParse(trules") {
+		if ParseValueIsTyped(code) {
 			typedLib++
 		}
-		if c.Name == "OperatorsRule prefix-part cuts" && !strings.Contains(code, "TParse(trules") {
+		if c.Name == "OperatorsRule prefix-part cuts" && !ParseValueIsTyped(code) {
 			fail("OperatorsRule prefix-part cuts: typed library is not exercised")
 		}
 		// The same through the reference route: Node conversion for the full

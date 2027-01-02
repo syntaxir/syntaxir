@@ -319,7 +319,7 @@ func generatedGoCharges(t *testing.T, cases []chargeCase, refs []chargeRef, noOp
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		if typed && !strings.Contains(string(code), "TParse(") {
+		if typed && !codegentest.ParseValueIsTyped(string(code)) {
 			t.Fatalf("%s: no typed parser", c.name)
 		}
 		parse := "Parse("

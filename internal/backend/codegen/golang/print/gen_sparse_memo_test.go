@@ -41,7 +41,7 @@ func testGeneratedSparseMemo(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(code), "TParse(trules") {
+		if !codegentest.ParseValueIsTyped(string(code)) {
 			t.Fatal("fixture does not exercise the typed library")
 		}
 		path := filepath.Join(dir, name)

@@ -48,7 +48,7 @@ func testGeneratedTypedFilterIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatalf("conversion=%t start=%s: %v", conversion, start, err)
 			}
-			if !conversion && !strings.Contains(string(code), "TParse(trules") {
+			if !conversion && !codegentest.ParseValueIsTyped(string(code)) {
 				t.Fatalf("%s did not select the typed library", pkg)
 			}
 			write(pkg+"/parser.go", code)

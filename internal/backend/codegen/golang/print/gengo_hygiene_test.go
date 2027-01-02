@@ -1,10 +1,12 @@
 package print_test
 
 import (
+	"maps"
 	"strings"
 	"testing"
 
 	"syntaxir.dev/sxir/internal/backend/codegen/common"
+	"syntaxir.dev/sxir/internal/backend/codegen/golang/print"
 	"syntaxir.dev/sxir/internal/testing/codegentest"
 )
 
@@ -39,17 +41,22 @@ rule leaf = "a"
 		{"an action that cannot fail, on dynamic values", cannotFail, typedLoweringOff, 1},
 		{"an action that can fail, on dynamic values", canFail, typedLoweringOff, 1},
 	} {
-		source := generate(c.action, c.opt)
+		// The fast tier writes the actions a second time, so they are counted in a parser without it.
+		exact := maps.Clone(c.opt)
+		exact[print.FastTier] = 0
+		source := generate(c.action, exact)
 		// Actions never nest and only an action's errors reach the parse-level handler that reads
 		// p.Where, so a direct action names its rule and leaves it set.
 		if n := strings.Count(source, `p.Where = "main"`); n != c.names || strings.Contains(source, "p.Where = w") {
 			t.Fatalf("%s: a direct typed action names its rule %d times, want %d:\n%s", c.name, n, c.names, source)
 		}
-		if strings.Contains(source, "p.Depth+0") {
-			t.Fatalf("%s: generated Go contains a zero-depth addition", c.name)
-		}
-		if strings.Contains(source, "!!(") {
-			t.Fatalf("%s: generated Go contains a double-negated first-character condition", c.name)
+		for _, source := range []string{source, generate(c.action, c.opt)} {
+			if strings.Contains(source, "p.Depth+0") {
+				t.Fatalf("%s: generated Go contains a zero-depth addition", c.name)
+			}
+			if strings.Contains(source, "!!(") {
+				t.Fatalf("%s: generated Go contains a double-negated first-character condition", c.name)
+			}
 		}
 	}
 }

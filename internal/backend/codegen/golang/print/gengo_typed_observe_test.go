@@ -115,7 +115,7 @@ rule part WithTrace = t:("a") #atomic => WithTrace{Text: text($t)}`, input: "a",
 			codegentest.GeneratePackageIn(t, dir, "typedtracefixture", opts.Package, g, opts)
 			opts.Package, opts.Observability = pkg, true
 			code := codegentest.GeneratePackageIn(t, dir, "typedtracefixture", pkg, g, opts)
-			if !convert && !f.fallback && !strings.Contains(code, "return rt.TParse(trules[") {
+			if !convert && !f.fallback && !codegentest.ParseValueIsTyped(code) {
 				t.Fatal(pkg, "direct start unexpectedly unavailable")
 			}
 			if (convert || f.fallback) && !strings.Contains(code, "return rt.RunParseConverted(rules[") {
